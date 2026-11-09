@@ -18,9 +18,11 @@ RSSI y variabilidad; el encabezado fijo se superponía al contenido al desplazar
 Se corrigió únicamente su CSS para mantenerlo en el flujo normal. La salida
 vigente es `results/local/demo-offline-c01-c03-scroll-r1/index.html`; las
 anteriores se conservan. Datos, escalas y JavaScript de reproducción permanecen
-idénticos. La comprobación humana de todos los controles sigue pendiente,
-así como revisar visualmente el desplazamiento con esta corrección. Evidencia
-del ajuste en `results/local/ajuste-demo-scroll-r1/`.
+idénticos. El operador confirmó visualmente que el encabezado corregido ya no
+cubre las gráficas al desplazar y que se muestran los datos y los detalles de
+muestras. La comprobación humana de todos los controles sigue pendiente.
+Evidencia del ajuste y declaración posterior en
+`results/local/ajuste-demo-scroll-r1/`, archivo `confirmacion-visual-operador.json`.
 
 ## Entregado
 
@@ -96,8 +98,10 @@ con datos físicos; no se repitió la suite completa del repositorio.
 El control de navegador fue impedido por `EPERM` al crear un socket local.
 Firefox headless también falló al crear un espacio de nombres (`returncode=-11`);
 no produjo captura de pantalla. No se deshabilitó el sandbox ni se solicitó
-autorización adicional. **Aspecto visual y comportamiento en navegador real
-pendientes**. Los WAV idénticos se comprobaron con reproductor externo simulado;
+autorización adicional. En esa sesión automática quedaron pendientes el aspecto
+visual y el comportamiento en navegador real. La confirmación posterior del
+operador cubre el desplazamiento corregido y la visualización de datos/detalles
+de muestras, sin validar todos los controles. Los WAV idénticos se comprobaron con reproductor externo simulado;
 no se demuestra sonido emitido o audibilidad humana.
 
 321 archivos protegidos y los 52 archivos con cambios previos conservan sus
@@ -136,10 +140,10 @@ etiquetas experimentales.
 
 Pendientes concretos para la próxima sesión:
 
-1. Abrir el HTML corregido y verificar el desplazamiento sin superposición,
-   legibilidad y comparación en escritorio y pantalla estrecha. El operador ya
-   confirmó mapas/RSSI/variabilidad en la versión previa; la comprobación humana
-   de todos los controles sigue pendiente.
+1. Completar la comprobación humana de todos los controles y de la comparación,
+   incluida legibilidad en escritorio y pantalla estrecha. El operador confirmó
+   el desplazamiento sin superposición y la visualización de datos y detalles
+   de muestras; no confirmó todos los controles ni tamaños de pantalla.
 2. Ejecutar la práctica v3 humana con sonidos; revisar su nuevo registro y si se
    entendieron las acciones y las órdenes completas. Conservar incertidumbre si
    no se oyó un aviso o no se cumplió una condición.

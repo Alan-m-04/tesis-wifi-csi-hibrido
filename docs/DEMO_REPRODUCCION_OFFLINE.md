@@ -77,5 +77,7 @@ se conservaron los rótulos offline. La versión corregida está en
 permanece intacta. Los datos son idénticos byte a byte y el JavaScript de
 reproducción no cambió; el HTML solo difiere en el CSS del encabezado. El arnés
 Node de controles volvió a pasar en la salida nueva, con DOM/canvas simulado.
-La revisión humana de esta corrección y la comprobación de **todos los controles**
-siguen pendientes. La confirmación del operador no se extiende a esos controles.
+El operador confirmó visualmente después que, al desplazar, el encabezado ya no
+cubre las gráficas y que se muestran los datos y los detalles de muestras.
+La comprobación humana de **todos los controles** sigue pendiente; la confirmación
+no se extiende a esos controles ni a tamaños de pantalla no declarados.
