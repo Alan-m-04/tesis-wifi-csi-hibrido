@@ -13,6 +13,15 @@ y fuera de estos commits, incluidos README, ESTADO_INICIAL y módulos R1/R2 sin
 seguimiento. Las pruebas corresponden al árbol local existente, que conserva
 esas dependencias previas; no se afirma una prueba desde un checkout limpio.
 
+Actualización posterior del operador: la demostración abre y muestra mapas,
+RSSI y variabilidad; el encabezado fijo se superponía al contenido al desplazar.
+Se corrigió únicamente su CSS para mantenerlo en el flujo normal. La salida
+vigente es `results/local/demo-offline-c01-c03-scroll-r1/index.html`; las
+anteriores se conservan. Datos, escalas y JavaScript de reproducción permanecen
+idénticos. La comprobación humana de todos los controles sigue pendiente,
+así como revisar visualmente el desplazamiento con esta corrección. Evidencia
+del ajuste en `results/local/ajuste-demo-scroll-r1/`.
+
 ## Entregado
 
 - Una presentación compartida para las acciones E→S, órdenes completas y contador
@@ -40,14 +49,15 @@ Desde `/home/alan-monar/tesis-wifi-csi-hibrido`:
 
 ```bash
 .venv/bin/python -B tools/demo_offline.py
-xdg-open results/local/demo-offline-c01-c03-final/index.html
+xdg-open results/local/demo-offline-c01-c03-scroll-r1/index.html
 ```
 
 HTML autónomo, sin servidor ni instalaciones. El generador verifica el artefacto
 existente y sus fuentes/originales. Un cambio de fuentes requiere otra ruta
 `--output-new`; no se sobrescriben las versiones previas. Los directorios
 `demo-offline-c01-c03/` y `demo-offline-c01-c03-v1/` son prototipos conservados;
-usar **demo-offline-c01-c03-final/**. No se inició un servicio en esta sesión.
+`demo-offline-c01-c03-final/` es la versión previa al ajuste del encabezado.
+Usar **demo-offline-c01-c03-scroll-r1/**. No se inició un servicio en esta sesión.
 
 ## Práctica vigente
 
@@ -126,8 +136,10 @@ etiquetas experimentales.
 
 Pendientes concretos para la próxima sesión:
 
-1. Abrir el HTML final en un navegador gráfico y revisar legibilidad, comparación
-   y controles en escritorio y pantalla estrecha.
+1. Abrir el HTML corregido y verificar el desplazamiento sin superposición,
+   legibilidad y comparación en escritorio y pantalla estrecha. El operador ya
+   confirmó mapas/RSSI/variabilidad en la versión previa; la comprobación humana
+   de todos los controles sigue pendiente.
 2. Ejecutar la práctica v3 humana con sonidos; revisar su nuevo registro y si se
    entendieron las acciones y las órdenes completas. Conservar incertidumbre si
    no se oyó un aviso o no se cumplió una condición.

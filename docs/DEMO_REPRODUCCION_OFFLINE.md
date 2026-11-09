@@ -4,7 +4,7 @@ Desde la raíz del repositorio:
 
 ```bash
 .venv/bin/python -B tools/demo_offline.py
-xdg-open results/local/demo-offline-c01-c03-final/index.html
+xdg-open results/local/demo-offline-c01-c03-scroll-r1/index.html
 ```
 
 El primer comando genera el HTML autónomo o verifica los hashes del artefacto
@@ -67,4 +67,15 @@ características, controles de reproducción y escalas comunes. El arnés Node u
 un DOM/canvas simulado; no sustituye una revisión visual del navegador.
 Firefox no pudo arrancar por `EPERM` al crear su espacio de nombres, y el control
 por socket local también fue rechazado por el entorno. No se deshabilitó su
-sandbox. Queda pendiente abrir el HTML y revisar su aspecto en una sesión gráfica.
+sandbox.
+
+El operador confirmó después que la demostración abre y muestra los mapas,
+RSSI y variabilidad. Reportó superposición del encabezado al desplazar la página.
+Se corrigió dejando el encabezado en el flujo normal, sin fijación al desplazar;
+se conservaron los rótulos offline. La versión corregida está en
+`demo-offline-c01-c03-scroll-r1/`; la anterior `demo-offline-c01-c03-final/`
+permanece intacta. Los datos son idénticos byte a byte y el JavaScript de
+reproducción no cambió; el HTML solo difiere en el CSS del encabezado. El arnés
+Node de controles volvió a pasar en la salida nueva, con DOM/canvas simulado.
+La revisión humana de esta corrección y la comprobación de **todos los controles**
+siguen pendientes. La confirmación del operador no se extiende a esos controles.

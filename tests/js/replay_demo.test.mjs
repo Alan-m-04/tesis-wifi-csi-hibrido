@@ -1,6 +1,6 @@
 // Dependency-free DOM/canvas contract harness. This is not a browser screenshot.
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
-const page=fs.readFileSync(process.argv[2]??'results/local/demo-offline-c01-c03-final/index.html','utf8');
+const page=fs.readFileSync(process.argv[2]??'results/local/demo-offline-c01-c03-scroll-r1/index.html','utf8');
 const data=page.match(/<script id="replay-data" type="application\/json">([\s\S]*?)<\/script>/)[1];
 const code=page.match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/export /g,'');
 let points=0,marks=0,frame;
