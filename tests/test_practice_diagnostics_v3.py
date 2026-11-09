@@ -12,7 +12,8 @@ sys.path[:0]=[str(ROOT/'src'),str(ROOT/'tools'),str(ROOT/'tests')]
 from devrep_practice_diagnostics_v3 import DiagnosticPractice,stop_message,practice_instruction
 from practica_guiada_devrep_v3 import PracticeLog,practice
 from test_devrep_keyboard_prompt import MemoryConsole
-from devrep_keyboard_prompt import SECOND,PROMPT_TEXT
+from devrep_keyboard_prompt import SECOND
+from devrep_operation_view import PROMPT_TEXT
 
 
 def plan():return json.loads((ROOT/'config/devrep_r4_N01.review.json').read_text())

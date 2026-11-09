@@ -12,7 +12,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/'src'), str(ROOT/'tools')]
-from devrep_keyboard_prompt import KeyboardInput, PromptConsole, declaration_status, SECOND
+from devrep_keyboard_prompt import KeyboardInput, PromptConsole, SECOND
+from devrep_operation_view import render as render_operation, sound_pattern
 from devrep_practice_diagnostics_v3 import DiagnosticPractice, EXIT_CODES, practice_instruction, stop_message
 from presence_v4_audio import LaptopNotifier
 
@@ -86,7 +87,7 @@ def practice(keyboard, console, notifier, plan, *, rate=1, clock=time.monotonic_
             if machine.termination is not None:break
             for cue in machine.signals:
                 if cue['id'] not in sent:
-                    pattern = 'both_ports_closed_confirmed' if cue['kind']=='selected_port_closed_confirmed' else cue['kind']
+                    pattern = sound_pattern(cue['kind'])
                     notifier.start(dict(cue,kind=pattern))
                     record('practice_audio_requested',signal_id=cue['id'],waveform_pattern=pattern)
                     sent.add(cue['id'])
@@ -94,10 +95,7 @@ def practice(keyboard, console, notifier, plan, *, rate=1, clock=time.monotonic_
             if started is None:
                 status = '[PRÁCTICA] > escribe practicar y pulsa Enter'
             else:
-                prompt = (declaration_status(pending['id'],machine.plan['schedule']['label_due_offsets_ns'][len(machine.windows)-1],
-                            machine.now,keyboard.text) if pending else
-                          f'A+{machine.now//SECOND} s simulados | > {keyboard.text}')
-                status = practice_instruction(machine)+'\n[PRÁCTICA] '+prompt
+                status = render_operation(machine,'practice',machine.now,keyboard.text)
             phase = (len(machine.windows), machine.windows[-1]['state'] if machine.windows else 'startup', bool(pending))
             if phase != last_phase:
                 record('practice_phase',status=status,at_simulated_ns=machine.now)

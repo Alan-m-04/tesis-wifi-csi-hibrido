@@ -1,6 +1,6 @@
 """Practice-only stop classification and wording; never used by physical acquisition."""
 from practica_guiada_devrep_v2 import PracticeTimeline
-from devrep_guided_prompt_v2 import LEAVE, STAY_OUT, RETURN, SIT
+from devrep_operation_view import render as render_operation
 
 EXIT_CODES = dict(completed=0, cancelled=1, invalid_input=2, uncertain=3,
                   expired=4, audio_error=5, interface_error=6)
@@ -83,17 +83,4 @@ def practice_instruction(machine):
     """No physical failure/connection/closure claims in practice notices."""
     if machine.termination:
         return stop_message(machine.termination)
-    if not machine.windows:
-        return '[PRÁCTICA] Espera la solicitud de condición en el reloj simulado.'
-    w = machine.windows[-1]
-    if w['condition'] == 'E':
-        if w['label']['status'] == 'practice_acknowledged':
-            return '[PRÁCTICA] ' + SIT + '\n[PRÁCTICA] Espera la solicitud S del ejercicio.'
-        if machine.pending():
-            return '[PRÁCTICA] ' + RETURN
-        if w['start_signal'] is None:
-            return '[PRÁCTICA] ' + LEAVE
-        return '[PRÁCTICA] ' + STAY_OUT + '\n[PRÁCTICA] Espera el tono corto final de E.'
-    if machine.pending():
-        return '[PRÁCTICA] FIN SIMULADO: declara S y pulsa Enter. Este aviso no confirma el cierre de ningún puerto.'
-    return '[PRÁCTICA] ' + SIT + '\n[PRÁCTICA] Espera los tres tonos largos de fin simulado del ejercicio.'
+    return render_operation(machine,'practice',machine.now)
