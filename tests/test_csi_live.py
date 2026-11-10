@@ -58,6 +58,42 @@ class ObserverTests(unittest.TestCase):
         self.assertTrue(self.o.snapshot()['source_stopped']);self.assertFalse(self.o.snapshot()['observer_stopped'])
         self.assertFalse(self.o.snapshot()['physical_close_verified'])
 
+    def test_native_storage_guard_control_is_not_an_unknown_stream_error(self):
+        self.f.command('storage_check',free_bytes=4*1024**3,raw_bytes=0,size_bytes=0,
+                       final_extra=0,guard_started_ns=self.f.now)
+        self.f.row();self.o.poll()
+        self.assertIsNone(self.o.error);self.assertEqual(self.o.snapshot()['flow_state'],'recibiendo')
+
+    def test_external_clock_binding_is_synthetic_only_hash_bound_and_read_only(self):
+        p=self.f.root/'provenance.json';v=json.loads(p.read_text())
+        v['transport']=dict(backend='synthetic_serial_backend');p.write_text(json.dumps(v))
+        proof=dict(schema='synthetic-PTY-clock-binding-1',bundle=str(self.f.root.resolve()),
+            clock_domain='host_monotonic_ns',host_boot_id=boot_id(),
+            plan_sha256=hashlib.sha256((self.f.root/'plan.json').read_bytes()).hexdigest(),
+            provenance_sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+        before=hashes(self.f.root)
+        with self.assertRaisesRegex(ValueError,'freshness'):self.f.observer()
+        o=self.f.observer(clock_binding=proof)
+        try:
+            o.poll();self.assertIsNone(o.error)
+            self.assertEqual(o.snapshot()['clock_binding_origin'],'external_synthetic_PTY_attestation')
+        finally:o.close()
+        self.assertEqual(hashes(self.f.root),before)
+        for key in ('bundle','clock_domain','host_boot_id','plan_sha256','provenance_sha256','schema'):
+            with self.subTest(key=key),self.assertRaisesRegex(ValueError,'binding'):
+                self.f.observer(clock_binding=proof|{key:'incorrect'})
+        v['transport']['backend']='UART';p.write_text(json.dumps(v))
+        updated=proof|{'provenance_sha256':hashlib.sha256(p.read_bytes()).hexdigest()}
+        with self.assertRaisesRegex(ValueError,'binding'):self.f.observer(clock_binding=updated)
+        v['evidence_type']='physical_capture';p.write_text(json.dumps(v))
+        with self.assertRaisesRegex(ValueError,'disabled'):self.f.observer(clock_binding=proof)
+
+    def test_unknown_operation_still_stops_instead_of_silently_skipping(self):
+        self.o.poll()
+        wire=json.dumps(dict(seq=self.f.j.seq,now_ns=self.f.now,op='unknown_control',data={}))+'\n'
+        with (self.f.root/'operations.jsonl').open('ab') as stream:stream.write(wire.encode())
+        self.o.poll();self.assertIn('Unsupported operation',self.o.error)
+
     def test_bounded_consumer_reports_view_drops_original_unchanged(self):
         o=self.f.observer(max_rows=3,budget=2);self.addCleanup(o.close)
         for _ in range(14):self.f.row()

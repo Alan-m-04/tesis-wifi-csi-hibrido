@@ -84,7 +84,7 @@ def binding(path):
 
 
 class Observer:
-    def __init__(self,bundle,*,clock=time.monotonic_ns,stale_ns=STALE_NS,max_rows=MAX_ROWS,budget=MAX_OPS_PER_POLL):
+    def __init__(self,bundle,*,clock=time.monotonic_ns,stale_ns=STALE_NS,max_rows=MAX_ROWS,budget=MAX_OPS_PER_POLL,clock_binding=None):
         if not 1<=max_rows<=MAX_ROWS or not 1<=budget<=MAX_OPS_PER_POLL or stale_ns<=0:raise ValueError('Invalid display limits')
         self.root=Path(bundle).resolve()
         if re.search(r'C0[456]',str(self.root),re.I):raise PermissionError('Reserved bundle')
@@ -95,9 +95,21 @@ class Observer:
         validate_plan(self.plan)
         if provenance.get('plan_sha256')!=hashlib.sha256(read_bounded(self.root/'plan.json',131072)).hexdigest():raise ValueError('Plan hash mismatch')
         transport=provenance.get('transport',{})
-        if transport.get('clock_domain')!='host_monotonic_ns' or transport.get('host_boot_id')!=boot_id():
+        self.clock_binding_origin='embedded_synthetic_provenance'
+        clock_meta=transport
+        if clock_binding is not None:
+            # Only the owned-PTY laboratory may attest its explicitly injected
+            # monotonic clock externally. Never alter native capture provenance.
+            expected=dict(schema='synthetic-PTY-clock-binding-1',bundle=str(self.root),
+                clock_domain='host_monotonic_ns',host_boot_id=boot_id(),
+                plan_sha256=hashlib.sha256(read_bounded(self.root/'plan.json',131072)).hexdigest(),
+                provenance_sha256=hashlib.sha256(read_bounded(self.root/'provenance.json',131072)).hexdigest())
+            if transport.get('backend')!='synthetic_serial_backend' or clock_binding!=expected:
+                raise ValueError('Invalid synthetic PTY clock binding')
+            clock_meta=clock_binding;self.clock_binding_origin='external_synthetic_PTY_attestation'
+        if clock_meta.get('clock_domain')!='host_monotonic_ns' or clock_meta.get('host_boot_id')!=boot_id():
             raise ValueError('Sample freshness requires this host boot and monotonic clock')
-        self.host_boot_id=transport['host_boot_id']
+        self.host_boot_id=clock_meta['host_boot_id']
         self.clock,self.stale_ns,self.budget=clock,stale_ns,budget
         self.rows=deque(maxlen=max_rows);self.framer=_StartupSequenceFramer('RX-02')
         self.config=json.loads((ROOT/'config/csi_esp32s3.json').read_text())['firmware_ltf_config']
@@ -154,7 +166,7 @@ class Observer:
                     self.reads+=1;self.raw_offset+=size
                 elif op in ('closed','interrupt','reader_ended','io_error','storage_error'):
                     self.source_stopped=True;self.reason='Detención registrada en la fuente sintética: '+op
-                elif op not in ('begin','opened','tick','request','declare','cue_ack','close_request','closing'):
+                elif op not in ('begin','opened','tick','storage_check','request','declare','cue_ack','close_request','closing'):
                     raise ValueError('Unsupported operation')
                 self.offset+=len(line);self.seq+=1
         except (OSError,ValueError,KeyError,TypeError,RecursionError) as exc:
@@ -173,7 +185,7 @@ class Observer:
         try:backlog=max(0,self.paths[0].stat().st_size-self.offset)
         except OSError:backlog=0
         return dict(schema='csi-live-preview-1',mode='SIMULADO · SIN ESP',evidence_type='synthetic_fixture',
-            host_boot_id=self.host_boot_id,
+            host_boot_id=self.host_boot_id,clock_binding_origin=self.clock_binding_origin,
             observer_id=self.id,revision=self.revision,flow_state=state,reason=reason,
             connection_id=self.plan['connection_id'],receiver='RX-02',usb_serial='5C93200689',
             last_sample_ns=None if self.last_sample is None else str(self.last_sample),sample_age_ms=age,
