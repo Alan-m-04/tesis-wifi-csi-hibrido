@@ -9,7 +9,8 @@ Desde la raíz del repositorio:
 Dejar esa terminal en ejecución y abrir **http://127.0.0.1:8766/** en el navegador.
 Ctrl-C detiene el servicio. `--port 8767` permite elegir otro puerto local.
 El servidor siempre se liga a **127.0.0.1**, sin opción de exponerlo en la red;
-solo sirve el panel, su módulo JS y `/api/devices`. No instala dependencias nuevas.
+sirve el panel, su módulo JS, `/api/devices` y la reproducción histórica en
+`/replay`. No instala dependencias nuevas.
 El HTML requiere este backend para consultar el sistema operativo.
 
 Para una sola consulta JSON sin servidor:
@@ -55,10 +56,13 @@ reutiliza una detección anterior como si fuera una consulta actual.
 
 ## Separación de la reproducción y estado experimental
 
-La demo C01/C03 permanece en su HTML autónomo y se abre por separado. Este
-servidor no sirve ni lee datos CSI, detalles de muestras, etiquetas, rechazos,
-planes o autorizaciones. Sus consultas actuales no cambian la identidad o
-calidad histórica de ninguna captura. R4 y los rechazos anteriores se conservan;
+La demo C01/C03 conserva su HTML autónomo y también se abre mediante el enlace
+**C01/C03 · datos históricos**. El arranque del servidor reutiliza el generador
+offline para crear/verificar ese artefacto; `/replay` sirve sus bytes en otra
+página, sin consultar USB. La reproducción no consulta `/api/devices` y mantiene
+`connect-src 'none'`. Solo el panel consulta metadatos actuales. No hay rutas de
+captura ni acceso genérico al repositorio. Las consultas actuales no cambian la
+identidad o calidad histórica de ninguna captura. R4 y los rechazos se conservan;
 no hay otra adquisición preparada o autorizada. C04–C06 permanecen reservadas.
 
 ## Verificación realizada
@@ -74,7 +78,21 @@ La consulta real permitida en este entorno encontró una vista de `/dev` limitad
 ambos RX quedaron **no verificables**, sin afirmar desconexión. El intento de
 arrancar el servicio falló con `EPERM` al crear el socket. No se solicitó una
 excepción ni se intentó eludirla. Por ello, la navegación HTTP real y el aspecto
-visual quedan pendientes en la terminal/navegador del operador.
+visual no pudieron verificarse desde ese entorno del agente.
+
+Después, el operador confirmó que el panel abre en Ubuntu y muestra RX-02
+detectado, RX-01 ausente y TX no verificable por USB. Se registra como observación
+de esa consulta en Ubuntu, sin afirmar READY/CSI ni el estado actual posterior.
+La declaración está en
+`results/local/demo-tutor-navegacion-r1/comprobacion-panel-operador.json`.
+
+La integración posterior añade enlaces entre páginas, valida inventarios
+completos en el cliente y limita una consulta bloqueada a 12 s. El vencimiento
+solo afecta a la consulta del visor, nunca a plazos de adquisición. No permite
+consultas concurrentes desde el botón; respuestas incompletas, contradictorias
+con el catálogo o que atribuyan READY/CSI se muestran como no verificables.
+La nueva navegación requiere todavía revisión humana. Véase el
+[guion de demostración](DEMO_TUTOR.md).
 
 Evidencia en `results/local/panel-dispositivos-r1/`. No se ejecutó captura,
 calibración, entrenamiento, resets, reconexiones o UART. Las pruebas del panel

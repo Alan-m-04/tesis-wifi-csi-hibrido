@@ -4,7 +4,7 @@ Desde la raíz del repositorio:
 
 ```bash
 .venv/bin/python -B tools/demo_offline.py
-xdg-open results/local/demo-offline-c01-c03-controles-r1/index.html
+xdg-open results/local/demo-offline-c01-c03-tutor-r2/index.html
 ```
 
 El primer comando genera el HTML autónomo o verifica los hashes del artefacto
@@ -107,3 +107,35 @@ prueba de distribución visual en un navegador real.
 Evidencia: `results/local/revision-controles-presence-r1/controles-antes.log`
 (fallo reproducido), `controles-final.log`, `artefacto-python.log` y
 `preservacion.json`. No se repitió la suite completa del proyecto.
+
+## Navegación y revisión de controles para el tutor
+
+Inicio recomendado para ambas vistas:
+
+```bash
+.venv/bin/python -B tools/panel_dispositivos.py
+```
+
+Abrir `http://127.0.0.1:8766/` para **metadatos actuales** y seguir el enlace a
+`/replay` para **datos históricos**. El generador y renderizador son los mismos;
+el servidor verifica el HTML al iniciar y lo sirve sin consultas USB desde esa
+vista. La reproducción tiene su propia política que impide conexiones de datos.
+Los enlaces son relativos en la vista integrada, también con otro puerto local.
+El HTML autónomo sigue funcionando; su enlace al panel usa el puerto 8766.
+
+Se reprodujeron errores al pausar o cambiar velocidad entre fotogramas: se perdía
+el intervalo desde el último frame o se aplicaba la velocidad nueva a todo él.
+Ahora los eventos liquidan el tiempo transcurrido con la velocidad anterior.
+Ir al final pausa inmediatamente y pausar al alcanzar el final no reinicia.
+Esto solo corrige el reloj de reproducción; los timestamps experimentales y
+plazos de adquisición no cambian.
+
+La salida vigente es **demo-offline-c01-c03-tutor-r2/**. `tutor-r1/` es un
+prototipo conservado; `controles-r1/` y anteriores permanecen intactos. Sus datos,
+máscaras, etiquetas y escalas son idénticos byte a byte. Las pruebas ampliadas
+cubren archivo autónomo, servidor integrado y servidor HTTP separado, incluidos
+detalles, muestras, velocidades, pausa/fin y navegación. Son DOM/canvas simulado
+y HTTP en memoria; la comprobación humana completa permanece pendiente.
+
+El [guion para el tutor](DEMO_TUTOR.md) explica evidencia, límites y pendientes.
+Logs actuales en `results/local/demo-tutor-navegacion-r1/`.

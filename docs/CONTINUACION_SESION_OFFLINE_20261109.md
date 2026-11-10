@@ -1,6 +1,90 @@
 # Sesión offline — continuación del 9 de noviembre de 2026
 
 Rama: `feat/demo-offline-operacion-20261109`, creada desde `703cefd`.
+
+## Entrega vigente: navegación y demostración para tutor
+
+Implementación: **`d1841e9`**, navegación y controles. Este resumen, el guion y el
+diseño se guardan en el commit de documentación posterior; `git log -2 --oneline`
+muestra ambos. Sin push o merge.
+
+Inicio desde la raíz:
+
+```bash
+.venv/bin/python -B tools/panel_dispositivos.py
+```
+
+Abrir **http://127.0.0.1:8766/** y seguir el enlace a **/replay**. Metadatos USB
+actuales y CSI histórico tienen páginas, etiquetas y políticas de conexión
+separadas. El servidor verifica el artefacto histórico antes de servirlo; navegar
+a la reproducción no consulta USB. Ningún botón inicia captura. Ctrl-C cierra el
+servidor; `--port 8767` cambia ambas direcciones conjuntamente.
+
+Alternativa autónoma de reproducción:
+
+```bash
+.venv/bin/python -B tools/demo_offline.py
+xdg-open results/local/demo-offline-c01-c03-tutor-r2/index.html
+```
+
+Su enlace al panel requiere el servidor en 8766. Las versiones anteriores se
+conservan; `tutor-r1/` es un prototipo de esta integración.
+
+Se registró la comprobación del operador en Ubuntu: RX-02 detectado, RX-01
+ausente y TX no verificable por USB, **sin READY o CSI verificados**. No se
+infiere que ese estado siga vigente ni se sustituye la hora de consulta por la
+hora de registro. Declaración en
+`results/local/demo-tutor-navegacion-r1/comprobacion-panel-operador.json`.
+La vista limitada de `/dev` registrada antes por el agente corresponde a otro
+entorno y se conserva.
+
+Se corrigieron pausa/cambio de velocidad entre fotogramas y fin inmediato de la
+reproducción, sin cambiar timestamps o plazos experimentales. El panel ya no
+acepta inventarios vacíos/incompletos; rechaza atribuciones READY/CSI, limita la
+consulta del visor a 12 s y libera el botón ante error, sin detecciones antiguas.
+
+Pasaron **30 pruebas Python seleccionadas** (29 en `pruebas-python.log` más el
+nuevo caso de arranque en `arranque-python.log`), los arneses Node de metadatos y
+reproducción en tres contextos: archivo, HTTP integrado y HTTP separado. HTTP en
+memoria sirvió el HTML real y verificó rutas y separación de USB. No se repitió
+la suite completa. Comandos equivalentes para reproducir la verificación:
+
+```bash
+PYTHONPATH=src:tools:tests .venv/bin/python -B -m unittest -v test_device_panel test_session_offline.ReplayArtifactTests test_presence_synthetic_pipeline test_presence_adapter_review
+.tools/node-v22.20.0/bin/node tests/js/device_panel.test.mjs
+.tools/node-v22.20.0/bin/node tests/js/replay_demo.test.mjs
+REPLAY_HTTP=1 .tools/node-v22.20.0/bin/node tests/js/replay_demo.test.mjs
+REPLAY_HTTP=separate .tools/node-v22.20.0/bin/node tests/js/replay_demo.test.mjs
+```
+
+DOM/canvas simulado y HTTP en memoria no completan la revisión humana de la nueva
+navegación, todos los controles nativos o pantallas. No se repitió la apertura
+de sockets/navegador ya bloqueada en el entorno del agente. La confirmación del
+operador cubre el panel anterior, no toda la integración nueva.
+
+Datos/máscaras/escalas/etiquetas/rechazos idénticos byte a byte; 321 archivos
+protegidos y 52 archivos con cambios ajenos conservan hashes. Capturadores,
+extractores y cabeza RuView no cambiaron. Sin UART, captura, firmware, modelos
+físicos ni C04–C06. R4 permanece rechazado/cerrado, permiso consumido; los estados
+anteriores se conservan. Evidencia: `results/local/demo-tutor-navegacion-r1/`.
+
+Entregables: [guion de cuatro minutos](DEMO_TUTOR.md) y
+[diseño mínimo de CSI en vivo](DISENO_CSI_EN_VIVO_MINIMO.md). El diseño propone
+otro proceso que observa el journal en solo lectura y publica una instantánea
+acotada; el capturador no espera a la interfaz. La vista sería provisional: el
+marcador durable actual es final, no una API en vivo. No se implementó ni se
+ejecutaron pruebas de ese observador; tampoco se afirma rendimiento físico.
+
+Próximos pasos: revisión humana de navegación/controles y ensayo del guion;
+práctica v3 humana pendiente; antes de implementar/habilitar el observador,
+pruebas sintéticas de prefijos, errores, lentitud y carga PTY. Presencia requiere
+desarrollo independiente aceptado/autorizado, política de anclas y evaluación
+por conexiones/grupos separados con método y métricas fijados. Localización
+requiere además método viable, geometría y verdad de referencia espacial.
+No hay otra adquisición preparada o autorizada.
+
+## Registro de entregas anteriores
+
 Commits locales de implementación:
 
 - `a227b52`: presentación compartida de práctica y operación, teclado y pruebas PTY.
@@ -84,7 +168,7 @@ Desde `/home/alan-monar/tesis-wifi-csi-hibrido`:
 
 ```bash
 .venv/bin/python -B tools/demo_offline.py
-xdg-open results/local/demo-offline-c01-c03-controles-r1/index.html
+xdg-open results/local/demo-offline-c01-c03-tutor-r2/index.html
 ```
 
 HTML autónomo, sin servidor ni instalaciones. El generador verifica el artefacto
@@ -93,7 +177,8 @@ existente y sus fuentes/originales. Un cambio de fuentes requiere otra ruta
 `demo-offline-c01-c03/` y `demo-offline-c01-c03-v1/` son prototipos conservados;
 `demo-offline-c01-c03-final/` es la versión previa al ajuste del encabezado.
 `demo-offline-c01-c03-scroll-r1/` conserva la corrección de desplazamiento ya
-confirmada. Usar **demo-offline-c01-c03-controles-r1/** para la revisión vigente.
+confirmada. `demo-offline-c01-c03-controles-r1/` conserva la revisión previa.
+Usar **demo-offline-c01-c03-tutor-r2/** para la revisión vigente.
 No se inició un servicio en esta sesión.
 
 ## Práctica vigente
@@ -175,8 +260,9 @@ etiquetas experimentales.
 
 Pendientes concretos para la próxima sesión:
 
-1. Completar la comprobación humana de todos los controles y de la comparación,
-   incluida legibilidad en escritorio y pantalla estrecha, sobre `controles-r1`.
+1. Completar la comprobación humana de la navegación, todos los controles y la
+   comparación, incluida legibilidad en escritorio y pantalla estrecha, sobre
+   la versión integrada `/replay` o `tutor-r2`.
    El operador confirmó el desplazamiento sin superposición y la visualización
    de datos y detalles de muestras en `scroll-r1`; no confirmó todos los controles
    ni tamaños de pantalla. El arnés ampliado verifica software, sin suplir esa
