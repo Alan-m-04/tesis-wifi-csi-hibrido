@@ -2,6 +2,25 @@
 
 Rama: `feat/demo-offline-operacion-20261109`, creada desde `703cefd`.
 
+## Revisión de memoria y propuesta RX-02 de 240 s
+
+Se perfilaron el replay y la finalización de los registros ya existentes. Las
+referencias de líneas, sus copias en eventos y las comprobaciones de espacio
+crecen durante el servicio. El laboratorio añade sus propios medidores. El
+mayor salto reproducido ocurre al materializar las 174.624 operaciones para
+replay, con un pico aislado de 189.928 KiB. La estimación de espacio en la
+finalización reconstruida alcanzó 46.820 KiB. El perfil del diagnóstico físico
+histórico alcanzó 75.140 KiB durante su auditoría offline y conservó el rechazo
+de calidad por preámbulo. Se conservaron las fuentes nativas y sus hashes.
+[Evidencia, estructuras y límites](MEMORIA_ENSAYO_PTY_RX02.md).
+
+La propuesta `RX02-DIAG-VISOR-240S-R1` fija rutas nuevas, una apertura, cierre
+nativo, límites heredados, vista separada y auditoría posterior a la salida del
+capturador. El descriptor y su comando son de revisión offline. La autorización
+física sigue pendiente. Los perfiles y las comprobaciones quedaron en
+`results/local/revision-memoria-visor-20261110-r1/`. Se preservaron originales,
+rechazos, cambios ajenos y C04–C06. [Revisión de 240 s](REVISION_VISOR_FISICO_RX02.md).
+
 ## Continuación del 10 de noviembre de 2026
 
 Se encontró el commit `37ce2e6` y la corrida de 900 s terminada antes del cierre
