@@ -110,8 +110,43 @@ no publican un marcador durable por operación; el cierre/auditoría aprueban el
 bundle final, no este visor. La fixture no verifica disponibilidad, criterios E/S
 completos o comportamiento eléctrico de ESP.
 
-Falta medir CPU/disco/latencia junto al capturador con carga representativa.
-Procesos separados eliminan esperas/acks del visor, pero no la competencia del
-sistema operativo. La navegación/legibilidad real del nuevo visor queda pendiente
-en Ubuntu; el entorno del agente restringe sockets/navegador. Presencia y
-localización siguen pendientes de datos independientes, calibración y evaluación.
+El operador confirmó parcialmente que el visor sintético abre y muestra LLTF52,
+RSSI y huecos sin rellenar. No se da por terminada la comprobación de todos los
+controles, estados, reconexiones o latencia de navegador. Declaración conservada
+en `results/local/mediciones-live-pty-r1/comprobacion-parcial-operador.json`;
+la hora registrada es la de registro, no una hora de prueba inferida.
+
+La medición con el capturador completo y PTY propio se reproduce así:
+
+```bash
+.venv/bin/python -B tools/medir_observador_pty.py --output-new results/local/medicion-pty-NUEVA --duration 8 --repetitions 2
+```
+
+Es un laboratorio finito sin servidor ni ESP. Reutiliza `rx02_service_lab.run_case`
+y `CheckpointRx02Session`, con el mismo productor inventado a 5 Hz, fragmentos
+separados 20 ms y servicio a 5 ms. No solicita ventanas ni declaraciones E/S.
+Compara sin observador, observador de 300 filas/consumidor a 250 ms y observador
+de ocho filas/consumidor lento a 2,5 s; alterna el orden en la segunda repetición.
+El consumidor lento tiene un buffer reducido explícito para provocar expulsiones
+de visualización; no representa otra configuración del capturador.
+
+Ese capturador no incorpora boot/dominio de reloj en su procedencia nativa.
+Solo este laboratorio atestigua externamente el `time.monotonic_ns` que inyectó,
+ligando ruta, hashes de plan/procedencia y boot en `synthetic-clock-binding.json`.
+No modifica los originales. El observador comprueba además transporte sintético
+y evidencia sintética; la constancia no permite fuentes físicas. No es una opción
+del CLI del visor. Las fuentes físicas siguen rechazadas.
+
+La revisión encontró y corrigió el rechazo erróneo de `storage_check`, operación
+de control emitida por el capturador; las operaciones desconocidas siguen
+deteniendo solo el observador. No se cambió el capturador, checkpoints o criterios.
+Los informes conservan CPU/RSS, intervalos del servicio, tiempos de parser y
+publicación, cobertura del consumidor, backlog, descartes y auditoría nativa.
+La latencia empieza en la lectura host y termina en la instantánea/consumidor
+local: no incluye RF, firmware, TCP, render ni audibilidad.
+
+Resultados y límites: [mediciones e integración PTY](MEDICIONES_OBSERVADOR_PTY.md).
+Procesos separados evitan esperas/acks del visor hacia el capturador, pero no la
+competencia de CPU/disco del sistema. Falta carga prolongada/representativa,
+navegador real y adaptación física autorizada. Presencia y localización siguen
+pendientes de datos independientes, calibración y evaluación.

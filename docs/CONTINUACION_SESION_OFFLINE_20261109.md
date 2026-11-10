@@ -2,7 +2,68 @@
 
 Rama: `feat/demo-offline-operacion-20261109`, creada desde `703cefd`.
 
-## Entrega vigente: observador CSI sintético ejecutable
+## Entrega vigente: mediciones PTY e integración del observador
+
+Código/pruebas: **`cf5ee3c`**. La documentación está en el commit posterior;
+`git log -2 --oneline` muestra ambos. Sin push/merge. Se conservaron todos los
+cambios ajenos y los originales; ningún UART físico fue abierto.
+
+Se registró como **parcial** la declaración del operador de que el visor abre y
+muestra LLTF52, RSSI y huecos sin rellenar. Todos los controles/estados y la
+latencia de navegador todavía requieren revisión humana; no se afirma READY/CSI
+físicos. Registro: `results/local/mediciones-live-pty-r1/comprobacion-parcial-operador.json`.
+
+Se corrigió el rechazo erróneo de `storage_check` y se verificó el recorrido del
+capturador completo `CheckpointRx02Session` con el backend PTY existente, su parser
+y extracción LLTF52. Una constancia externa de reloj, ligada a hashes/ruta/boot,
+permite observar ese laboratorio sintético sin modificar procedencia original.
+No habilita planes ni fuentes físicas. C03/R4 solo se inspeccionaron, sin ejecutar
+sus entradas físicas o reusar sus permisos.
+
+Comparación vigente: seis ejecuciones de 8 s con orden alternado, baseline,
+normal y consumidor lento. Las seis pasaron integridad/replay nativos, conservaron
+40 filas/33 852 bytes por caso y una apertura/cierre sintéticos. El observador
+recibió 40/40 en todos los casos; el consumidor normal, 40/40; el lento, 27/40,
+con descartes visuales explícitos y originales intactos. Publicación normal p95
+234–242 ms; consumidor p95 436–445 ms, desde lectura host.
+
+Una ejecución normal adicional de 30 s recibió 150/150 filas y pasó auditorías.
+El observador usó 3,84 % de un núcleo, máximo RSS 33 780 KiB e instantánea de
+276 313 bytes; publicación p95 250,5 ms. Se midieron unos 17,1 MB de escrituras
+lógicas del visor en 30 s: el archivo retenido es acotado, pero reemplazar toda
+la instantánea tiene coste. No son medidas RF, TCP o render, ni garantizan carga
+física o estabilidad prolongada. [Método, tabla y límites](MEDICIONES_OBSERVADOR_PTY.md).
+
+Evidencia local en `results/local/mediciones-live-pty-r1/`: piloto y resultados
+preliminares conservados; `comparacion-periodica-r2/` respeta el intervalo lento
+también durante el drenaje final; `ventana-30s/` amplía la carga. Fuentes/entorno
+quedan fijados con hashes en cada `measurement-plan.json`.
+
+Pasaron **21 pruebas Python seleccionadas** y el arnés JS del visor; no se repitió
+la suite completa. HTTP/render reales siguen fuera de esta medición. Los hashes
+de 321 archivos protegidos y 52 con cambios ajenos permanecen intactos.
+
+Comandos desde la raíz (las mediciones exigen una carpeta nueva):
+
+```bash
+.venv/bin/python -B tools/demo_csi_vivo.py --seconds 45
+# Abrir http://127.0.0.1:8767/ en Ubuntu; Ctrl-C termina la demo sintética.
+.venv/bin/python -B tools/medir_observador_pty.py --output-new results/local/medicion-pty-NUEVA --duration 8 --repetitions 2
+PYTHONPATH=src:tools:tests .venv/bin/python -B -m unittest -v test_csi_live test_csi_observer_lab
+.tools/node-v22.20.0/bin/node tests/js/csi_live.test.mjs
+# Práctica humana vigente, separada de la demo y todavía pendiente:
+.venv/bin/python -B tools/practica_guiada_devrep_v3.py
+```
+
+Próximos pasos: revisar todos los controles/estados en navegador humano; medir
+latencia hasta render y carga sostenida/competencia con disco antes de revisar
+un adaptador físico ligado a contrato, identidad y relojes. No se preparó otra
+captura. R4 sigue rechazado/cerrado y permiso consumido; R1–R3, declaraciones,
+C01/C03 exploratorias, C02 rechazada y C04–C06 reservadas permanecen intactos.
+Presencia requiere desarrollo/calibración y evaluación con conexiones completas
+independientes; localizar personas requiere evidencia espacial propia.
+
+## Entrega anterior: observador CSI sintético ejecutable
 
 Implementación: **`a61a2f9`**, observador acotado, productor PTY y visor local.
 Documentación/continuación en el commit posterior; `git log -2 --oneline` muestra
