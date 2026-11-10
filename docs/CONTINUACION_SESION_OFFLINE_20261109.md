@@ -24,6 +24,27 @@ muestras. La comprobación humana de todos los controles sigue pendiente.
 Evidencia del ajuste y declaración posterior en
 `results/local/ajuste-demo-scroll-r1/`, archivo `confirmacion-visual-operador.json`.
 
+Revisión offline siguiente: se corrigió un fallo reproducido que cerraba los
+detalles abiertos y borraba la consulta de muestras en cada frame de reproducción.
+La salida vigente pasa a `results/local/demo-offline-c01-c03-controles-r1/`;
+conserva datos/escala byte a byte y el CSS de encabezado ya confirmado. El arnés
+ampliado pasó todos los controles anunciados, velocidades, cambio de vistas,
+pausa por visibilidad, fin automático y muestra limitada al cursor, con
+DOM/canvas simulado. **La comprobación humana completa sigue pendiente.**
+Corrección y arnés guardados en el commit local `35a35c1`.
+
+También se verificó en memoria el recorrido desde CSV/IQ inventado hasta
+PresenceSpecialist, con conexiones sintéticas de calibración y consulta distintas.
+Las barreras de auditoría son fixtures explícitos, no una validación de captura
+física. Pasaron 35 pruebas Python seleccionadas (33 de software sintético y dos
+del artefacto descriptivo real). No se modificaron cabeza, extractores o criterios;
+no hubo UART ni calibración, entrenamiento o inferencia con datos físicos.
+Evidencia: `results/local/revision-controles-presence-r1/`. Para calibrar/evaluar
+faltan conexiones independientes aceptadas y autorizadas, política prospectiva
+de anclas (RuView usa el primer `Empty`), particiones por conexión y grupos
+correlacionados, método/métricas fijados antes de abrir evaluación. C04–C06 siguen
+selladas. Detalles en la revisión del adaptador enlazada abajo.
+
 ## Entregado
 
 - Una presentación compartida para las acciones E→S, órdenes completas y contador
@@ -51,7 +72,7 @@ Desde `/home/alan-monar/tesis-wifi-csi-hibrido`:
 
 ```bash
 .venv/bin/python -B tools/demo_offline.py
-xdg-open results/local/demo-offline-c01-c03-scroll-r1/index.html
+xdg-open results/local/demo-offline-c01-c03-controles-r1/index.html
 ```
 
 HTML autónomo, sin servidor ni instalaciones. El generador verifica el artefacto
@@ -59,7 +80,9 @@ existente y sus fuentes/originales. Un cambio de fuentes requiere otra ruta
 `--output-new`; no se sobrescriben las versiones previas. Los directorios
 `demo-offline-c01-c03/` y `demo-offline-c01-c03-v1/` son prototipos conservados;
 `demo-offline-c01-c03-final/` es la versión previa al ajuste del encabezado.
-Usar **demo-offline-c01-c03-scroll-r1/**. No se inició un servicio en esta sesión.
+`demo-offline-c01-c03-scroll-r1/` conserva la corrección de desplazamiento ya
+confirmada. Usar **demo-offline-c01-c03-controles-r1/** para la revisión vigente.
+No se inició un servicio en esta sesión.
 
 ## Práctica vigente
 
@@ -141,9 +164,11 @@ etiquetas experimentales.
 Pendientes concretos para la próxima sesión:
 
 1. Completar la comprobación humana de todos los controles y de la comparación,
-   incluida legibilidad en escritorio y pantalla estrecha. El operador confirmó
-   el desplazamiento sin superposición y la visualización de datos y detalles
-   de muestras; no confirmó todos los controles ni tamaños de pantalla.
+   incluida legibilidad en escritorio y pantalla estrecha, sobre `controles-r1`.
+   El operador confirmó el desplazamiento sin superposición y la visualización
+   de datos y detalles de muestras en `scroll-r1`; no confirmó todos los controles
+   ni tamaños de pantalla. El arnés ampliado verifica software, sin suplir esa
+   confirmación humana.
 2. Ejecutar la práctica v3 humana con sonidos; revisar su nuevo registro y si se
    entendieron las acciones y las órdenes completas. Conservar incertidumbre si
    no se oyó un aviso o no se cumplió una condición.
