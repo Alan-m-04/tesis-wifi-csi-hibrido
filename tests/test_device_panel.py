@@ -142,10 +142,10 @@ class FakeSocket:
 
 
 class HttpTests(unittest.TestCase):
-    def request(self,path='/',host='127.0.0.1:8766',method='GET'):
+    def request(self,path='/',host='127.0.0.1:8766',method='GET',replay_html=None,collect_fn=None):
         sock=FakeSocket(f'{method} {path} HTTP/1.0\r\nHost: {host}\r\n\r\n'.encode())
-        collect_fn=lambda:collect(Probe())
-        cls=cli.handler(collect_fn)
+        collect_fn=collect_fn or (lambda:collect(Probe()))
+        cls=cli.handler(collect_fn,replay_html)
         with patch.object(cls,'log_message'):
             cls(sock,('127.0.0.1',1234),SimpleNamespace(server_port=8766))
         return bytes(sock.output)
@@ -167,6 +167,32 @@ class HttpTests(unittest.TestCase):
     def test_server_always_binds_loopback(self):
         with patch.object(cli,'ThreadingHTTPServer') as server:cli.make_server(8766)
         self.assertEqual(server.call_args.args[0],('127.0.0.1',8766))
+
+    def test_navigation_reuses_readonly_replay_without_querying_USB(self):
+        replay=b'<html>REPRODUCCION OFFLINE fixture</html>'
+        with patch('serial.Serial',side_effect=AssertionError('UART forbidden')):
+            response=self.request('/replay',replay_html=replay,collect_fn=lambda: self.fail('Replay must not query metadata'))
+        headers,body=response.split(b'\r\n\r\n',1)
+        self.assertEqual(body,replay);self.assertIn(b"connect-src 'none'",headers)
+        self.assertIn(b"script-src 'unsafe-inline'",headers)
+        self.assertIn(b'href="/replay"',self.request())
+        self.assertIn(b'503',self.request('/replay').split(b'\r\n')[0])
+
+    def test_snapshot_mode_does_not_build_replay_or_open_server(self):
+        from contextlib import redirect_stdout
+        with patch.object(cli,'snapshot',return_value={'metadata_fixture':True}),patch.object(cli,'build') as build, \
+             patch.object(cli,'make_server') as server,patch.object(cli.sys,'addaudithook'),redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(['--snapshot']),0)
+        build.assert_not_called();server.assert_not_called()
+
+    def test_server_startup_builds_once_and_reuses_the_existing_artifact(self):
+        from contextlib import redirect_stdout
+        server=SimpleNamespace(server_port=8766,serve_forever=lambda: (_ for _ in ()).throw(KeyboardInterrupt()),server_close=lambda:None)
+        with patch.object(cli,'build',return_value=SimpleNamespace(read_bytes=lambda:b'historical fixture')) as build, \
+             patch.object(cli,'make_server',return_value=server) as make,patch.object(cli.sys,'addaudithook'),redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main([]),0)
+        build.assert_called_once_with(cli.DEFAULT)
+        make.assert_called_once_with(8766,replay_html=b'historical fixture')
 
 
 if __name__=='__main__':unittest.main()

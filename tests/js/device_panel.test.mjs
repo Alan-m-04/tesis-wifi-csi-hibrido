@@ -15,10 +15,14 @@ let payload={schema:'local-device-metadata-1',queried_at_utc:stamp,query_finishe
  view:'Synthetic local metadata fixture',inventory_complete:true,inventory_notes:[],devices:[rx,
  {...rx,id:'RX-02',usb_serial:'5C93200689',by_id:'/dev/serial/by-id/RX02',status:'ausente',node:null,permissions:null},
  {...rx,id:'TX-01',usb_serial:null,by_id:null,status:'no_verificable',status_text:'no verificable por USB',node:null,permissions:null}]};
-const requests=[];let error=null,httpStatus=200;
+const requests=[];let error=null,httpStatus=200,hang=false;
+const validPayload=JSON.parse(JSON.stringify(payload));
 elements.catalogue.textContent=JSON.stringify(payload.devices.map(d=>({...d,status:'no_verificable',by_id_observed:false,node:null,permissions:null,queried_at_utc:null})));
-const fetch=async(url,options)=>{requests.push([url,options]);if(error)throw error;return {ok:httpStatus===200,status:httpStatus,json:async()=>payload};};
-const sandbox={document,fetch,console};vm.createContext(sandbox);
+const fetch=async(url,options)=>{requests.push([url,options]);if(error)throw error;
+ if(hang)return new Promise((_,reject)=>options.signal.addEventListener('abort',()=>reject(Error('Consulta vencida'))));
+ return {ok:httpStatus===200,status:httpStatus,json:async()=>payload};};
+const timers=new Map();let timerId=0;
+const sandbox={document,fetch,console,AbortController,setTimeout:(fn,ms)=>{assert.equal(ms,12000);timers.set(++timerId,fn);return timerId;},clearTimeout:id=>timers.delete(id)};vm.createContext(sandbox);
 await vm.runInContext(fs.readFileSync('src/device_panel.mjs','utf8').replace('export async function','async function'),sandbox);
 const text=node=>[node.textContent,...node.children.map(text)].join(' ');
 assert.equal(elements.devices.children.length,3);
@@ -42,5 +46,21 @@ for(const failure of ['network','http','schema']){
  assert.match(elements.time.textContent,/no hay una respuesta actual/);assert(!elements.refresh.disabled);
 }
 assert(requests.every(([url])=>url==='/api/devices'));
+error=null;httpStatus=200;
+for(const devices of [[],[validPayload.devices[0],validPayload.devices[0],validPayload.devices[2]],validPayload.devices.map(d=>({...d,ready:true}))]){
+ payload={...validPayload,devices};await elements.refresh.events.click();
+ assert.equal(elements.devices.children.length,3,'Incomplete inventories must fall back to unknown expected devices');
+ assert.match(elements.status.textContent,/No verificable/);
+}
+// A stalled server must release the button and clear observations after timeout.
+payload=validPayload;hang=true;const pending=elements.refresh.events.click();
+assert(elements.refresh.disabled);const before=requests.length;
+await elements.refresh.events.click();assert.equal(requests.length,before,'No concurrent refreshes');
+assert.equal(timers.size,1);[...timers.values()][0]();await pending;
+assert.equal(timers.size,0);assert(!elements.refresh.disabled);assert.match(elements.status.textContent,/No verificable/);
+assert(!text(elements.devices.children[0]).includes('ttyACM7'));
+const html=fs.readFileSync('src/device_panel.html','utf8');assert(html.includes('href="/replay"'));
+assert(html.includes('metadatos actuales'));assert(html.includes('datos históricos'));
 console.log(JSON.stringify({checks:'passed',metadata_fields:true,three_states:true,external_TX_unknown:true,
- manual_refresh:true,stale_detection_cleared_on_error:true,no_ready_or_CSI_claim:true,actual_browser:false}));
+ manual_refresh:true,timeout_and_concurrency:true,incomplete_inventory_rejected:true,navigation:true,
+ stale_detection_cleared_on_error:true,no_ready_or_CSI_claim:true,actual_browser:false}));

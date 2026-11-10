@@ -1,6 +1,6 @@
 // Dependency-free DOM/canvas contract harness. This is not a browser screenshot.
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
-const page=fs.readFileSync(process.argv[2]??'results/local/demo-offline-c01-c03-controles-r1/index.html','utf8');
+const page=fs.readFileSync(process.argv[2]??'results/local/demo-offline-c01-c03-tutor-r2/index.html','utf8');
 const data=page.match(/<script id="replay-data" type="application\/json">([\s\S]*?)<\/script>/)[1];
 const code=page.match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/export /g,'');
 let points=0,marks=0,frame;
@@ -13,16 +13,21 @@ class Element{
  querySelector(k){return this.lookup[k];}
  getBoundingClientRect(){return {left:0,width:1100};}
 }
-const elements=Object.fromEntries(['session','condition','compare','play','restart','speed','time','clock','views','definitions','provenance','replay-data'].map(k=>[k,new Element(k)]));
+const elements=Object.fromEntries(['session','condition','compare','play','restart','speed','time','clock','views','definitions','provenance','replay-data','devices-nav'].map(k=>[k,new Element(k)]));
+elements['devices-nav'].href='http://127.0.0.1:8766/';
 elements.session.value='C01';elements.condition.value='E';elements.compare.checked=true;elements.speed.value='1';elements['replay-data'].textContent=data;
 const documentEvents={};
 const document={documentElement:{dataset:{}},hidden:false,getElementById:k=>elements[k],createElement:()=>new Element(),createElementNS:()=>new Element(),addEventListener:(k,f)=>{documentEvents[k]=f;}};
-const window={};const sandbox={document,window,console,BigInt,URL,location:undefined,requestAnimationFrame:f=>{frame=f;},fetch:()=>{throw Error('No external fetch allowed');}};
+const clock={now:0};
+const unified=Boolean(process.env.REPLAY_HTTP)&&process.env.REPLAY_HTTP!=='separate';
+const window={};const sandbox={document,window,console,BigInt,URL,location:process.env.REPLAY_HTTP?{protocol:'http:',pathname:unified?'/replay':'/index.html'}:undefined,performance:{now:()=>clock.now},requestAnimationFrame:f=>{frame=f;},fetch:()=>{throw Error('No external fetch allowed');}};
 vm.createContext(sandbox);vm.runInContext(code,sandbox);
 const state=()=>JSON.parse(JSON.stringify(window.replayState()));
 assert.equal(document.documentElement.dataset.rendered,'true');assert.equal(elements.views.children.length,2);assert(points>500&&marks>10000);
 assert.equal(state().cursor,30);const scales=state().scales;
-let now=0;const step=ms=>{now+=ms;frame(now);};
+assert.equal(elements['devices-nav'].href,unified?'/':'http://127.0.0.1:8766/');
+assert(page.includes('C01/C03 · datos históricos'));assert(page.includes('connect-src \'none\''));
+const step=ms=>{clock.now+=ms;frame(clock.now);};
 const seek=t=>{elements.time.value=String(t);elements.time.dispatchEvent({type:'input'});};
 const choose=(id,value)=>{elements[id].value=value;elements[id].dispatchEvent({type:'change'});};
 elements.play.click();step(0);step(1000);assert.equal(state().cursor,1);assert(state().playing);
@@ -77,6 +82,15 @@ assert(panel.lookup['.sample'].textContent.includes(`host ${row.t_ns} ns`));
 assert(panel.lookup['.sample'].textContent.includes(`Fila bruta ${row.reference.line_1based}`));
 seek(0);assert.match(panel.lookup['.sample'].textContent,/Sin filas/);
 assert.deepEqual(state().scales,scales);
+// Controls can occur between animation frames, not only on frame boundaries.
+elements.restart.click();choose('speed','1');elements.play.click();step(0);step(1000);
+clock.now+=500;elements.play.click();assert.equal(state().cursor,1.5,'Pause must account for elapsed time since the last frame');
+elements.restart.click();elements.play.click();step(0);step(1000);
+clock.now+=500;choose('speed','4');step(500);
+assert.equal(state().cursor,3.5,'Speed changes must split elapsed time at the control event');
+seek(30);assert(!state().playing,'Seeking to the end must stop immediately');
+elements.restart.click();seek(29);elements.play.click();clock.now+=500;
+elements.play.click();assert.equal(state().cursor,30);assert(!state().playing,'Pausing at the end must not restart playback');
 console.log(JSON.stringify({checks:'passed',play_pause_restart:true,speeds:[0.5,1,2,4],speed_change_while_playing:true,seek_and_end:true,
  visibility_pause:true,all_session_condition_selections:true,comparison:true,details_preserved:true,
- sample_provenance_and_cursor:true,common_scales:true,drawn_points:points,drawn_marks:marks,actual_browser:false}));
+ sample_provenance_and_cursor:true,between_frame_controls:true,navigation_context:unified?'HTTP unified':process.env.REPLAY_HTTP?'HTTP separate':'standalone',common_scales:true,drawn_points:points,drawn_marks:marks,actual_browser:false}));
