@@ -4,7 +4,7 @@ Desde la raíz del repositorio:
 
 ```bash
 .venv/bin/python -B tools/demo_offline.py
-xdg-open results/local/demo-offline-c01-c03-scroll-r1/index.html
+xdg-open results/local/demo-offline-c01-c03-controles-r1/index.html
 ```
 
 El primer comando genera el HTML autónomo o verifica los hashes del artefacto
@@ -81,3 +81,29 @@ El operador confirmó visualmente después que, al desplazar, el encabezado ya n
 cubre las gráficas y que se muestran los datos y los detalles de muestras.
 La comprobación humana de **todos los controles** sigue pendiente; la confirmación
 no se extiende a esos controles ni a tamaños de pantalla no declarados.
+
+## Revisión offline de controles posterior
+
+Se reprodujo en el arnés un defecto durante la reproducción: cada actualización
+reconstruía los paneles y cerraba los detalles abiertos, además de borrar la
+consulta de muestras. Ahora se conservan los paneles mientras no cambie la
+sesión/condición/comparación; solo se actualizan las gráficas, el contador y la
+muestra. Al retroceder antes de la primera fila, la consulta indica que no hay
+filas observadas, sin conservar una muestra posterior al cursor.
+
+La salida vigente es **demo-offline-c01-c03-controles-r1/**. Conserva exactamente
+el CSS del encabezado que confirmó el operador y un `data.json` idéntico byte a
+byte al de `scroll-r1`: mismos datos, escalas, máscaras, etiquetas y timestamps.
+Las versiones anteriores permanecen intactas.
+
+El arnés Node ampliado pasó reproducción/pausa/reinicio, las cuatro velocidades
+(0,5/1/2/4×), cambio de velocidad en marcha, desplazamiento temporal y fin automático, pausa al ocultar la página,
+las cuatro combinaciones C01/C03 × E/S, comparación, persistencia de detalles y
+procedencia de la muestra limitada al cursor. Se ejecutó también la verificación
+Python del artefacto original de cuatro ventanas. Esto sigue siendo una prueba
+con DOM/canvas simulado, no confirmación humana de todos los controles ni una
+prueba de distribución visual en un navegador real.
+
+Evidencia: `results/local/revision-controles-presence-r1/controles-antes.log`
+(fallo reproducido), `controles-final.log`, `artefacto-python.log` y
+`preservacion.json`. No se repitió la suite completa del proyecto.

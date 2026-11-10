@@ -19,7 +19,7 @@ from eligible_presence_features import extract_eligible_window
 
 SESSIONS={'C01':'results/local/piloto-rx02-r1-C01',
           'C03':'results/local/piloto-rx02-r1-C03-checkpoint-r1'}
-DEFAULT=ROOT/'results/local/demo-offline-c01-c03-scroll-r1'
+DEFAULT=ROOT/'results/local/demo-offline-c01-c03-controles-r1'
 
 
 def fingerprint(path):
