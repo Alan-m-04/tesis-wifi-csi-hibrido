@@ -25,18 +25,18 @@ class ViewServer(HTTPServer):
         return request,address
 
 
-def handler(view):
+def handler(view, *, snapshot_reader=current_snapshot, page='csi_live.html'):
     class LiveHandler(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.headers.get('Host') not in (f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}'):
                 self.send_error(403);return
             if self.path=='/api/stream':
-                try:data=json.dumps(current_snapshot(Path(view)/'latest.json'),ensure_ascii=False,allow_nan=False).encode()
-                except (OSError,ValueError,KeyError):self.send_error(503,'Preview unavailable');return
+                try:data=json.dumps(snapshot_reader(Path(view)/'latest.json'),ensure_ascii=False,allow_nan=False).encode()
+                except (OSError,ValueError,KeyError,TypeError,RecursionError):self.send_error(503,'Preview unavailable');return
                 kind='application/json'
             elif self.path=='/charts.mjs':data=chart_module().encode();kind='text/javascript'
             elif self.path in ('/','/live.mjs'):
-                name='csi_live.html' if self.path=='/' else 'csi_live.mjs'
+                name=page if self.path=='/' else 'csi_live.mjs'
                 data=(ROOT/'src'/name).read_bytes();kind='text/html' if self.path=='/' else 'text/javascript'
             else:self.send_error(404);return
             self.send_response(200);self.send_header('Content-Type',kind+'; charset=utf-8')

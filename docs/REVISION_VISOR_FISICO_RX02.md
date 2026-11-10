@@ -1,9 +1,70 @@
 # Integración mínima del visor con RX-02 para revisión
 
-Estado **solo revisión**, con autorización física pendiente. El alcance propuesto
-es un visor descriptivo de RSSI, LLTF52, huecos y validez para un diagnóstico
-prospectivo de RX-02. El ensayo sostenido que motiva la propuesta fue sintético.
+La integración está implementada y verificada con archivos y dobles offline.
+Quedan pendientes las declaraciones actuales del operador, el preflight por
+metadatos y la autorización física explícita. La sesión prevista solo adquiere
+y visualiza CSI/RSSI. El ensayo sostenido anterior fue sintético.
 [Resultados de la auditoría PTY](ENSAYO_SOSTENIDO_VISOR_CSI.md).
+
+## Preparación del operador
+
+El archivo de condiciones local se prepara con la declaración actual del
+operador y el [formato versionado](../config/visor_rx02_240s.condiciones.review.json).
+La ocupación y el movimiento describen la operación. El plan contiene cero
+slots y tres permisos de uso en `false`. RX-01 queda desconectada según el
+contrato diagnóstico. La potencia TX puede declararse desconocida.
+
+Con las condiciones completas en `results/local/condiciones-rx02-visor-240s-r1.json`,
+ejecutar desde la raíz, en la terminal del operador:
+
+```bash
+.venv/bin/python -B tools/visor_rx02_240s.py --preflight-only results/local/condiciones-rx02-visor-240s-r1.json
+.venv/bin/python -B tools/visor_rx02_240s.py --review
+```
+
+El primer comando valida las declaraciones, comprueba pySerial y espacio,
+y consulta la identidad y permisos de RX-02 por udev/stat/access. Escribe una
+vez `results/local/preparacion-rx02-visor-240s-r1/preflight.json`. No construye
+Serial, abre el UART, reproduce avisos ni lee READY. El segundo muestra la
+referencia de autorización ligada al SHA-256 exacto de ese preflight y el
+comando que se revisará. Compartir su salida para revisar identidad, huella,
+condiciones, arranque, reloj y fuentes antes de solicitar la autorización.
+La preparación conserva cualquier preflight previo. Si cambia su contenido,
+el host/arranque, la identidad o el código, se debe revisar el cambio antes
+de autorizar una ejecución. Mientras no exista autorización ni salida del
+intento, un preflight obsoleto se puede archivar con otro nombre y repetir
+la consulta de metadatos.
+
+La autorización, cuando se conceda expresamente, se registra fuera del bundle
+en `results/local/preparacion-rx02-visor-240s-r1/authorization.json` con el ID,
+la referencia exacta, el alcance de un intento y la declaración humana. El
+supervisor coteja esa autorización y vuelve a comprobar los metadatos. El
+capturador comprueba otra vez la huella en su constructor antes de abrir y
+vincula el fd abierto a esa identidad. El modo de ejecución está bloqueado
+hasta que exista esa autorización y ambas salidas estén libres.
+
+## Procesos y resultados
+
+- El supervisor sirve `http://127.0.0.1:8767/` en modo de solo lectura. Reserva
+  el puerto y la salida de vista antes de iniciar los procesos. Ctrl-C en la
+  terminal solicita el cierre nativo al capturador una vez. Los botones y el
+  cierre del navegador actúan sobre la vista.
+- El capturador ejecuta `CheckpointRx02Session` y el bucle diagnóstico de
+  240 s. Mantiene en su `plan.json` el ID de contrato nativo `RX02-DIAG-CP-R1`
+  para reutilizar exactamente el reductor y auditor que lo exigen. La ejecución
+  prospectiva queda identificada por `live_view.attempt_id`, rutas nuevas,
+  hashes y una autorización distinta registrada por el journal. Los módulos
+  diagnósticos fijados por hash y el intento histórico permanecen preservados.
+- El observador abre los archivos de origen en solo lectura, verifica la
+  apertura RX-02 ligada al preflight y requiere la constancia de reloj del
+  trabajador de captura. Publica en la salida de vista con los mismos límites
+  de sondeo, ventana e instantánea. Un fallo de vista se informa de forma
+  independiente. El estado de cierre confirmado viene del auditor.
+- El supervisor espera la salida del capturador y registra su código antes de
+  lanzar el auditor en otro proceso. La vista conserva `observer-result.json`,
+  `audit-native.json` cuando hay auditoría nativa y `audit-result.json` con
+  cierre, integridad, replay y diagnóstico. Un bundle sin manifiesto se
+  informa como incompleto. La calidad estricta se conserva por separado.
 
 ## Capturador y contrato
 
@@ -15,15 +76,13 @@ Conserva el parser, READY, plazos, guardia de almacenamiento, checkpoints
 separa calidad estricta de conexión, continuidad, replay y cierre. Su informe
 histórico conserva el rechazo de calidad por preámbulo. [Fuentes del contrato](../src/rx02_diagnostic/contract.py) · [Auditor diagnóstico](../tools/diagnostico_checkpoints_rx02.py) · [Informe del intento consumido](../results/RX02_DIAG_CP_R1.md).
 
-El contrato y su CLI actuales fijan el ID `RX02-DIAG-CP-R1`, la duración de
-240 s y la salida de ese intento. La autorización de R1 está consumida. La
-propuesta nueva fija el ID **`RX02-DIAG-VISOR-240S-R1`**, el bundle
+El contrato y su CLI histórica fijan el ID `RX02-DIAG-CP-R1`, la duración de
+240 s y la salida de ese intento. La autorización de R1 está consumida. El
+supervisor nuevo fija el intento **`RX02-DIAG-VISOR-240S-R1`**, el bundle
 `results/local/diagnostico-rx02-visor-240s-r1` y la vista separada
-`results/local/vista-rx02-visor-240s-r1`. La futura sesión tendrá grupo propio,
-partición `diagnostic_only`, cero ventanas E/S y permisos de calibración,
-entrenamiento y producción en `false`. El descriptor de revisión es inerte.
-La CLI existente está ligada a R1. Una futura habilitación deberá enlazar el
-nuevo ID y la salida exclusiva con un plan revisado y autorización propia.
+`results/local/vista-rx02-visor-240s-r1`. El intento pertenece a la partición
+`diagnostic_only`, con cero ventanas E/S y permisos de calibración,
+entrenamiento y producción en `false`. Su registro de autorización es propio.
 [Descriptor para revisión](../config/visor_rx02_240s.propuesta.review.json).
 
 ## Límites y cierre de los 240 s
@@ -50,13 +109,11 @@ nuevo ID y la salida exclusiva con un plan revisado y autorización propia.
   pendiente final cero y correspondencia de recibo y estado. Un cierre
   incompleto o no confirmado queda registrado como tal. La calidad estricta
   y el resultado diagnóstico se informan por separado.
-- Para esta revisión se propone lanzar el auditor existente en otro proceso
-  después de que salga el capturador, con el mismo resultado nativo de cierre
-  y calidad. La CLI histórica audita en el proceso que atendió la sesión.
-  Se registrarán recursos del servicio, la finalización y el replay por etapa
-  en la futura implementación. [Perfil de memoria offline](MEMORIA_ENSAYO_PTY_RX02.md).
+- El auditor existente se lanza en otro proceso después de que salga el
+  capturador, con el mismo resultado nativo de cierre y calidad. El capturador
+  conserva `service-metrics.json` del diagnóstico. [Perfil de memoria offline](MEMORIA_ENSAYO_PTY_RX02.md).
 
-## Comando de revisión offline
+## Referencias de la propuesta inicial
 
 Desde la raíz, el primer comando muestra el descriptor prospectivo. El
 segundo valida e imprime el contrato heredado en modo de revisión y devuelve
@@ -68,10 +125,10 @@ segundo valida e imprime el contrato heredado en modo de revisión y devuelve
   --plan config/diagnostico_checkpoints_rx02_r1.review.json
 ```
 
-El descriptor carece de ruta de ejecución. La nueva sesión sigue pendiente de
-revisión de identidad, condiciones, procedencia/reloj y autorización física.
+El descriptor sigue siendo un artefacto de revisión. La ruta operativa está
+en el supervisor nuevo y depende del preflight y la autorización descritos arriba.
 
-## Interfaz de solo lectura propuesta
+## Contrato de la interfaz de solo lectura
 
 1. Seleccionar explícitamente un bundle nuevo de esa revisión. Validar antes
    de observar el protocolo, el ID, la partición, los hashes de plan y
@@ -83,9 +140,9 @@ revisión de identidad, condiciones, procedencia/reloj y autorización física.
    plan y carece de acceso al UART.
 2. Vincular el `time.monotonic_ns` de captura y visor al mismo host, arranque y
    dominio de reloj. La sesión física usa ese reloj para lecturas y decisiones,
-   y su procedencia actual carece del ID de arranque. Proponer una constancia
-   externa de la ejecución futura, fuera del bundle y ligada a la ruta canónica
-   y los hashes de plan/procedencia. La constancia del laboratorio PTY tiene
+   y su procedencia actual carece del ID de arranque. El trabajador registra
+   una constancia externa a partir de la ruta canónica, el espacio de nombres
+   temporal y los hashes de plan/procedencia/consumo. El laboratorio PTY tiene
    su propio esquema y alcance. Ante un vínculo ausente o incompatible,
    suspender la publicación en vivo.
 3. Leer incrementalmente `operations.jsonl` y `rx-02.serial.log` usando el
@@ -97,7 +154,7 @@ revisión de identidad, condiciones, procedencia/reloj y autorización física.
    se presentan como **CSI PROVISIONAL · RX-02**, con durabilidad y calidad
    final sujetas al auditor nativo.
 4. Mantener un proceso lector separado y una instantánea reemplazable fuera del
-   original. Para una primera revisión se proponen las cotas ejercitadas en
+   original. Se aplican las cotas ejercitadas en
    la corrida larga, con sondeo cada 250 ms, 64 operaciones por sondeo, ocho
    filas en 30 s y 2 MiB por instantánea. El capturador posee toda la apertura,
    lectura, decisión, persistencia y cierre. El visor puede detenerse o reiniciar
@@ -115,13 +172,18 @@ Al retomar pasaron **49 pruebas Python seleccionadas** y el arnés JS del visor.
 Las pruebas incluyen el diagnóstico con PTY y reloj simulado, la barrera sin
 autorización, suspensión por falta de disponibilidad, replay, corrupción y
 cierre. También verifican el rechazo de fuentes físicas por el visor actual.
-La futura conexión del visor a la procedencia diagnóstica, su vínculo de reloj
-y la revisión humana de navegador siguen pendientes. La revisión de recursos
-deberá tener en cuenta el crecimiento de RSS nativo y el pico de auditoría
-observados en el ensayo sintético. [Método y mediciones](ENSAYO_SOSTENIDO_VISOR_CSI.md).
+La revisión humana del navegador y el recorrido con el dispositivo siguen
+pendientes. [Método y mediciones del ensayo sintético](ENSAYO_SOSTENIDO_VISOR_CSI.md).
 
 Para la propuesta de 240 s se ejecutaron los dos comandos de revisión y se
 cotejaron identidad, límites, rutas y permisos del descriptor. Se comprobó
 que el ejecutor histórico rechaza el ID nuevo. Pasaron **seis pruebas** de
 contrato con dobles para preflight, sesión y Serial. Los perfiles de memoria
 reutilizaron los registros guardados. [Evidencia y límites](MEMORIA_ENSAYO_PTY_RX02.md).
+
+La integración operativa pasó **28 pruebas Python seleccionadas** y ambos
+modos del arnés JS. Un fixture de archivos con 1.200 filas y reloj de 240 s
+ejercitó el drenaje y replay en otro intérprete, con rechazo de preámbulo
+conservado. Se verificó también un bundle incompleto, rechazo de identidad y
+reloj, cambios de preflight y fallo de vista. Los arneses usaron archivos y
+dobles locales. [Continuación y ruta de evidencia](CONTINUACION_SESION_OFFLINE_20261109.md).

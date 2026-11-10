@@ -2,6 +2,29 @@
 
 Rama: `feat/demo-offline-operacion-20261109`, creada desde `703cefd`.
 
+## Preparación operativa del visor RX-02 de 240 s
+
+`tools/visor_rx02_240s.py` integra la sesión diagnóstica de checkpoints, una
+vista separada de solo lectura y el auditor nativo en otro proceso tras la
+salida del capturador. El intento prospectivo queda ligado por `live_view`
+al plan nativo, su procedencia, el preflight y una autorización única. Se
+conserva el ID de contrato interno que exige el reductor histórico. Las
+salidas de adquisición, vista y preparación se mantienen separadas.
+
+Las pruebas offline usaron archivos fabricados y dobles de metadatos,
+transporte y supervisor. El auditor nativo reprodujo en un intérprete
+separado el bundle fabricado de 240 s y conservó el rechazo por preámbulo.
+El visor observó las 1.200 filas inventadas con la cota de ocho y el cierre
+solo se mostró confirmado tras la auditoría. Los arneses JS usaron DOM y
+red simulados. Evidencia en `results/local/visor-rx02-240s-preparacion-offline-20261110-r1/`.
+
+Estado de entrega: declaraciones actuales solicitadas en una consulta,
+preflight para la terminal del operador y autorización física pendiente.
+Al completar las condiciones se ejecutan `--preflight-only` y `--review`
+según el documento operativo. Con el resultado de esa revisión se presenta
+la ejecución y se solicita la autorización para un solo intento. Sin UART ni
+captura durante la preparación. [Operación y preflight](REVISION_VISOR_FISICO_RX02.md).
+
 ## Revisión de memoria y propuesta RX-02 de 240 s
 
 Se perfilaron el replay y la finalización de los registros ya existentes. Las
