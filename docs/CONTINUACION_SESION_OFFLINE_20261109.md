@@ -45,6 +45,18 @@ de anclas (RuView usa el primer `Empty`), particiones por conexión y grupos
 correlacionados, método/métricas fijados antes de abrir evaluación. C04–C06 siguen
 selladas. Detalles en la revisión del adaptador enlazada abajo.
 
+Panel de dispositivos posterior, separado de la reproducción: ejecuta
+`.venv/bin/python -B tools/panel_dispositivos.py` y abre
+`http://127.0.0.1:8766/`. Consulta serie/by-id/nodo/permisos por los identificadores
+existentes, sin UART ni preflight. Estados detectado/ausente local/no verificable;
+READY y CSI siempre sin observar. TX externo: «no verificable por USB».
+La consulta real del entorno dio RX-01/RX-02 no verificables por `/dev` limitado.
+Pasaron 16 pruebas Python y el arnés JS del panel; HTTP se probó en memoria.
+El socket localhost fue rechazado con EPERM, por lo que la navegación real sigue
+pendiente. Instrucciones y alcance: [panel local](PANEL_DISPOSITIVOS_LOCAL.md).
+Evidencia: `results/local/panel-dispositivos-r1/`. La demo, sus datos y todos los
+rechazos se conservan; no se abrió UART ni se preparó otra captura.
+
 ## Entregado
 
 - Una presentación compartida para las acciones E→S, órdenes completas y contador
