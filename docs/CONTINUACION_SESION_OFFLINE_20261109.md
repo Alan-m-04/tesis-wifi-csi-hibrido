@@ -2,7 +2,87 @@
 
 Rama: `feat/demo-offline-operacion-20261109`, creada desde `703cefd`.
 
-## Entrega vigente: navegación y demostración para tutor
+## Entrega vigente: observador CSI sintético ejecutable
+
+Implementación: **`a61a2f9`**, observador acotado, productor PTY y visor local.
+Documentación/continuación en el commit posterior; `git log -2 --oneline` muestra
+ambos. Rama actual conservada, sin push o merge.
+
+Demo sin ESP desde la raíz:
+
+```bash
+.venv/bin/python -B tools/demo_csi_vivo.py --seconds 45
+```
+
+Abrir **http://127.0.0.1:8767/**. Espera inicial de 1 s, pausa de la fuente entre
+5 y 9 s y recuperación; al finalizar queda detenido. Ctrl-C cierra la demo.
+`--port 8768` permite otro puerto localhost. Sin servidor ni navegador:
+
+```bash
+.venv/bin/python -B tools/demo_csi_vivo.py --headless --seconds 12
+```
+
+Cada ejecución crea una carpeta `results/local/demo-csi-sintetico-…/` con original,
+view/latest.json y resultados. `--output-new results/local/NOMBRE-NUEVO` requiere
+salida nueva. `--observe-synthetic RUTA/original` inicia únicamente otro visor,
+sin reiniciar la fuente ni rejuvenecer datos. Se rechazan fuentes físicas/
+históricas, fuentes de otro boot y C04–C06. Se impide escribir el visor dentro
+del original. [Comandos y límites completos](OBSERVADOR_CSI_SINTETICO.md).
+
+Tres procesos: productor de PTY propio con `Rx02Journal` existente; observador
+de archivos en solo lectura; servidor local de una instantánea reemplazable.
+Reutiliza framer, parser/validador, decodificador y gráficas originales, sin
+modificar el capturador. No hay colas/acks hacia la adquisición. Los botones
+solo pausan/actualizan el visor. No hay presencia, personas o coordenadas.
+
+Estados esperando/recibiendo/datos antiguos/detenido verificados. La edad viene
+del timestamp host original, también después de reiniciar o reconectar. Las
+trazas activas se borran si la muestra es antigua o el visor pierde respuesta.
+Un productor muerto sin registro final no se presenta como cierre físico.
+Se distinguen parada de fuente y de observador. La fuente física permanece
+deshabilitada y toda esta demo está rotulada SIMULADO · SIN ESP.
+
+Límites del visor: 300 filas/30 s, 64 operaciones por sondeo, registro/chunk de
+16 KiB y snapshot de 2 MiB. Se informan expulsiones del buffer, actualizaciones
+omitidas del navegador y líneas inválidas; el original no se descarta. HTTP usa
+un handler con cola de 4 y timeout de socket; el cliente, una petición pendiente.
+Estas cotas y la frescura de 2 s no cambian criterios experimentales.
+
+**37 pruebas Python seleccionadas aprobadas**, más arneses Node del visor y la
+reproducción. Incluyen consumidor lento, JSONL/CSI partidos, hashes, truncado,
+límites, desconexión de navegador, interrupciones limpias/bruscas, muerte/reinicio
+del observador y conservación del original. Una primera prueba quedó bloqueada
+con eventos compartidos; se interrumpió y corrigió usando flags sin mutex.
+La suite final pasó; no se repitió toda la suite del repositorio.
+
+```bash
+PYTHONPATH=src:tools:tests .venv/bin/python -B -m unittest -v test_csi_live test_device_panel test_session_offline.ReplayArtifactTests
+.tools/node-v22.20.0/bin/node tests/js/csi_live.test.mjs
+.tools/node-v22.20.0/bin/node tests/js/replay_demo.test.mjs
+```
+
+La demo real headless de 12 s recorrió los cuatro estados y recuperación con 54
+filas inventadas; hash de todos los bytes enviados idéntico al bruto, integridad
+y replay nativos conformes. Evidencia: `results/local/implementacion-live-r1/`.
+HTTP se probó en memoria y DOM/canvas fue simulado: navegador real/legibilidad
+siguen pendientes en Ubuntu. No se afirma rendimiento o captura física.
+
+La reproducción histórica usa ahora
+`results/local/demo-offline-c01-c03-shared-live-r1/index.html`, compartiendo las
+funciones de gráficas. Datos, máscaras, escalas, etiquetas y rechazos idénticos;
+contadores de dibujo iguales al artefacto anterior. 321 archivos protegidos y
+52 archivos con cambios ajenos se conservaron. R4 y todos los estados anteriores
+siguen intactos; sin UART físicos, firmware, calibración/entrenamiento o C04–C06.
+
+Próximos pasos: revisión humana del visor y del guion para tutor; práctica v3
+humana pendiente; carga/CPU/disco y latencia representativas antes de habilitar
+un adaptador físico en solo lectura ligado a plan, identidad, boot y relojes.
+El capturador físico sigue requiriendo revisión/autorización nuevas y no se
+controla desde la interfaz. La vista futura seguirá provisional hasta cierre/
+auditoría. Presencia y localización requieren su propia calibración/evaluación
+independiente. No hay otra adquisición física preparada o autorizada.
+
+## Entrega anterior: navegación y demostración para tutor
 
 Implementación: **`d1841e9`**, navegación y controles. Este resumen, el guion y el
 diseño se guardan en el commit de documentación posterior; `git log -2 --oneline`
@@ -24,7 +104,7 @@ Alternativa autónoma de reproducción:
 
 ```bash
 .venv/bin/python -B tools/demo_offline.py
-xdg-open results/local/demo-offline-c01-c03-tutor-r2/index.html
+xdg-open results/local/demo-offline-c01-c03-shared-live-r1/index.html
 ```
 
 Su enlace al panel requiere el servidor en 8766. Las versiones anteriores se
@@ -178,7 +258,8 @@ existente y sus fuentes/originales. Un cambio de fuentes requiere otra ruta
 `demo-offline-c01-c03-final/` es la versión previa al ajuste del encabezado.
 `demo-offline-c01-c03-scroll-r1/` conserva la corrección de desplazamiento ya
 confirmada. `demo-offline-c01-c03-controles-r1/` conserva la revisión previa.
-Usar **demo-offline-c01-c03-tutor-r2/** para la revisión vigente.
+`tutor-r2/` conserva la versión anterior de gráficas.
+Usar **demo-offline-c01-c03-shared-live-r1/** para la revisión vigente.
 No se inició un servicio en esta sesión.
 
 ## Práctica vigente

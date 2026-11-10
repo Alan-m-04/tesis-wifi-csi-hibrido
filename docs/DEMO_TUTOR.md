@@ -16,7 +16,7 @@ La reproducción también puede abrirse sin servidor:
 
 ```bash
 .venv/bin/python -B tools/demo_offline.py
-xdg-open results/local/demo-offline-c01-c03-tutor-r2/index.html
+xdg-open results/local/demo-offline-c01-c03-shared-live-r1/index.html
 ```
 
 En ese caso, el enlace al panel requiere que el servidor esté iniciado en el
@@ -62,9 +62,13 @@ espacial. Si el método requiere fase, sincronización, antenas o pesos, debe
 verificarse esa compatibilidad; no se da por disponible. El mapa CSI actual no
 permite afirmar coordenadas, número de personas o trayectorias.
 
-**CSI en vivo:** hay un [diseño mínimo de observación](DISENO_CSI_EN_VIVO_MINIMO.md)
-por archivos ya escritos, en un proceso separado. Está pendiente de implementar
-y probar sintéticamente; no se ejecutó con UART y no incorpora un detector.
+**CSI en vivo:** existe una [demo sintética ejecutable](OBSERVADOR_CSI_SINTETICO.md)
+con productor PTY y observador separado en solo lectura. Como complemento de
+45 s al guion, ejecutar `tools/demo_csi_vivo.py --seconds 45` con `.venv/bin/python -B`
+y abrir `http://127.0.0.1:8767/`. Mostrar esperando, recibiendo, datos antiguos
+durante la pausa y recuperación; pausar/reanudar solo la vista. Explicar que son
+datos inventados sin ESP y que la fuente física sigue deshabilitada. No es
+streaming físico verificado ni incorpora un detector.
 
 La integración nueva se verificó con DOM/canvas simulado y HTTP en memoria.
 El navegador completo, controles nativos y legibilidad en distintas pantallas

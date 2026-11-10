@@ -4,7 +4,7 @@ Desde la raíz del repositorio:
 
 ```bash
 .venv/bin/python -B tools/demo_offline.py
-xdg-open results/local/demo-offline-c01-c03-tutor-r2/index.html
+xdg-open results/local/demo-offline-c01-c03-shared-live-r1/index.html
 ```
 
 El primer comando genera el HTML autónomo o verifica los hashes del artefacto
@@ -139,3 +139,11 @@ y HTTP en memoria; la comprobación humana completa permanece pendiente.
 
 El [guion para el tutor](DEMO_TUTOR.md) explica evidencia, límites y pendientes.
 Logs actuales en `results/local/demo-tutor-navegacion-r1/`.
+
+El observador sintético posterior comparte las funciones originales de heatmap
+y RSSI mediante `csi_charts.mjs`. El artefacto histórico vigente pasa a
+**demo-offline-c01-c03-shared-live-r1/**, sin cambiar datos, máscaras, timestamps,
+etiquetas o escalas. Los contadores de dibujo de la regresión son idénticos a
+`tutor-r2`. La [vista sintética](OBSERVADOR_CSI_SINTETICO.md) es otra aplicación,
+rotulada sin ESP y sin fuente física habilitada; no transforma la reproducción
+histórica en datos actuales.

@@ -1,6 +1,8 @@
 # Diseño mínimo para observar CSI durante una futura adquisición
 
-**Solo diseño; no implementado ni ejecutado físicamente.** No crea intento,
+**Diseño inicial, implementado después solo como demostración sintética.**
+Véanse [comandos, pruebas y límites actuales](OBSERVADOR_CSI_SINTETICO.md).
+La entrada física continúa deshabilitada y no se ejecutó físicamente. No crea intento,
 preflight, permiso, endpoint de adquisición o botón de captura. Primero debe
 completarse la práctica humana pendiente y revisarse cualquier futura ejecución.
 El primer alcance sería describir CSI/RSSI y calidad, sin decisiones de presencia.
@@ -98,8 +100,9 @@ Pruebas sintéticas de JSONL partido, bruto aún incompleto, hashes erróneos,
 secuencias, máscara inválida, rotación/truncado, cierres y reinicio del visor;
 navegador lento/desconectado, memoria acotada y comparación del mismo journal
 con/sin visor. Después, pruebas PTY propias de carga/latencia y auditoría final,
-manteniendo los criterios experimentales. Esas pruebas **no se ejecutaron en
-esta sesión**, porque el observador todavía es diseño.
+manteniendo los criterios experimentales. Las pruebas sintéticas/PTY realizadas
+después de este diseño y los pendientes físicos están en el informe enlazado
+arriba. No se afirma rendimiento de una adquisición física.
 
 Una futura ejecución necesita revisión de integración y autorización física
 nuevas. La presencia exige además calibración/evaluación independientes; la
