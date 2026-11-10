@@ -4,25 +4,7 @@ const $=id=>document.getElementById(id);
 let cursor=30,playing=false,lastTick=null;
 let speed=Number($('speed').value);
 let mountedPanels=[],mountedKey=null;
-const colors=['#172b62','#117c98','#44d5b0','#f0e778'];
-function color(value,max){if(value===null)return '#8c8292';const p=Math.max(0,Math.min(1,value/max))*3,i=Math.min(2,Math.floor(p)),f=p-i;
- const rgb=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16));const x=rgb(colors[i]),y=rgb(colors[i+1]);return `rgb(${x.map((v,j)=>Math.round(v+(y[j]-v)*f)).join(',')})`;}
-function base(canvas,height,xlabel,ylabel){canvas.width=1100;canvas.height=height;const ctx=canvas.getContext('2d');ctx.fillStyle='#0d1723';ctx.fillRect(0,0,1100,height);
- const left=68,right=1080,top=22,bottom=height-36,X=t=>left+(right-left)*t/30;
- ctx.font='13px system-ui';ctx.strokeStyle='#31465e';ctx.fillStyle='#b5c4d6';ctx.beginPath();ctx.moveTo(left,top);ctx.lineTo(left,bottom);ctx.lineTo(right,bottom);ctx.stroke();
- for(let t=0;t<=30;t+=5){ctx.fillText(String(t),X(t)-5,height-16);ctx.strokeStyle='#25374b';ctx.beginPath();ctx.moveTo(X(t),top);ctx.lineTo(X(t),bottom);ctx.stroke();}
- ctx.fillText(xlabel,600,height-2);ctx.fillText(ylabel,8,13);return {ctx,left,right,top,bottom,X};}
-function playhead(chart){const {ctx,X,top,bottom}=chart;ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(X(cursor),top);ctx.lineTo(X(cursor),bottom);ctx.stroke();}
-function heatmap(canvas,w){const chart=base(canvas,360,'Segundos host desde T0','Tono LLTF'),{ctx,left,top,bottom,X}=chart;
- const h=(bottom-top)/52;
- for(const row of w.rows){const t=relativeSeconds(row.t_ns,w.T0_ns);if(t>cursor)break;
-  for(let k=0;k<52;k++){ctx.fillStyle=color(row.amplitudes[k],replay.scales.amplitude[1]);ctx.fillRect(X(t)-.7,top+(51-k)*h,1.4,Math.max(.8,h-.4));}}
- ctx.fillStyle='#b5c4d6';ctx.font='12px system-ui';for(const k of [-26,-13,-1,1,13,26]){const i=replay.tone_indices.indexOf(k);ctx.fillText(String(k),left-35,top+(51-i)*h+7);}
- playhead(chart);}
-function series(canvas,w,key,range,label){const chart=base(canvas,175,'Segundos desde T0',label),{ctx,left,right,top,bottom,X}=chart;
- const Y=v=>bottom-(v-range[0])/(range[1]-range[0]||1)*(bottom-top);
- ctx.fillStyle='#b5c4d6';ctx.font='12px system-ui';for(let i=0;i<=3;i++){const v=range[0]+(range[1]-range[0])*i/3;ctx.fillText(v.toFixed(1),7,Y(v)+4);}
- ctx.fillStyle=key==='rssi'?'#5edbd0':'#ffcf78';for(const row of w.rows){const t=relativeSeconds(row.t_ns,w.T0_ns);if(t>cursor)break;if(row[key]===null)continue;ctx.beginPath();ctx.arc(X(t),Y(row[key]),2.7,0,2*Math.PI);ctx.fill();}playhead(chart);}
+const {heatmap,series}=makeCsiCharts(replay,()=>cursor);
 function panel(session){const w=session.windows.find(x=>x.condition===$('condition').value),node=document.createElement('section');node.className='panel';
  node.innerHTML=`<h2>${session.id} · ${w.condition==='E'?'Vacío declarado':'Sentado declarado'}</h2><div class="metadata">${session.receiver} · USB ${session.usb_serial} · ${w.id}</div><div class="states"><span class="state rejected">Conexión completa: ${session.connection.quality_ok?'conforme':'rechazada'}</span><span class="state eligible">Ventana: ${w.eligibility.eligible?'elegible exploratoria':'no elegible'}</span><span class="state">Etiqueta humana: ${w.label.status}</span></div><div class="stats"><div>Filas observadas hasta el cursor<strong class="count"></strong></div><div>Cobertura de ventana completa<strong>${w.coverage.included_rows} filas / 30 s</strong></div><div>Hueco máximo, bordes incluidos<strong>${(w.coverage.max_gap_ns/1e6).toFixed(1)} ms</strong></div></div><p class="chart-title">Amplitud LLTF52 · tiempo × subportadora</p><div class="legend">0 <span class="gradient"></span> ${replay.scales.amplitude[1].toFixed(1)} · int8 sin calibrar · gris = máscara inválida</div><canvas class="heat" aria-label="Mapa de calor CSI LLTF52; no ubicación humana" role="img"></canvas><div class="sample">Pasa el puntero por el mapa para consultar una fila original.</div><p class="chart-title">RSSI original por fila</p><canvas class="rssi" role="img" aria-label="RSSI original en dBm"></canvas><p class="chart-title">σ temporal acumulada de las medias LLTF52</p><canvas class="sigma" role="img" aria-label="Variabilidad temporal acumulada, población de filas observadas"></canvas><p class="note">Bins originales de 5 s: ${w.coverage.bins_5s.join(' / ')}. Máscaras LLTF52: ${w.masks_complete?'completas':'incompletas'}. Sin fusión entre receptores o sesiones.</p><details><summary>Timestamps, etiqueta y calidad original</summary><pre></pre></details>`;
  node.querySelector('pre').textContent=JSON.stringify({T0_ns:w.T0_ns,T1_ns:w.T1_ns,label:w.label,coverage:w.coverage,connection:session.connection,window_eligibility:w.eligibility,strict_eligible:w.strict_eligible,full_window_features:w.features,source_manifest:session.source_manifest},null,2);

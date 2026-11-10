@@ -15,11 +15,12 @@ import sys
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'src'),str(ROOT/'tools')]
 from presence_offline import ACTIVE, INDICES
+from csi_chart_bundle import chart_module
 from eligible_presence_features import extract_eligible_window
 
 SESSIONS={'C01':'results/local/piloto-rx02-r1-C01',
           'C03':'results/local/piloto-rx02-r1-C03-checkpoint-r1'}
-DEFAULT=ROOT/'results/local/demo-offline-c01-c03-tutor-r2'
+DEFAULT=ROOT/'results/local/demo-offline-c01-c03-shared-live-r1'
 
 
 def fingerprint(path):
@@ -110,13 +111,10 @@ def build(output):
     data=build_data()
     source_names=['tools/demo_offline.py','src/eligible_presence_features.py','src/presence_offline.py',
         'src/ruview_presence_port.py','src/canonical_csi.py','src/csi_correspondence.py',
-        'src/offline_view.mjs','src/replay_demo.html','src/replay_demo.mjs',
+        'src/offline_view.mjs','src/csi_charts.mjs','src/csi_chart_bundle.py','src/replay_demo.html','src/replay_demo.mjs',
         'tools/consolidar_rx02_c01.py','tools/consolidar_c03_comparar_c01.py']
     sources={name:fingerprint(ROOT/name) for name in source_names}
-    original=(ROOT/'src/offline_view.mjs').read_text()
-    autorun="if(typeof document!=='undefined'){initialize(JSON.parse(document.getElementById('csi-data').textContent));}"
-    if autorun not in original:raise ValueError('Original renderer initialization changed; review integration')
-    reused=original.replace(autorun,'// Original auto-initialization omitted in standalone replay.')
+    reused=chart_module()
     payload=json.dumps(data,ensure_ascii=False,allow_nan=False,separators=(',',':')).replace('<','\\u003c')
     template=(ROOT/'src/replay_demo.html').read_text()
     page=template.replace('__REPLAY_DATA__',payload).replace('__REPLAY_JS__',reused+'\n'+(ROOT/'src/replay_demo.mjs').read_text())
