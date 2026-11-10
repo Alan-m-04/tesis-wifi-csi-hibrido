@@ -2,7 +2,32 @@
 
 Rama: `feat/demo-offline-operacion-20261109`, creada desde `703cefd`.
 
-## Entrega vigente: mediciones PTY e integración del observador
+## Continuación del 10 de noviembre de 2026
+
+Se encontró el commit `37ce2e6` y la corrida de 900 s terminada antes del cierre
+de Codex. Se auditó el bundle existente sin lanzar otro ensayo. El arnés pasó,
+el auditor nativo confirmó replay, integridad y cierre del PTY, y los **4.500/4.500**
+registros CSI se conservaron. El reloj del laboratorio midió 900,038 s y el
+journal midió 899,982 s desde apertura hasta inicio de cierre. El p95 fue
+238,67 ms hasta publicación y 1.668,00 ms hasta el consumidor lento. Este dejó
+1.623 filas sin mostrar. El observador retuvo ocho filas como máximo. El RSS
+nativo aumentó durante el servicio y su pico incluye la auditoría final.
+[Informe con CPU, memoria, latencia y descartes](ENSAYO_SOSTENIDO_VISOR_CSI.md).
+
+La integración con RX-02 quedó **solo para revisión documental**, reutilizando
+el capturador diagnóstico y su auditor. Para avanzar se debe revisar la selección
+de una salida diagnóstica nueva, el vínculo de procedencia/reloj y el alcance
+del futuro observador. La autorización anterior sigue consumida. La prueba
+humana de navegador continúa pendiente. [Propuesta y estado de revisión](REVISION_VISOR_FISICO_RX02.md).
+
+Al retomar pasaron 49 pruebas Python seleccionadas y el arnés JS. La auditoría
+y los logs quedaron en `results/local/visor-sostenido-auditoria-20261110-r1/`,
+junto al inventario de preservación. Se conservaron 52 archivos con cambios
+ajenos, 321 archivos protegidos y 41 archivos del ensayo previo. C04–C06 siguen
+reservadas y sin abrir. No hubo preflight físico, UART, capturas físicas,
+resets, flasheo, calibración, entrenamiento ni push.
+
+## Entrega anterior: mediciones PTY e integración del observador
 
 Código/pruebas: **`cf5ee3c`**. La documentación está en el commit posterior;
 `git log -2 --oneline` muestra ambos. Sin push/merge. Se conservaron todos los
