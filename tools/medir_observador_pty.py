@@ -14,9 +14,11 @@ import time
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'src'),str(ROOT/'tools')]
-from csi_live_observer import (Observer,SharedFlag,atomic_json,boot_id,current_snapshot,
+from csi_live_observer import (MAX_SNAPSHOT,Observer,SharedFlag,atomic_json,boot_id,current_snapshot,
                                guard,small_json)
-from rx02_service_lab import Meter,run_case
+from rx02_service_lab import MAX_DURATION_S,Meter,run_case
+
+MAX_RESOURCE_SAMPLES=128
 
 SCENARIOS={
     'baseline':dict(observer=False,consumer_interval_s=None,max_rows=None),
@@ -25,7 +27,9 @@ SCENARIOS={
 }
 
 
-def digest(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+def digest(path):
+    with Path(path).open('rb') as stream:
+        return hashlib.file_digest(stream,'sha256').hexdigest()
 
 
 def manifest(bundle):
@@ -66,7 +70,7 @@ def clock_proof(bundle):
                 plan_sha256=digest(bundle/'plan.json'),provenance_sha256=digest(bundle/'provenance.json'))
 
 
-def observer_worker(bundle,view,proof,stop,max_rows):
+def observer_worker(bundle,view,proof,stop,max_rows,resource_period_s):
     sys.addaudithook(guard)
     view.mkdir(exist_ok=False)
     o=Observer(bundle,clock_binding=proof,max_rows=max_rows)
@@ -91,8 +95,9 @@ def observer_worker(bundle,view,proof,stop,max_rows):
             max_backlog=max(max_backlog,snapshot['backlog_bytes'])
             max_retained=max(max_retained,len(snapshot['rows']))
             if snapshot['flow_state'] not in states:states.append(snapshot['flow_state'])
-            if published>=next_resource and len(samples)<128:
-                samples.append(resources());next_resource=published+1_000_000_000
+            if published>=next_resource and len(samples)<MAX_RESOURCE_SAMPLES:
+                samples.append(resources())
+                next_resource=published+int(resource_period_s*1e9)
             if o.error:errors.append(o.error);break
             if stop.is_set():break
             next_poll+=.25
@@ -109,6 +114,7 @@ def observer_worker(bundle,view,proof,stop,max_rows):
             cpu_ns=time.process_time_ns()-cpu_start,wall_ns=time.monotonic_ns()-start,
             peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
             max_snapshot_bytes=max_snapshot,max_backlog_bytes=max_backlog,max_rows_retained=max_retained,
+            raw_bytes_read=o.raw_offset,
             final=final))
     if errors:raise SystemExit(1)
 
@@ -117,7 +123,13 @@ def measure_case(root,scenario,duration):
     config=SCENARIOS[scenario];ctx=mp.get_context('spawn')
     source=ctx.Process(target=native_worker,args=(root,duration),name='native-owned-PTY')
     observer=None;stop=SharedFlag(ctx);meter=Meter();cpu_start=time.process_time_ns()
-    source.start();deadline=time.monotonic()+duration+20
+    source.start()
+    started=time.monotonic()
+    deadline=started+duration+(90 if duration>120 else 20)
+    resource_period_s=10 if duration>120 else 1
+    next_resource=started
+    next_progress=started+60
+    consumer_resources=[]
     last_byte=last_revision=unique=revision_gaps=0;states=[];read_errors=[];reads=0
     next_consume=0;terminal_consumed=False
     try:
@@ -133,10 +145,18 @@ def measure_case(root,scenario,duration):
                     time.sleep(.01)
             else:raise TimeoutError('Native metadata deadline')
             atomic_json(root/'synthetic-clock-binding.json',proof)
-            observer=ctx.Process(target=observer_worker,args=(root/'bundle',root/'view',proof,stop,config['max_rows']),name='read-only-observer')
+            observer=ctx.Process(target=observer_worker,
+                args=(root/'bundle',root/'view',proof,stop,config['max_rows'],resource_period_s),name='read-only-observer')
             observer.start()
         while time.monotonic()<deadline:
             now=time.monotonic();source_alive=source.is_alive()
+            if config['observer'] and now>=next_resource and len(consumer_resources)<MAX_RESOURCE_SAMPLES:
+                consumer_resources.append(resources())
+                next_resource=now+resource_period_s
+            if now>=next_progress:
+                print(json.dumps(dict(case=root.name,elapsed_s=round(now-started),source_alive=source_alive,
+                    consumer_unique_rows=unique,consumer_reads=reads)),flush=True)
+                next_progress=now+60
             if config['observer'] and now>=next_consume:
                 try:
                     begin=time.monotonic_ns();s=current_snapshot(root/'view'/'latest.json')
@@ -171,28 +191,45 @@ def measure_case(root,scenario,duration):
         after=manifest(root/'bundle');atomic_json(root/'native-hashes-after.json',after)
         native=small_json(root/'laboratory.json')
         obs=small_json(root/'view'/'observer-report.json') if observer is not None else None
-        raw_bytes=(root/'bundle'/'rx-02.serial.log').stat().st_size
-        report=dict(schema='native-PTY-observer-comparison-1',methodology_revision='consumer-periodic-2',scenario=scenario,config=config,
+        raw=after['rx-02.serial.log']
+        report=dict(schema='native-PTY-observer-comparison-1',methodology_revision='sustained-PTY-3',scenario=scenario,config=config,
             duration_s=duration,source_exitcode=source.exitcode,observer_exitcode=observer.exitcode if observer else None,
             native_integrity_ok=native['integrity_ok'],native_replay_ok=native['replay_ok'],
             native_fatal=native['fatal'],native_errors=native['errors'],native_closed=native['closed'],
             native_open_close_counts=native['open_close_counts'],native_windows=native['windows'],
-            generated_rows=native['generated_rows'],generated_bytes=native['generated_bytes'],raw_bytes=raw_bytes,
-            source_byte_count_equals_raw=native['generated_bytes']==raw_bytes,
+            active_service_duration_s=native['active_service_duration_s'],
+            generated_rows=native['generated_rows'],generated_bytes=native['generated_bytes'],raw_bytes=raw['bytes'],
+            source_byte_count_equals_raw=native['generated_bytes']==raw['bytes'],
+            generated_sha256=native['generated_sha256'],raw_sha256=raw['sha256'],
+            source_sha256_equals_raw=native['generated_sha256']==raw['sha256'],
             original_unchanged_during_observer_drain=before==after,
             native_sampled_cpu_percent_one_core=sampled_cpu_percent(native['resources']),
             native_sampled_max_rss_kib=max(r['rss_kib'] for r in native['resources']),
             native_service_interval=native['timings']['values'].get('service_interval_ns'),
             observer=obs,consumer=dict(reads=reads,unique_rows=unique,revision_gaps=revision_gaps,
                 rows_not_observed=None if obs is None else obs['final']['rows_seen']-unique,
-                states=states,errors=read_errors,timings=meter.summary(),
+                states=states,errors=read_errors,timings=meter.summary(),resources=consumer_resources,
+                sampled_cpu_percent_one_core=sampled_cpu_percent(consumer_resources),
                 cpu_ns=time.process_time_ns()-cpu_start),
             physical_UART_opened=False,clock_binding_outside_original=True)
         ok=(source.exitcode==0 and native['integrity_ok'] and native['replay_ok'] and not native['fatal'] and not native['errors']
-            and before==after and report['source_byte_count_equals_raw'] and native['open_close_counts']=={'open':1,'close':1})
+            and not native['producer_error'] and native['active_service_duration_s'] is not None
+            and native['active_service_duration_s']>=duration and not native['windows']
+            and not native['timings']['overflow'] and not native['producer_timing']['overflow']
+            and before==after and report['source_byte_count_equals_raw'] and report['source_sha256_equals_raw']
+            and native['open_close_counts']=={'open':1,'close':1}
+            and native['closed'].get('RX-02',{}).get('confirmed') is True)
         if obs is not None:
-            ok=ok and observer.exitcode==0 and not obs['errors'] and not read_errors and obs['final']['source_stopped'] and obs['final']['backlog_bytes']==0
-            ok=ok and obs['final']['rows_seen']==native['generated_rows']
+            final=obs['final']
+            ok=(ok and observer.exitcode==0 and not obs['errors'] and not read_errors and terminal_consumed
+                and final['source_stopped'] and final['backlog_bytes']==0 and final['invalid_lines']==0
+                and final['seq']==native['persistence_status']['final_operations']
+                and obs['raw_bytes_read']==raw['bytes'] and final['rows_seen']==native['generated_rows']
+                and final['rows_seen']==final['rows_discarded_view']+len(final['rows'])
+                and obs['max_rows_retained']<=config['max_rows'] and obs['max_snapshot_bytes']<=MAX_SNAPSHOT
+                and not obs['timings']['overflow'] and not meter.overflow and 0<unique<=final['rows_seen'])
+            if scenario=='slow':
+                ok=ok and (duration<10 or 0<unique<final['rows_seen'] and final['rows_discarded_view']>0)
         report['checks_passed']=bool(ok);atomic_json(root/'comparison.json',report)
         return report
     finally:
@@ -209,16 +246,17 @@ def main():
     p.add_argument('--repetitions',type=int,choices=(1,2,3),default=2)
     p.add_argument('--scenario',choices=('all',*SCENARIOS),default='all')
     a=p.parse_args();out=a.output_new.resolve()
-    if not out.is_relative_to(ROOT/'results/local') or not 3<=a.duration<=30:p.error('New results/local path and duration 3..30 s required')
+    if not out.is_relative_to(ROOT/'results/local') or not 3<=a.duration<=MAX_DURATION_S:
+        p.error(f'New results/local path and duration 3..{MAX_DURATION_S} s required')
     sys.addaudithook(guard);out.mkdir(parents=True,exist_ok=False)
     source_names=('tools/medir_observador_pty.py','src/csi_live_observer.py','src/rx02_service_lab.py',
         'src/presence_rx02_uart.py','src/rx02_checkpoint_journal.py')
-    atomic_json(out/'measurement-plan.json',dict(schema='PTY-load-plan-1',methodology_revision='consumer-periodic-2',host_boot_id=boot_id(),
+    atomic_json(out/'measurement-plan.json',dict(schema='PTY-load-plan-1',methodology_revision='sustained-PTY-3',host_boot_id=boot_id(),
         recorded_at_utc=datetime.now(timezone.utc).isoformat(),python=sys.version,
         os=dict(system=os.uname().sysname,kernel=os.uname().release,machine=os.uname().machine),
         allowed_logical_cpus=len(os.sched_getaffinity(0)),
         sources={n:digest(ROOT/n) for n in source_names},duration_s=a.duration,repetitions=a.repetitions,
-        scenarios=SCENARIOS,source_rate_hz=5,source_fragment_interval_ms=20,observer_interval_ms=250,
+        scenario=a.scenario,scenarios=SCENARIOS,source_rate_hz=5,source_fragment_interval_ms=20,observer_interval_ms=250,
         note='Unscaled host clock; synthetic owned PTY only; no RF, TCP or browser paint latency'))
     reports=[]
     for repetition in range(a.repetitions):
