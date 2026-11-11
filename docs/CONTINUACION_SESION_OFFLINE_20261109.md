@@ -2,6 +2,23 @@
 
 Rama: `feat/demo-offline-operacion-20261109`, creada desde `703cefd`.
 
+## Revisión de procedencia del intento RX-02 de 240 s
+
+El preflight original encontró a RX-02 por USB y aún incluía la declaración
+previa de que las tres ESP estaban desconectadas. Se conserva el original y
+se preparó una copia de condiciones que separa ambos hechos. El plan de la
+revisión 2 utiliza `RX02-DIAG-VISOR-240S-R1` como `connection_id` y
+`partition_group` en el bundle y en el replay. El comparador histórico exige
+su propio ID. Los hashes históricos se cotejan con los archivos exactos de
+la revisión archivada en Git y se verificó offline el diagnóstico histórico,
+incluido su rechazo por preámbulo.
+
+El informe local `results/local/preparacion-rx02-visor-240s-r1-revision-2/review-plan.json`
+vincula el plan corregido con el SHA-256 del recibo original. La consulta de
+metadatos nueva se hace desde Ubuntu y escribe en la carpeta de revisión 2.
+El comando offline `--review-plan` permite comprobar el alcance antes de esa
+consulta. La captura sigue sin autorización. [Comandos y alcance](REVISION_VISOR_FISICO_RX02.md).
+
 ## Preparación operativa del visor RX-02 de 240 s
 
 `tools/visor_rx02_240s.py` integra la sesión diagnóstica de checkpoints, una

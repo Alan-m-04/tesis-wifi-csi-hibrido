@@ -1,9 +1,10 @@
 # Integración mínima del visor con RX-02 para revisión
 
 La integración está implementada y verificada con archivos y dobles offline.
-Quedan pendientes las declaraciones actuales del operador, el preflight por
-metadatos y la autorización física explícita. La sesión prevista solo adquiere
-y visualiza CSI/RSSI. El ensayo sostenido anterior fue sintético.
+La revisión 2 asigna al visor su propia identidad nativa. La sesión prevista
+solo adquiere y visualiza CSI/RSSI. Requiere un preflight por metadatos de esta
+revisión y autorización física explícita. El ensayo sostenido anterior fue
+sintético.
 [Resultados de la auditoría PTY](ENSAYO_SOSTENIDO_VISOR_CSI.md).
 
 ## Preparación del operador
@@ -14,21 +15,36 @@ La ocupación y el movimiento describen la operación. El plan contiene cero
 slots y tres permisos de uso en `false`. RX-01 queda desconectada según el
 contrato diagnóstico. La potencia TX puede declararse desconocida.
 
-Con las condiciones completas en `results/local/condiciones-rx02-visor-240s-r1.json`,
-ejecutar desde la raíz, en la terminal del operador:
+El preflight original se conserva en
+`results/local/preparacion-rx02-visor-240s-r1/preflight.json`. RX-02 estaba
+enumerada en ese recibo. La frase que decía que las tres ESP seguían
+desconectadas describía el momento anterior a la conexión. La copia revisada
+separa esa declaración previa, la enumeración registrada y lo que requiere
+confirmación actual del operador. Se conservan los datos de desconexión y
+continuidad de alimentación desconocidos.
+
+Desde la raíz, revisar offline el plan y su vínculo por SHA-256 con el recibo
+original:
 
 ```bash
-.venv/bin/python -B tools/visor_rx02_240s.py --preflight-only results/local/condiciones-rx02-visor-240s-r1.json
+.venv/bin/python -B tools/visor_rx02_240s.py --review-plan results/local/condiciones-rx02-visor-240s-r1-revision-2.json
+```
+
+Para obtener los metadatos nuevos desde la terminal del operador:
+
+```bash
+.venv/bin/python -B tools/visor_rx02_240s.py --preflight-only results/local/condiciones-rx02-visor-240s-r1-revision-2.json
 .venv/bin/python -B tools/visor_rx02_240s.py --review
 ```
 
-El primer comando valida las declaraciones, comprueba pySerial y espacio,
-y consulta la identidad y permisos de RX-02 por udev/stat/access. Escribe una
-vez `results/local/preparacion-rx02-visor-240s-r1/preflight.json`. No construye
-Serial, abre el UART, reproduce avisos ni lee READY. El segundo muestra la
-referencia de autorización ligada al SHA-256 exacto de ese preflight y el
-comando que se revisará. Compartir su salida para revisar identidad, huella,
-condiciones, arranque, reloj y fuentes antes de solicitar la autorización.
+El preflight valida las declaraciones, comprueba pySerial y espacio, y consulta
+la identidad y permisos de RX-02 por udev/stat/access. Escribe una vez
+`results/local/preparacion-rx02-visor-240s-r1-revision-2/preflight.json`.
+La consulta trabaja con metadatos y no abre UART. `--review` muestra la
+referencia de autorización ligada al SHA-256 exacto del preflight nuevo y el
+comando que se revisará. El recibo original sirve como antecedente y no habilita
+la revisión nueva. La identidad, huella, condiciones, arranque, reloj y fuentes
+se revisan antes de solicitar autorización.
 La preparación conserva cualquier preflight previo. Si cambia su contenido,
 el host/arranque, la identidad o el código, se debe revisar el cambio antes
 de autorizar una ejecución. Mientras no exista autorización ni salida del
@@ -36,7 +52,7 @@ intento, un preflight obsoleto se puede archivar con otro nombre y repetir
 la consulta de metadatos.
 
 La autorización, cuando se conceda expresamente, se registra fuera del bundle
-en `results/local/preparacion-rx02-visor-240s-r1/authorization.json` con el ID,
+en `results/local/preparacion-rx02-visor-240s-r1-revision-2/authorization.json` con el ID,
 la referencia exacta, el alcance de un intento y la declaración humana. El
 supervisor coteja esa autorización y vuelve a comprobar los metadatos. El
 capturador comprueba otra vez la huella en su constructor antes de abrir y
@@ -50,11 +66,12 @@ hasta que exista esa autorización y ambas salidas estén libres.
   terminal solicita el cierre nativo al capturador una vez. Los botones y el
   cierre del navegador actúan sobre la vista.
 - El capturador ejecuta `CheckpointRx02Session` y el bucle diagnóstico de
-  240 s. Mantiene en su `plan.json` el ID de contrato nativo `RX02-DIAG-CP-R1`
-  para reutilizar exactamente el reductor y auditor que lo exigen. La ejecución
-  prospectiva queda identificada por `live_view.attempt_id`, rutas nuevas,
-  hashes y una autorización distinta registrada por el journal. Los módulos
-  diagnósticos fijados por hash y el intento histórico permanecen preservados.
+  240 s. Escribe `RX02-DIAG-VISOR-240S-R1` como `connection_id` y
+  `partition_group`, con la misma identidad en el resumen, los recibos y el
+  replay. Mantiene los criterios, el reductor y la persistencia del diagnóstico.
+  El comparador histórico exige `RX02-DIAG-CP-R1`, pues sus informes atribuyen
+  procedencia y grupo a partir de esos campos. El bundle histórico se verifica
+  con los hashes exactos de los archivos versionados en el commit archivado.
 - El observador abre los archivos de origen en solo lectura, verifica la
   apertura RX-02 ligada al preflight y requiere la constancia de reloj del
   trabajador de captura. Publica en la salida de vista con los mismos límites
@@ -76,8 +93,8 @@ Conserva el parser, READY, plazos, guardia de almacenamiento, checkpoints
 separa calidad estricta de conexión, continuidad, replay y cierre. Su informe
 histórico conserva el rechazo de calidad por preámbulo. [Fuentes del contrato](../src/rx02_diagnostic/contract.py) · [Auditor diagnóstico](../tools/diagnostico_checkpoints_rx02.py) · [Informe del intento consumido](../results/RX02_DIAG_CP_R1.md).
 
-El contrato y su CLI histórica fijan el ID `RX02-DIAG-CP-R1`, la duración de
-240 s y la salida de ese intento. La autorización de R1 está consumida. El
+La revisión histórica del contrato fijó el ID `RX02-DIAG-CP-R1`, la duración de
+240 s y la salida de ese intento. La autorización histórica está consumida. El
 supervisor nuevo fija el intento **`RX02-DIAG-VISOR-240S-R1`**, el bundle
 `results/local/diagnostico-rx02-visor-240s-r1` y la vista separada
 `results/local/vista-rx02-visor-240s-r1`. El intento pertenece a la partición
@@ -187,3 +204,9 @@ ejercitó el drenaje y replay en otro intérprete, con rechazo de preámbulo
 conservado. Se verificó también un bundle incompleto, rechazo de identidad y
 reloj, cambios de preflight y fallo de vista. Los arneses usaron archivos y
 dobles locales. [Continuación y ruta de evidencia](CONTINUACION_SESION_OFFLINE_20261109.md).
+
+En la revisión 2 pasaron **30 pruebas Python seleccionadas**. Se verificaron
+las identidades en el plan, el grupo, el replay y los recibos. La comparación
+histórica rechazó el plan del visor. El replay del bundle histórico conservó
+integridad, cierre y el rechazo de calidad por preámbulo. El preflight original
+conserva su SHA-256 y la revisión offline no equivale al preflight nuevo.

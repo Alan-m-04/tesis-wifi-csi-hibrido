@@ -22,13 +22,14 @@ from diagnostico_checkpoints_rx02 import diagnostic_report, serve
 from presence_v4_journal import digest, write_new
 from presence_v4_uart import verify_serial_runtime
 from rx02_diagnostic.checkpoint import CheckpointRx02Session
-from rx02_diagnostic.contract import validate_plan
+from rx02_diagnostic.contract import HISTORICAL_CONNECTION, VIEW_IDENTITY_REVISION, validate_plan
 from rx02_diagnostic.uart import preflight_rx02
 from rx02_live_view import ATTEMPT, METADATA_LIMIT, Rx02Observer, clock_binding, clock_domain, current_rx02_snapshot
 
 
 LOCAL = ROOT / 'results/local'
-PREPARATION = LOCAL / 'preparacion-rx02-visor-240s-r1'
+ORIGINAL_PREFLIGHT = LOCAL / 'preparacion-rx02-visor-240s-r1/preflight.json'
+PREPARATION = LOCAL / 'preparacion-rx02-visor-240s-r1-revision-2'
 BUNDLE = LOCAL / 'diagnostico-rx02-visor-240s-r1'
 VIEW = LOCAL / 'vista-rx02-visor-240s-r1'
 PREFLIGHT = PREPARATION / 'preflight.json'
@@ -71,26 +72,51 @@ def native_plan(conditions):
         raise ValueError('Declaraciones completas y RX-01 desconectada requeridas')
     plan = small_json(NATIVE_TEMPLATE, METADATA_LIMIT)
     plan.update(actor=conditions['actor'], mounting_reference=conditions['mounting_reference'],
+                connection_id=ATTEMPT, partition_group=ATTEMPT,
+                live_view=dict(attempt_id=ATTEMPT, identity_revision=VIEW_IDENTITY_REVISION),
                 execution_mode='physical_after_approval', review_state='prepared_not_authorized',
                 environment=dict(conditions['environment'], condition='Diagnóstico CSI y visualización, sin slots ni etiquetas'))
     plan['unused_receiver']['operator_confirmation'] = 'confirmed_current'
     return validate_plan(plan, allow_physical=True, execution=True)
 
 
+def review_plan(conditions_path):
+    raw = read_bounded(conditions_path, METADATA_LIMIT)
+    plan = native_plan(json.loads(raw))
+    plan['live_view'].update(bundle=str(BUNDLE), view=str(VIEW), sources=source_hashes())
+    try:
+        original = read_bounded(ORIGINAL_PREFLIGHT, METADATA_LIMIT)
+    except FileNotFoundError:
+        pass
+    else:
+        recorded = json.loads(original)
+        previous = recorded['plan']
+        if (recorded.get('schema') != 'rx02-live-preflight-1' or recorded.get('attempt_id') != ATTEMPT or
+                previous.get('connection_id') != HISTORICAL_CONNECTION or
+                previous.get('partition_group') != HISTORICAL_CONNECTION or
+                recorded.get('physical_UART_opened') is not False):
+            raise ValueError('El preflight original no corresponde a la revisión anterior')
+        plan['live_view']['previous_preflight'] = dict(path=str(ORIGINAL_PREFLIGHT),
+                                                      sha256=hashlib.sha256(original).hexdigest())
+    return dict(schema='rx02-live-review-2', state='FRESH_METADATA_PREFLIGHT_REQUIRED', attempt_id=ATTEMPT,
+                physical_UART_opened=False, metadata_checked_now=False, authorization_granted=False,
+                conditions_sha256=hashlib.sha256(raw).hexdigest(), plan=plan)
+
+
 def prepare(conditions_path):
     paths_are_local()
     if PREFLIGHT.exists() or AUTHORIZATION.exists() or BUNDLE.exists() or VIEW.exists():
         raise ValueError('El preflight, la autorización o la salida de este intento ya existe')
-    plan = native_plan(small_json(conditions_path, METADATA_LIMIT))
+    review = review_plan(conditions_path)
+    plan = review['plan']
     verify_serial_runtime()
     free = shutil.disk_usage(LOCAL).free
     if free < plan['storage_policy']['initial_free_bytes']:
         raise ValueError('Espacio libre insuficiente para iniciar')
     identity = preflight_rx02(plan)['RX-02']
-    plan['live_view'] = dict(attempt_id=ATTEMPT, bundle=str(BUNDLE), view=str(VIEW), identity=identity,
-                             clock_domain=clock_domain(), sources=source_hashes())
-    report = dict(schema='rx02-live-preflight-1', attempt_id=ATTEMPT, physical_UART_opened=False,
-                  initial_free_bytes=free, plan=plan)
+    plan['live_view'].update(identity=identity, clock_domain=clock_domain())
+    report = dict(schema='rx02-live-preflight-2', attempt_id=ATTEMPT, physical_UART_opened=False,
+                  initial_free_bytes=free, conditions_sha256=review['conditions_sha256'], plan=plan)
     PREPARATION.mkdir(exist_ok=True)
     write_new(PREFLIGHT, report)
     return report
@@ -101,8 +127,9 @@ def reviewed_preflight():
     report = json.loads(raw)
     plan = validate_plan(report['plan'], allow_physical=True, execution=True)
     live = plan['live_view']
-    if (report.get('schema') != 'rx02-live-preflight-1' or report.get('attempt_id') != ATTEMPT or
+    if (report.get('schema') != 'rx02-live-preflight-2' or report.get('attempt_id') != ATTEMPT or
             report.get('physical_UART_opened') is not False or plan['authorization_granted'] is not False or
+            plan['connection_id'] != ATTEMPT or plan['partition_group'] != ATTEMPT or
             live['attempt_id'] != ATTEMPT or live['bundle'] != str(BUNDLE) or live['view'] != str(VIEW) or
             live['clock_domain'] != clock_domain() or live['sources'] != source_hashes()):
         raise ValueError('Preflight de otro intento, arranque, ruta o código')
@@ -185,7 +212,8 @@ def audit_worker():
     if (exited.get('attempt_id') != ATTEMPT or exited.get('reference') != reference or
             type(exited.get('exit_code')) is not int):
         raise ValueError('Falta constancia de salida del proceso capturador')
-    result = dict(attempt_id=ATTEMPT, reference=reference, capture_exit_code=exited['exit_code'],
+    result = dict(attempt_id=ATTEMPT, connection_id=plan['connection_id'], partition_group=plan['partition_group'],
+                  reference=reference, capture_exit_code=exited['exit_code'],
                   integrity_ok=False, replay_ok=False, close_verified=False, diagnostic_ok=False)
     try:
         if not (BUNDLE / 'manifest.json').is_file():
@@ -195,6 +223,8 @@ def audit_worker():
         if small_json(BUNDLE / 'authorization-consumed.json', METADATA_LIMIT).get('reference') != reference:
             raise ValueError('Consumo de autorización incompatible')
         report = diagnostic_report(BUNDLE)
+        if report['state']['connection_id'] != ATTEMPT or report['state']['partition_group'] != ATTEMPT:
+            raise ValueError('Identidad de replay incompatible')
         write_new(VIEW / 'audit-native.json', report)
         result.update(integrity_ok=report['integrity_ok'], replay_ok=report['replay_ok'],
                       close_verified=report['diagnostic']['close_ok'],
@@ -281,6 +311,7 @@ def run_attempt():
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--review-plan', type=Path, metavar='CONDICIONES_JSON')
     mode.add_argument('--preflight-only', type=Path, metavar='CONDICIONES_JSON')
     mode.add_argument('--review', action='store_true')
     mode.add_argument('--execute-after-approval', action='store_true')
@@ -291,7 +322,9 @@ def main(argv=None):
     if not args.capture_worker:
         sys.addaudithook(guard)
     try:
-        if args.preflight_only:
+        if args.review_plan:
+            print(json.dumps(review_plan(args.review_plan), indent=2, ensure_ascii=False))
+        elif args.preflight_only:
             report = prepare(args.preflight_only)
             print(json.dumps(dict(preflight=str(PREFLIGHT), **report), indent=2, ensure_ascii=False))
         elif args.review:

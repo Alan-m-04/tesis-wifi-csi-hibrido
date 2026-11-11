@@ -11,9 +11,10 @@ import uuid
 from csi_live_observer import (MAX_OPS_PER_POLL, MAX_RECORD, ROOT, STALE_NS, Observer, binding,
                                boot_id, read_bounded, regular, small_json)
 from persistent_presence_v4 import _StartupSequenceFramer
+from rx02_diagnostic.contract import VIEW_CONNECTION, VIEW_IDENTITY_REVISION
 
 
-ATTEMPT = 'RX02-DIAG-VISOR-240S-R1'
+ATTEMPT = VIEW_CONNECTION
 METADATA_LIMIT = 128 * 1024
 
 
@@ -43,7 +44,9 @@ class Rx02Observer(Observer):
         consumed = small_json(self.root / 'authorization-consumed.json', METADATA_LIMIT)
         transport = provenance.get('transport', {})
         identity = plan['live_view']['identity']
-        if (self.plan != plan or plan['live_view']['attempt_id'] != ATTEMPT or
+        if (self.plan != plan or plan['connection_id'] != ATTEMPT or plan['partition_group'] != ATTEMPT or
+                plan['live_view']['attempt_id'] != ATTEMPT or
+                plan['live_view']['identity_revision'] != VIEW_IDENTITY_REVISION or
                 plan['live_view']['clock_domain'] != self.proof['domain'] or
                 provenance.get('plan_sha256') != self.proof['hashes']['plan.json'] or
                 provenance.get('evidence_type') != 'physical_capture' or
@@ -135,6 +138,7 @@ class Rx02Observer(Observer):
 def current_rx02_snapshot(path):
     data = small_json(path)
     if (data.get('schema') != 'csi-live-preview-1' or data.get('attempt_id') != ATTEMPT or
+            data.get('connection_id') != ATTEMPT or
             data.get('evidence_type') != 'physical_capture' or data.get('clock_domain') != clock_domain()):
         raise ValueError('Vista RX-02 o reloj incompatible')
     now = time.monotonic_ns()

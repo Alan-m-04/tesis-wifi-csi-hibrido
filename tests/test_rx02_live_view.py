@@ -1,6 +1,7 @@
 """Prospective RX-02 lifecycle with fabricated files and no serial devices."""
 
 from contextlib import ExitStack, redirect_stdout
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -16,8 +17,10 @@ import visor_rx02_240s as cli
 from csi_live_observer import Observer, atomic_json
 from presence_v4_journal import digest, write_new
 from rx02_diagnostic.checkpoint import CheckpointJournal
+from rx02_diagnostic.contract import HISTORICAL_CONNECTION, validate_plan
 from rx02_diagnostic.journal import Rx02Journal
 from rx02_live_view import ATTEMPT, Rx02Observer, clock_binding, current_rx02_snapshot
+from rx02_physical_report import compare
 from test_presence_rx02 import boot, fixture_row
 
 
@@ -29,6 +32,7 @@ IDENTITY = dict(by_id='/dev/serial/by-id/usb-1a86_USB_Single_Serial_5C93200689-i
 def fixture_paths(root):
     preparation = root / 'preparation'
     return dict(LOCAL=root, PREPARATION=preparation, PREFLIGHT=preparation / 'preflight.json',
+                ORIGINAL_PREFLIGHT=root / 'original' / 'preflight.json',
                 AUTHORIZATION=preparation / 'authorization.json', BUNDLE=root / 'bundle', VIEW=root / 'view')
 
 
@@ -66,11 +70,44 @@ class PhysicalViewTests(unittest.TestCase):
         self.assertEqual(plan['slots'], [])
         self.assertFalse(any(plan['permitted_uses'].values()))
         self.assertEqual(plan['live_view']['attempt_id'], ATTEMPT)
+        self.assertEqual(plan['connection_id'], ATTEMPT)
+        self.assertEqual(plan['partition_group'], ATTEMPT)
         self.assertEqual(plan['duration_ns'], 240_000_000_000)
         self.assertFalse(plan['authorization_granted'])
         self.serial.assert_not_called()
         with self.assertRaises(ValueError):
             cli.prepare(self.conditions)
+
+    def test_review_and_new_preflight_preserve_exact_original(self):
+        previous = json.loads(cli.NATIVE_TEMPLATE.read_text())
+        previous['live_view'] = dict(attempt_id=ATTEMPT)
+        cli.ORIGINAL_PREFLIGHT.parent.mkdir()
+        write_new(cli.ORIGINAL_PREFLIGHT, dict(schema='rx02-live-preflight-1', attempt_id=ATTEMPT,
+                  physical_UART_opened=False, plan=previous))
+        original = cli.ORIGINAL_PREFLIGHT.read_bytes()
+        review = cli.review_plan(self.conditions)
+        self.metadata.assert_not_called()
+        self.assertFalse(review['metadata_checked_now'])
+        self.assertNotIn('identity', review['plan']['live_view'])
+        with self.assertRaises(FileNotFoundError):
+            cli.reviewed_preflight()
+        plan, _ = self.prepare()
+        self.metadata.assert_called_once()
+        self.assertEqual(plan['live_view']['previous_preflight']['sha256'], hashlib.sha256(original).hexdigest())
+        self.assertEqual(cli.ORIGINAL_PREFLIGHT.read_bytes(), original)
+        self.assertEqual(json.loads(cli.PREFLIGHT.read_text())['schema'], 'rx02-live-preflight-2')
+
+    def test_viewer_plan_cannot_alias_historical_id_or_group(self):
+        plan, _ = self.prepare()
+        for changes in (dict(connection_id=HISTORICAL_CONNECTION), dict(partition_group=HISTORICAL_CONNECTION),
+                        dict(connection_id=HISTORICAL_CONNECTION, partition_group=HISTORICAL_CONNECTION),
+                        dict(authorization_granted=True, review_state='authorized_single_attempt')):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                validate_plan(dict(plan, **changes), allow_physical=True, execution=True)
+        cli.BUNDLE.mkdir()
+        write_new(cli.BUNDLE / 'plan.json', plan)
+        with self.assertRaisesRegex(ValueError, 'Historical RX02-DIAG-CP-R1'):
+            compare(cli.BUNDLE, self.root / 'unused', Mock(side_effect=AssertionError('Wrong auditor')))
 
     def test_approval_is_bound_to_exact_preflight_and_runtime(self):
         plan, reference = self.prepare()
@@ -196,6 +233,13 @@ class PhysicalViewTests(unittest.TestCase):
         self.assertEqual(audit.returncode, 0, audit.stdout + audit.stderr)
         result = json.loads((cli.VIEW / 'audit-result.json').read_text())
         self.assertTrue(result['close_verified'])
+        self.assertEqual(result['connection_id'], ATTEMPT)
+        self.assertEqual(result['partition_group'], ATTEMPT)
+        native = json.loads((cli.VIEW / 'audit-native.json').read_text())
+        self.assertEqual(native['state']['connection_id'], ATTEMPT)
+        self.assertEqual(native['state']['partition_group'], ATTEMPT)
+        for filename in ('authorization-consumed.json', 'close-receipt.json'):
+            self.assertEqual(json.loads((cli.BUNDLE / filename).read_text())['connection_id'], ATTEMPT)
         self.assertEqual(result['reference'], reference)
         self.assertFalse(result['quality_ok'])
         self.assertTrue(current_rx02_snapshot(path)['physical_close_verified'])
