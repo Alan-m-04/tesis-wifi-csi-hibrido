@@ -1,0 +1,121 @@
+{
+  "schema": "tesis-preservation-offline-20261114-1",
+  "branch": "feat/demo-offline-operacion-20261109",
+  "initial_head": "c518d079e9882158f4ad63b8bf6c620bf47bd67a",
+  "dirty_files_checked": 69,
+  "protected_local_files_checked": 4126,
+  "protected_local_bytes": 927079174,
+  "changed_files": {
+    "dirty": [],
+    "protected": []
+  },
+  "reserve_contents_read": false,
+  "inventory_excludes_reserved_C04_C06": true,
+  "initial_manifest": "results/local/avance-offline-20261114-r1/preservacion-inicial.json",
+  "initial_manifest_sha256": "d84b7bb10f39b5a08f14f37ac991b2e40a3ebaaa59f51e7723179641a12141ac",
+  "logs": {
+    "regresion-final-r2.log": {
+      "bytes": 17227,
+      "sha256": "87d6db9a82a2c9b1cc7b99e246554bd61427a6fad40504fa2bc7c5372867059b"
+    },
+    "node-contracts.log": {
+      "bytes": 522,
+      "sha256": "ac91573597b3f4e6e682459cccb2839a7e5f3d7bfc8850875f09906b6aa21013"
+    },
+    "servidor.log": {
+      "bytes": 76,
+      "sha256": "e90d3c5f1f8bc317d26ffa39366d288cb5aa8f6887860e64570f033cc4c5bf7b"
+    },
+    "firefox.log": {
+      "bytes": 105,
+      "sha256": "675c56bbf372db0a6819d0f1b2636ee82110b8f5a9e236edd99b1db00df76e96"
+    },
+    "sqlite-verify.log": {
+      "bytes": 1498,
+      "sha256": "7f96067d9ef3d3fdcea598888f4a26d57e7071bd0c486481c4376723036fc9f0"
+    },
+    "tablero-verificado.log": {
+      "bytes": 2423,
+      "sha256": "3bd510c2a652229c771938ba19da42238fb1b77469a1b9608cea005aba8ffd3f"
+    },
+    "edge-evaluation-final.log": {
+      "bytes": 559,
+      "sha256": "b6010c3f323a52770354a8780893c596b36fc1f55cb8c5207b00d28decc8bbf7"
+    },
+    "qa-dom-piloto.json": {
+      "bytes": 882,
+      "sha256": "8c57736b0d5f0212da83647829c5f6fb54b8835cdae0a830b3faf0fe294148eb"
+    }
+  },
+  "dirty_files_sha256": {
+    "config/devrep_arranque_manual_r1.propuesta.review.json": "2a7d835089b94649bd4a8291cc91d49ae48d3f343ee6673c06f81d1e0b794c39",
+    "config/devrep_desde_apertura_r1.propuesta.review.json": "ae910b9f52d09e243076f2f8daae481bf50c8bd4893fe45b2a326e35a6e1f6c8",
+    "config/devrep_r1/D01.review.json": "27341e6c0991ccc642e500b57c7cb4f4ca08356c4047b84eec568a063ff0363e",
+    "config/devrep_r1/D02.review.json": "7d2b6cf621a34e81d9a6944a3a0e09791ab51fee2424a61c68f313aace793095",
+    "config/devrep_r1/D03.review.json": "170c942135033ca087f744d0ada48af9a5bdc4417f42e604c6505ae96988ce0e",
+    "config/devrep_r1/D04.review.json": "223400a38e3bd3196c3b967e63c19654f71127dd7d59e14253cf9d29b2464214",
+    "config/devrep_r1_desde_apertura/D01.review.json": "5012f706811e2c269e425d4cc8dfcfc514a3d8648d041de48055dec4d5bed96f",
+    "config/devrep_r1_desde_apertura/D02.review.json": "cbc93f262d5dada4bcb659743598154b5020cb541a6fd5949cf8bc71e30d5bed",
+    "config/devrep_r1_desde_apertura/D03.review.json": "c2f15c0657bc0e44563218890bd5bdbb278fd28ffd23e7a612b19bcbeb8ce882",
+    "config/devrep_r1_desde_apertura/D04.review.json": "490d3f55abdb85cd1150829558e7d6374a89007085f1f56e32d6ad30687819ad",
+    "config/devrep_r2_N01.review.json": "0c5ba2935bdf7d3048fdf626f74112a487a75f26c04890f838b136b702a9ec7d",
+    "config/devrep_r5_N01.review.json": "3aae98915060233cc6ea5ce243570675fce73a9944feda5132141d0e8df36506",
+    "config/repetibilidad_desarrollo_rx02_r1.review.json": "34bc708e41d82a589f0d9710d933e2632f3683ebcbc339bc8357b25845936595",
+    "config/repetibilidad_rx02_r2.review.json": "298b1fea04ac8eb40cabcdd236d1ceb29d77236f1e6084dd9bc9b5613bbcef78",
+    "docs/CORRECCION_DEVLINKS_PREFLIGHT_R2.md": "5ab1aecff549ce5b62df178d90810bec617c63fabfb27a21e8c26ccbd1eee6c2",
+    "docs/CORRECCION_DEVREP_PREFLIGHT_V2.md": "c97e888f36ff5b0f131c183fb2b851a967b6727b99d247a825e6d18acc350bb9",
+    "docs/EJECUCION_R2_N01_PENDIENTE_AUTORIZACION.md": "bd84eee0a55f42eab6cd5750178279174b38e6be5d170ec3e78f689ee45621b5",
+    "docs/IMPLEMENTACION_DEVREP_R1.md": "878f6ffc2d0890e98eaa42f2ab32478b5a301c00bd904b146fd12f4083064d6d",
+    "docs/OPERACION_DEVREP_R1.md": "9ce49d0131d970f8b6c2f93515e4d81075da628afccee21f76c09c0f055ddf34",
+    "docs/PLAN_REPETIBILIDAD_DESARROLLO_RX02_R1.md": "e06b9c04b2a077ddb72c3709c97c1755ce1f7a0b0c4c1bcde75792d670164775",
+    "docs/PREPARACION_REPETIBILIDAD_RX02_R2.md": "286a238097bb935cb657a5c32610171fb4c368c8c396ba66aaebb62c15e8c40c",
+    "docs/PROPUESTA_DEVREP_ARRANQUE_MANUAL_R1.md": "5a172d03ef58b2d2e3b9a1819359ae7eea29afd7e688b5a7c93405f881f30bb0",
+    "docs/REVISION_DEVREP_DESDE_APERTURA_R1.md": "894cd9a60c901017ef2d92c202429be104b8af893f88c667b7a1b7534154f9ca",
+    "results/DEVREP_R1_INTEGRACION.hashes.json": "9dfbb1b8acd9c16565c3663951607d32adb03258f2a645691263645c159dd2c1",
+    "results/DEVREP_R1_INTEGRACION.md": "be632aa3eb6fb99dc56c98b4af96f9935001f16152ecc1b1890a1e8729e7a31a",
+    "results/DEVREP_R1_INTEGRACION.validacion.json": "f7c012f3eaff8ee3b7dcf2d01171cc0ddf6ab30107b7cc8eb1853eda8ba68ad1",
+    "results/DEVREP_R1_READY.evidencia.json": "0cf11eff13a6bbfd00b3399d94e6a721013d01086a487e7a4f7cce1bfb889149",
+    "results/DEVREP_R5_N01_INTEGRACION.md": "85f89b65d5e0d931de8ce699c63b6ca8c174401152450adee7dc1eeecea253ef",
+    "results/DEVREP_R5_N01_INTEGRACION.validacion.json": "691856a8bee94413c5567c3dd5cd8fd60d6e818da225b70d2dafbbf198e86b55",
+    "results/PREPARACION_REPETIBILIDAD_RX02_R2.validacion.json": "9bb068f7309af5904e22eb1c987123529bc7941748ded3e7a67e17f0a33e9fe6",
+    "src/rx02_devrep/__init__.py": "4dfe79a5f7c584636ae74881e8547fa3cf6aa5596a9625bcf1e160db525d722e",
+    "src/rx02_devrep/contract.py": "af3bd1a44b98997c52689ef15a149ebe5943edd47b7678f83c0e907b721b8a94",
+    "src/rx02_devrep/coordinator.py": "4362f032e7ca41cf27746d353c2da5f2a624810fc2074911c69100fdfda7c60c",
+    "src/rx02_devrep/journal.py": "1a13c347201f65997e65d21e14ef4876d488ae0eeb3aa966dba182a48efc3e5b",
+    "src/rx02_devrep/series.py": "8abefc5eac774125a7d4023bb182332491df9ba5d400424fd55d22a5a619ba30",
+    "src/rx02_devrep/session.py": "9148f1d48f3ccd4bef5af45cb918f89702d91ce1d52712ffd7c1ac4772fe3ed4",
+    "src/rx02_devrep_r2_n01/__init__.py": "788dd77f4015bb860689b3b851e90ccc5a5fab494e5754a0102671ad68342a26",
+    "src/rx02_devrep_r2_n01/contract.py": "5d32fcb721ee7c8c20f19058ed29a5c2c9f770dc381e92eb7c69124f65d49c23",
+    "src/rx02_devrep_r2_n01/journal.py": "04f26e55e6bfdce48e76c1e5d9dc0c351199d72b7a307fdca79ad83ce4f2a107",
+    "src/rx02_devrep_r2_n01/series.py": "7e51d41d50c42cac03c864a3bba9e72b6ab9d065e31d13c980878e7bbb2ce3ff",
+    "src/rx02_devrep_r2_n01/session.py": "a2faf4d714ffd205a9a66bfec44485973f2417cdbdc1ee77a03aafd1a74554d6",
+    "src/rx02_devrep_r5_n01/__init__.py": "0213a72ae2c204e43b5d13259328683efdeaa5003309de1062e72db615fc18ad",
+    "src/rx02_devrep_r5_n01/contract.py": "f20fd4ad0f2fb212244a215f900de0ca849c9bdaa5ebb5b0a968faf7f03cfc6f",
+    "src/rx02_devrep_r5_n01/journal.py": "f115b6062b96af96d6fff88dcebca13476f5931a4272014ec08cf3dbe4ef0593",
+    "src/rx02_devrep_r5_n01/series.py": "55b7379b96703e83933250463fcc40835dc4ab966804b1759626f13bae312eb5",
+    "src/rx02_devrep_r5_n01/session.py": "df38d37a414a689d017c0145fc788ec67ec9ff789851906acf753d0fd90ac4ff",
+    "tests/r5_test_support.py": "fdbfdb86664dee59f7f5fc2b3639ce96783c18713da8f431dee27a66c5f94ba2",
+    "tests/test_devrep_metadata.py": "fc943c99ed79c429bca49a040e0fbe2c9dad9e62db663ee9b8504af1f99e9569",
+    "tests/test_devrep_r1.py": "4ef538d2d1a24e9c375a4a35e7b39b2d215298db6cf514e4299f8cf69124d2e4",
+    "tests/test_diagnosticar_preflight_r2.py": "ed68ce93d266f430e34ca39f730100f9abd9a78b64ceab76cc7bf761167163c5",
+    "tests/test_execute_devrep_r2_n01.py": "25763cb59b75c34ecbed4a7080c61ce9938c750be1ff4ee51d1d6ef85ad71a61",
+    "tests/test_execute_devrep_r5_n01.py": "f382b4c6bf59df18ace9a2befebc897d92948db814c0275bab2069e9228fe90a",
+    "tests/test_practica_devrep.py": "5dd0f4d661050fc416f1274662b4e6468c1d8b80c10737cbee2047e2e427c296",
+    "tests/test_preflight_devrep_r2.py": "f2627b1f27a54d00f97b874a3de3ed693ded54b367f8773afc079dd08b08b74c",
+    "tests/test_preflight_devrep_r5.py": "1d7c441224d15300f8b65c0b16ee76619a1b69e3b5d845b28a32264ad0486ff5",
+    "tests/test_r5_integration.py": "3b0f350aa2de510bfdad4ed3a2b3e16e3c68e53ea2861484d8876f997d1227c0",
+    "tools/devrep_rx02.py": "3d416ea5566b61f33d4d2fbd8961575ad9d73c05bbebcd314d0c3598b2f9d03b",
+    "tools/diagnosticar_preflight_r2.py": "618a54b41d7e4332e94c6acc79f2b4e3baa17dfd68fef90fcb4cb4947ea13061",
+    "tools/ejecutar_devrep_r2_n01.py": "e8e913a10f9c8f51c7092243d40f0647e4f891fe84163354bf4d729bab8a22d2",
+    "tools/ejecutar_devrep_r5_n01.py": "dcdefa566e861466b09e81ec1792a1ff6c091e87a23ac3e18e92075461aa9680",
+    "tools/practica_devrep.py": "832f1d6719d6ca3ab79123498a9ada0d2444d4254805581abe9c768a8e123dc4",
+    "tools/practica_devrep_r5_n01.py": "3c0936993a49ebf730bad782dc65fcb7f769ed1ce1b3091a17ef4826c205ac57",
+    "tools/preflight_devrep_r2.py": "70c778ffe2b404b8bad13ea3de64cce3cc0a0da9a9b54b21b0de53bf9e20df2d",
+    "tools/preflight_devrep_r5.py": "16a579380ce0ecb4c878451aa24af5d20942eebd8abc4e7cc42b1d2bafbfcd70",
+    "tools/revisar_ready_devrep.py": "ab189c4a8d3a9fefce9315627483ced436f4d48c99138c34bd39db5280a2e779",
+    "README.md": "cdcbd45e99aeba8cb9c5500b0bdd5238f0f0529aef9ce980e2686ce7d7339c00",
+    "docs/ESTADO_INICIAL.md": "1027185774f363628f1e17e8ddfd567127dbcf10f54ed860ddbd6f77b8bdb972",
+    "docs/GUIA_DEVREP_R5_N01.md": "e203febf4f851244cbf574bf189db75638335b469030b02bfc5ed28c44ade391",
+    "tests/test_execute_devrep_r3_n01.py": "af64666e16f6141e6e0bed9bf3cc4925bcb30c1f1d1a3837ffae5b610ea8194c"
+  }
+}
