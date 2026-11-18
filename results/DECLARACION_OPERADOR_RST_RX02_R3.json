@@ -1,0 +1,22 @@
+{
+  "schema": "rx02-rst-continuity-post-trial-operator-declaration-1",
+  "connection_id": "RX02-RST-USB-CONT-R3",
+  "recorded_at_utc": "2026-11-18T15:57:32.286726+00:00",
+  "evidence_type": "retrospective_operator_declaration",
+  "source": "Explicit user message in this conversation",
+  "user_statement": "En R3 sí pulsé y solté RST una vez después de PULSA RST AHORA, pero el ensayo se interrumpió antes de que quedara registrado REPORTO_RST. Anótalo como mi declaración por separado. Revisa results/local/continuidad-usb-rst-rx02-r3 y comprueba si aparecen mensajes de arranque o READY, si se registró una desconexión USB, cómo quedó el cierre del puerto y si se consumió el permiso. Conserva los archivos originales y revisa el registro sin abrir el puerto.",
+  "declared_RST_presses": 1,
+  "declared_RST_released": true,
+  "declared_after_notice": "PULSA RST AHORA",
+  "declared_report_not_registered_before_interruption": true,
+  "electrical_reset_timestamp_ns": null,
+  "physical_button_action_independently_verified": false,
+  "substitutes_for_inband_REPORTO_RST": false,
+  "changes_attempt_result": false,
+  "RST_to_EN_verified": false,
+  "bridge_independence_verified": false,
+  "request_sha256": "65b866ff3084dffd715f463f01d02b9c777439b929ab08d6aabb155cb23ace82",
+  "raw_sha256": "188e0392073cf28eaada06ba688a10334d37766b58dd8a1ee692fe7b0525106c",
+  "operations_sha256": "aaf56868568a4f958cbf9759f890d30308898f7a17d87ff0196e1540170d34e9",
+  "manifest_sha256": "11bcdcb12967f89bd72ffa81381658bffb87a0abe5496533e0f95758b920931e"
+}
