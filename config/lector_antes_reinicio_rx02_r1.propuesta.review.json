@@ -1,0 +1,88 @@
+{
+  "schema": "rx02-reader-before-reset-proposal-1",
+  "proposal_id": "RX02-DIAG-READER-RESET-R1",
+  "state": "OFFLINE_PROTOCOL_PHYSICAL_EXECUTOR_NOT_IMPLEMENTED",
+  "execution_mode": "offline_only",
+  "authorization_granted": false,
+  "review_only": true,
+  "acquisition_executor_enabled": false,
+  "receivers": {"RX-02": "5C93200689"},
+  "expected_usb": {
+    "vid": "1a86",
+    "pid": "55d3",
+    "by_id": "/dev/serial/by-id/usb-1a86_USB_Single_Serial_5C93200689-if00",
+    "current_presence_verified": false
+  },
+  "unused_receiver": "RX-01 remains disconnected; UART unopened",
+  "max_attempts": 1,
+  "max_controlled_resets": 1,
+  "retry_allowed": false,
+  "reopen_allowed": false,
+  "slots": [],
+  "opening": {
+    "baud": 115200,
+    "format": "8N1",
+    "explicit_DTR_update_during_open": "omit_ioctl",
+    "RTS_requested": false,
+    "rtscts": false,
+    "dsrdtr": false,
+    "xonxoff": false,
+    "flush": "forbidden",
+    "electrical_state_verified": false
+  },
+  "controlled_reset": {
+    "candidate": "one manual EN/RESET press and release; USB bridge remains powered",
+    "board_button_and_EN_circuit_verified": false,
+    "method_ready_for_execution": false,
+    "BOOT_action_allowed": false,
+    "DTR_RTS_reset_pulses_allowed": false,
+    "USB_power_cycle_allowed": false,
+    "firmware_change_allowed": false,
+    "on_USB_change": "fail_and_close_original_fd_without_reopen"
+  },
+  "timing": {
+    "clock": "host_monotonic_ns bound to host_boot_id",
+    "max_arm_and_wait_ns_from_opened": 30000000000,
+    "availability_anchor": "durable reset_intent timestamp taken before operator action",
+    "availability_wait_ns": 10000000000,
+    "completion_report_can_extend_deadline": false,
+    "freshness_ns": 1000000000,
+    "close_wait_ns": 250000000,
+    "close_bytes": 65536
+  },
+  "reader_armed_proof": [
+    "raw and journal durable, original fd identity verified, persistence decorator active",
+    "actual reader loop iteration acknowledged, including empty nonblocking read",
+    "reset_intent stored while same reader stays active"
+  ],
+  "gate": {
+    "revision_status": "specified_only_new_epoch_integration_required",
+    "pre_reset_READY_and_rows_count": false,
+    "reset_epoch_evidence": "post-intent ROM banner plus rst boot marker; observation is not electrical causality proof",
+    "embedded_ROM_changes_strict_line_classification": false,
+    "ready": "existing exact RX-02 READY line after target reset evidence",
+    "bootstrap": "existing v4-startup-sequence-1 including app_main return",
+    "rows_required": 3,
+    "rows_after_bootstrap_in_later_reads": true,
+    "profile": "existing strict MAC/channel/HT20/LTF dimensions and validity checks",
+    "consecutive_ids_and_local_clock": true
+  },
+  "initial_fragment": {
+    "raw_offset_zero_preserved": true,
+    "classification": "existing parser, no repair or trim",
+    "embedded_ROM": "supplemental offset/hash annotation only; whole mixed line remains invalid",
+    "missing_LF_at_close": "incomplete_tail; rejected",
+    "can_substitute_READY_or_CSI": false
+  },
+  "quality": {
+    "strict_scope": "entire connection from first byte through close, including controlled reset",
+    "planned_reset_makes_full_connection_strict_quality_false": true,
+    "planned_reset_reason": "controlled_reset_in_connection",
+    "availability_after_reset_reported_separately": true,
+    "historical_rejections_changed": false,
+    "calibration": false,
+    "training": false
+  },
+  "physical_execution_pending": true,
+  "new_authorization_required_after_implementation_review": true
+}
