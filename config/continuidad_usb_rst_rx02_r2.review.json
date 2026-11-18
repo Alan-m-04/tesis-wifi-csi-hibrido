@@ -1,0 +1,35 @@
+{
+  "schema": "rx02-rst-usb-continuity-1",
+  "connection_id": "RX02-RST-USB-CONT-R2",
+  "execution_mode": "offline_only",
+  "authorization_granted": false,
+  "acquisition_executor_enabled": false,
+  "review_only": true,
+  "receivers": {
+    "RX-02": "5C93200689"
+  },
+  "port": "/dev/serial/by-id/usb-1a86_USB_Single_Serial_5C93200689-if00",
+  "baud": 115200,
+  "max_attempts": 1,
+  "max_RST_presses": 1,
+  "retry_allowed": false,
+  "reopen_allowed": false,
+  "slots": [],
+  "output_new": "results/local/continuidad-usb-rst-rx02-r2",
+  "observation_ns": 10000000000,
+  "observation_anchor": "durable_button_intent",
+  "arm_wait_ns": 30000000000,
+  "RST_to_EN_verified": false,
+  "bridge_independence_verified": false,
+  "button_identification": "user-described photo: RST above BOOT",
+  "USB_connector_identification": "user-described photo: right USB-C USB-UART/COM",
+  "opening": {
+    "DTR": "omit_explicit_open_ioctl",
+    "RTS": false,
+    "flush": "forbidden"
+  },
+  "READY_required": false,
+  "CSI_required": false,
+  "RF_or_presence_validation": false,
+  "protocol_reference": "docs/CONTINUIDAD_USB_RST_RX02_R2.md"
+}
