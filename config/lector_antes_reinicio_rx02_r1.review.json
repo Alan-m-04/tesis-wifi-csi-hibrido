@@ -1,0 +1,36 @@
+{
+  "schema": "rx02-reader-reset-1",
+  "connection_id": "RX02-DIAG-READER-RESET-R1",
+  "execution_mode": "offline_only",
+  "authorization_granted": false,
+  "acquisition_executor_enabled": false,
+  "review_only": true,
+  "receivers": {
+    "RX-02": "5C93200689"
+  },
+  "port": "/dev/serial/by-id/usb-1a86_USB_Single_Serial_5C93200689-if00",
+  "baud": 115200,
+  "slots": [],
+  "max_attempts": 1,
+  "max_controlled_resets": 1,
+  "retry_allowed": false,
+  "reopen_allowed": false,
+  "availability_wait_ns": 10000000000,
+  "arm_wait_ns": 30000000000,
+  "freshness_ns": 1000000000,
+  "close_wait_ns": 250000000,
+  "close_bytes": 65536,
+  "output_new": "results/local/lector-antes-reinicio-rx02-r1",
+  "opening": {
+    "DTR": "omit_explicit_open_ioctl",
+    "RTS": false,
+    "flush": "forbidden"
+  },
+  "strict_reset_reason": "controlled_reset_in_connection",
+  "protocol_reference": "docs/PROTOCOLO_LECTOR_ANTES_REINICIO_RX02_R1.md",
+  "permitted_uses": {
+    "calibration": false,
+    "training": false,
+    "production": false
+  }
+}
