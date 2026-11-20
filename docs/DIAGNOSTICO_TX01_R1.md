@@ -6,6 +6,50 @@ recepción o salida CSI en RX-02, que ya alcanzó READY desde flash. Este
 procedimiento consulta TX-01 con las herramientas existentes y mantiene los
 UART de RX cerrados. [Auditoría de RX-02](../results/AUDITORIA_VERIFICACION_ARRANQUE_NORMAL_RX02_R1.md).
 
+## Serie 5C93199744 encontrada en la placa del cargador
+
+El operador reportó esta serie en la placa que ocupaba la posición de TX-01.
+La serie pertenece históricamente a RX-01 y sigue identificando el USB. El
+firmware activo se determina por lo que emite. El lector del procedimiento
+anterior excluye las series de los receptores y no es el indicado para esta
+comprobación. [Identificación histórica](IDENTIFICACION_RX_USB_MONTAJE_R1.md).
+
+Con la placa ya conectada al PC y la apertura autorizada, ejecutar desde la
+raíz del repositorio:
+
+```bash
+timeout --signal=TERM --kill-after=3s 20s \
+  .venv/bin/python -B tools/leer_uart_5c93199744.py --read-uart
+```
+
+El lector verifica una identidad USB única `5C93199744` por serie y enlace
+persistente. Lee durante 10 s a 115200 8N1, con DTR/RTS `false` y sin vaciar ni
+escribir UART. Hace una sola apertura, intenta cerrar el descriptor al vencer
+el plazo de lectura, al recibir Ctrl-C o SIGTERM y ante error. La protección
+externa envía SIGTERM a los 20 s y SIGKILL 3 s después si sigue activo. Si llega a SIGKILL,
+el sistema libera el descriptor al terminar el proceso y puede faltar el
+recibo de cierre. Un cierre confirmado exige `close_confirmed: true`.
+
+La salida es `results/local/diagnostico-uart-5c93199744-r1/`. El bruto queda
+en `5c93199744.serial.log` y el resultado en `close-receipt.json`. El lector
+imprime números de línea de `TX-01 READY`, `RX-01 READY`, `csi_send`, `csi_recv`
+y ROM, además del texto de los errores y del conteo de prefijos `CSI_DATA,`
+sin validar muestras. La salida es
+exclusiva y conserva cualquier intento previo.
+
+Mantener RST y BOOT libres durante esta escucha. Abrir el puerto puede producir
+un transitorio. En el firmware inspeccionado, READY y el nombre de proyecto se
+imprimen al arrancar. Un registro vacío o sin esos marcadores deja el arranque
+sin observar. En ese caso, para ver el arranque completo hace falta una
+autorización separada para pulsar RST/EN una vez con el lector ya activo y
+una ventana que dé al operador 60 s. La escucha inicial puede identificar
+RX por mensajes y filas CSI que ya estén saliendo del UART.
+
+El comando se probó offline con un PTY, identidad simulada y registros de
+arranque TX/RX. Se comprobaron el cierre tras SIGTERM y fallo de ioctl, la
+conservación del bruto, y el rechazo de RX-02 y de una salida existente.
+La lectura en la placa queda pendiente.
+
 ## Qué evidencia buscar
 
 | Evidencia | Lectura esperada |
