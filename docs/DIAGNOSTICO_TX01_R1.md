@@ -155,7 +155,7 @@ entre los dos comandos.
 diff -u "$out/usb-antes.txt" "$out/usb-despues.txt"
 read -r -p 'Ruta /dev/serial/by-id del nuevo TX-01: ' TX_BY_ID
 udevadm info --query=property --name="$TX_BY_ID" > "$out/tx-01.udev.txt"
-fuser -v -- "$TX_BY_ID"
+fuser -v "$TX_BY_ID"
 ```
 
 Confirmar asociación con la conexión física, serie USB y enlace persistente
