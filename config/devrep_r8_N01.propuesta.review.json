@@ -1,0 +1,186 @@
+{
+  "schema": "rx02-guided-es-review-1",
+  "state": "REVIEW_ONLY_NOT_AUTHORIZED",
+  "reference_profile": "config/devrep_r7_N01.review.json",
+  "reference_profile_sha256": "7e44eb53911b51a7d6fb9ebda182e26da9cf3a9844c3dd1202da49b3b165ff14",
+  "link_evidence": {
+    "connection_id": "RX02-DIAG-ENLACE-R2",
+    "manifest_path": "results/local/diagnostico-enlace-rx02-r2/manifest.json",
+    "manifest_sha256": "268c13cb40ea5b10a3ac831a43f1da10b6ff7a50089c8a9cb72137e6d207e142",
+    "link_confirmed": true,
+    "strict_quality_ok": false,
+    "experimental_windows": 0,
+    "use": "antecedent_only_own_initial_availability_required"
+  },
+  "mounting_to_confirm": {
+    "TX01": {
+      "usb_serial": "5C93200755",
+      "power": "wall_charger",
+      "source_mac": "1a:00:00:00:00:00"
+    },
+    "RX02": {
+      "usb_serial": "5C93200689",
+      "power": "laptop_usb"
+    },
+    "RX01": {
+      "usb_serial": "5C93199744",
+      "disconnected": true
+    },
+    "confirmed_current": false
+  },
+  "initialization": {
+    "availability_wait_ns": 10000000000,
+    "deadline_anchor": "begin",
+    "ready_required": true,
+    "app_main_return_barrier_required": true,
+    "consecutive_valid_csi_required": 3,
+    "first_reads_after_bootstrap_required": true,
+    "freshness_ns": 1000000000,
+    "preamble_sealed_before_T0": true,
+    "reset_allowed": false,
+    "reopen_allowed": false
+  },
+  "window_criteria": {
+    "interval": "[T0,T1)",
+    "window_ns": 30000000000,
+    "min_rows": 120,
+    "bin_ns": 5000000000,
+    "min_rows_per_bin": 15,
+    "max_gap_ns": 500000000,
+    "includes_window_edges": true,
+    "after_own_frontier": true,
+    "processed_before_T1": true,
+    "anomaly_free_and_localized": true,
+    "valid_operator_label_required": true,
+    "confirmed_close_required": true,
+    "integrity_and_replay_required": true,
+    "identity_and_storage_checks_required": true,
+    "both_windows_required_for_this_attempt": true
+  },
+  "physical_entrypoint_enabled": false,
+  "authorization_granted": false,
+  "plan": {
+    "protocol": "presence_rx02_persistent_1",
+    "execution_mode": "offline_only",
+    "policy": {
+      "window_ns": 30000000000,
+      "availability_wait_ns": 10000000000,
+      "freshness_ns": 1000000000,
+      "exit_delay_ns": 60000000000,
+      "start_cue_delay_ns": 30000000000,
+      "establishment_ns": 30000000000,
+      "label_tail_ns": 10000000000,
+      "close_wait_ns": 250000000,
+      "close_bytes": 65536,
+      "coverage_min_rows": 120,
+      "coverage_bin_rows": 15,
+      "coverage_gap_ns": 500000000
+    },
+    "receivers": {
+      "RX-02": "5C93200689"
+    },
+    "connection_id": "RX02-DEVREP-R8-N01",
+    "actor": "PENDIENTE",
+    "mounting_reference": "PENDIENTE",
+    "partition_group": "RX02-DEVREP-R8-N01",
+    "slots": [
+      {
+        "id": "RX02-DEVREP-R8-N01-E",
+        "condition": "E"
+      },
+      {
+        "id": "RX02-DEVREP-R8-N01-S",
+        "condition": "S"
+      }
+    ],
+    "ports": {
+      "RX-02": "/dev/serial/by-id/usb-1a86_USB_Single_Serial_5C93200689-if00"
+    },
+    "baud": 115200,
+    "storage_policy": {
+      "initial_free_bytes": 104857600,
+      "reserve_bytes": 33554432,
+      "max_raw_bytes": 67108864,
+      "max_bundle_bytes": 268435456,
+      "max_connection_ns": 3600000000000
+    },
+    "environment": {
+      "condition": "PENDIENTE",
+      "occupancy": "PENDIENTE confirmar las condiciones de vacío y sentado del nuevo intento.",
+      "movement": "PENDIENTE confirmar salida en E, retorno y postura sentada inmóvil en S.",
+      "geometry": "PENDIENTE",
+      "tx_power": "PENDIENTE",
+      "mounting_confirmation": "PENDIENTE",
+      "sound_practice_reference": "PENDIENTE",
+      "laptop_power_lid": "PENDIENTE",
+      "suspension_ac_battery": "PENDIENTE",
+      "serial_readers_absent": "PENDIENTE"
+    },
+    "eligibility_revision": "rx02-exploratory-1",
+    "line_policy_revision": "v4-startup-sequence-1",
+    "review_state": "R8_PROSPECTIVE_CRITERIA_NOT_AUTHORIZED",
+    "authorization_granted": false,
+    "permitted_uses": {
+      "calibration": false,
+      "training": false,
+      "production": false
+    },
+    "transmitter": {
+      "identity": "TX-01",
+      "source_mac": "1a:00:00:00:00:00"
+    },
+    "unused_receiver": {
+      "receiver": "RX-01",
+      "action": "remain_disconnected_uart_unopened",
+      "operator_confirmation": "PENDIENTE"
+    },
+    "selection_revision": "rx02-continuity-selection-1",
+    "future_partition": "development_future",
+    "persistence_revision": "rx02-raw-sync-control-checkpoint-2",
+    "review_only": true,
+    "integration_revision": "rx02-devrep-checkpoint-entry-1",
+    "output_new": "results/local/devrep-rx02-r8-N01",
+    "schedule_revision": "rx02-devrep-fixed-agenda-1",
+    "schedule": {
+      "request_offsets_ns": [
+        30000000000,
+        240000000000
+      ],
+      "request_lateness_limit_ns": 2000000000,
+      "T0_ranges_ns": [
+        [
+          90000000000,
+          120000000000
+        ],
+        [
+          300000000000,
+          330000000000
+        ]
+      ],
+      "label_due_offsets_ns": [
+        210000000000,
+        420000000000
+      ],
+      "close_ceiling_ns": 390000000000,
+      "inter_connection_gap_ns": 300000000000,
+      "inter_connection_lateness_ns": 5000000000
+    },
+    "max_attempts": 1,
+    "retry_allowed": false,
+    "ready_risk_reviewed": false,
+    "setup_snapshot_path": "PENDIENTE",
+    "setup_snapshot_sha256": "PENDIENTE",
+    "dataset_role": "development_extension_prospective",
+    "preparation_schema": "devrep-independent-preparation-2",
+    "series_id": "RX02-DEVREP-R8",
+    "predecessor": null,
+    "acquisition_executor_enabled": false,
+    "operator_interface_revision": "devrep-durable-declaration-feedback-2",
+    "conditions_confirmation": {
+      "confirmed_current": false,
+      "host_boot_id": null,
+      "declaration_path": null,
+      "declaration_sha256": null
+    }
+  }
+}
