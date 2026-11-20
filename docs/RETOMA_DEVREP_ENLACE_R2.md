@@ -1,7 +1,7 @@
 # Retoma de vacío → sentado tras confirmar el enlace R2
 
-**Propuesta para revisión offline `RX02-DEVREP-R8-N01`.** Una conexión de
-desarrollo con vacío (E) y sentado (S), ambas ventanas de 30 s. El borrador
+**`RX02-DEVREP-R8-N01` integrado y probado offline.** Una conexión de
+desarrollo con vacío (E) y sentado (S), ambas ventanas de 30 s. El plan
 fija un ID, grupo y salida propios, `results/local/devrep-rx02-r8-N01/`.
 Mantiene la política, agenda, avisos, etiquetas y persistencia por checkpoints
 del flujo guiado R7. [Borrador con criterios fijados](../config/devrep_r8_N01.propuesta.review.json).
@@ -13,7 +13,7 @@ antecedente para una nueva conexión E→S; esta deberá demostrar su propia
 disponibilidad inicial. No hace falta repetir el diagnóstico breve para
 preparar la sesión. [Auditoría R2](../results/AUDITORIA_CALIDAD_ENLACE_RX02_R2.md).
 
-## Inicialización
+## Estado que permite abrir cada ventana
 
 - Confirmar en su momento montaje, geometría y condiciones actuales, con
   TX-01 `5C93200755` en el cargador, RX-02 `5C93200689` por USB y RX-01
@@ -25,14 +25,20 @@ preparar la sesión. [Auditoría R2](../results/AUDITORIA_CALIDAD_ENLACE_RX02_R2
   HT20 y fuente `1a:00:00:00:00:00`, retorno de `app_main` y tres filas CSI
   válidas consecutivas en lecturas iniciadas tras la barrera de bootstrap,
   con frescura de hasta 1 s. Fijar A en el momento de disponibilidad
-  confirmado por el reductor antes de `begin+10 s`. Sin A, terminar antes
-  de solicitar E.
-- Conservar íntegro el bruto. El preámbulo debe quedar sellado antes de T0.
-  Un rechazo de formato previo queda en la calidad estricta global. Una
-  ventana exploratoria requiere que todas las anomalías queden localizadas
-  fuera de ella y que el flujo conserve sus demás controles y el cierre.
-  Cualquier fallo exigido por el reductor detiene el intento sin reapertura
-  ni reintento.
+  confirmado por el reductor antes de `begin+10 s`. E requiere ese A en su
+  propia conexión. Si falta A, el intento se detiene antes de pedir E.
+- Las anomalías anteriores a READY como las de R2 se conservan en el bruto
+  y en el rechazo de calidad estricta. Pueden coexistir con E y S elegibles
+  si el reductor alcanza A, el preámbulo queda sellado antes de T0, los
+  intervalos anómalos están claramente fuera de las ventanas y se cumplen
+  el resto de controles.
+- E y S requieren sus propios avisos de establecimiento, una nueva terna
+  fresca en sus puertas y una conexión activa. S exige además que E haya
+  terminado con cobertura válida y declaración `yes` guardada dentro del
+  plazo. Una línea malformada después de READY suspende la conexión. Dentro
+  de `[T0,T1)`, el rechazo registra `format:RX-02`, `connection_suspended`
+  y `anomaly_intersects_or_unlocated` para la ventana afectada. Si ocurre en
+  S, la suspensión impide aceptar el par aunque E hubiera sido declarada.
 
 ## Ventanas y declaraciones
 
@@ -63,17 +69,62 @@ ventanas exploratorias elegibles, cierre confirmado, integridad, replay,
 identidad y almacenamiento comprobados. El grupo completo se conserva como
 desarrollo futuro.
 
-## Estado de la preparación
+## Práctica y preflight
 
-El borrador está fijado para revisión y conserva la entrada física
-deshabilitada. R7 tiene identidad y salida propias ya utilizadas. Antes de
-un intento R8 falta vincular la nueva identidad a la entrada existente,
-confirmar la práctica y el montaje actuales, realizar el preflight por
-metadatos y registrar una autorización específica. Esta preparación carece
-de solicitud, permiso o adquisición nueva.
+Desde la raíz del repositorio, usar la práctica R8 con IDs `PRACTICA-GUIADA-E`
+y `PRACTICA-GUIADA-S`. Escribir `practicar` para empezar y confirmar la
+audibilidad desde fuera al final, si corresponde. Usa reloj simulado ×10
+y avisos audibles del flujo vigente. La práctica se registra aparte.
 
-Se verificó que agenda y umbrales coinciden con el contrato R7 y se proyectó
-la secuencia E→S con la práctica simulada existente, incluidas las esperas
-de los avisos para cada declaración. Pasaron 77 pruebas de regresión y se
-verificaron 81 archivos de evidencia intactos mediante SHA-256. Se usó una
-barrera de auditoría Python para UART físico y datos reservados.
+```bash
+.venv/bin/python -B tools/ejecutar_devrep_r8_n01.py --practice --rapida
+```
+
+Después de guardar la práctica y disponer el montaje indicado arriba:
+
+```bash
+.venv/bin/python -B tools/ejecutar_devrep_r8_n01.py --preflight-only --confirm-current-conditions
+```
+
+Escribir `CONFIRMO` si la declaración coincide con el montaje y las
+condiciones actuales. El preflight consulta metadatos de RX-02 y comprueba
+que las series de TX-01 y RX-01 estén ausentes del USB de la laptop. La
+alimentación de TX-01 por cargador se declara. El recibo queda en
+`results/local/preparacion-devrep-r8-N01/preflight.json`. Se conserva el UART
+cerrado. Tras ese recibo, `--make-request` congela una solicitud separada. La
+entrada física requiere autorización explícita nueva, ligada a su SHA-256.
+
+## Instrucciones de la terminal en el ensayo
+
+1. **Espera la solicitud de condición; las solicitudes son automáticas.**
+2. **SAL DEL CUARTO AHORA Y CIERRA LA PUERTA.** Estar fuera antes de los dos
+   tonos cortos. **PERMANECE FUERA** hasta el tono corto final de E.
+3. **REGRESA Y ESCRIBE LA DECLARACIÓN.** Con el prompt E y su contador,
+   escribir `declare RX02-DEVREP-R8-N01-E yes` y pulsar Enter si corresponde.
+   Esperar `DECLARACIÓN GUARDADA` y la solicitud S.
+4. **SIÉNTATE Y PERMANECE QUIETO.** Mantener la postura en la marca hasta el
+   aviso final. La terminal abre el prompt S cuando constan el cierre y el
+   resultado de los tres tonos largos. Escribir `declare RX02-DEVREP-R8-N01-S yes`
+   y pulsar Enter si corresponde. Esperar `DECLARACIÓN GUARDADA` y el
+   retorno a la terminal.
+
+Cada prompt muestra el comando alternativo `declare ID uncertain MOTIVO`
+con el ID real. `abort` o Ctrl-C detienen el intento. La agenda programa
+las ventanas automáticamente.
+
+## Verificación y alcance
+
+115 pruebas offline, diez específicas de R8. Un PTY permitió E y S elegibles
+con preámbulo anómalo, verificó rechazos por anomalía dentro de cada ventana,
+y comprobó parada antes de E con READY ausente o formato inválido después
+de READY. Los ensayos incluyen avisos y declaraciones simulados, rechazo de
+permisos ajenos y cambio de identidad antes de abrir. Los auditores de R7 y
+de enlace R2 reprodujeron las evidencias preservadas. Se verificaron 81
+archivos históricos y de preparación intactos. Se usó una barrera de auditoría
+Python para UART físico y datos reservados.
+
+La comprobación se hizo en este workspace. Como R7, la entrada usa los
+componentes DEVREP compartidos que están presentes localmente y sin seguir en
+Git, incluidos `src/rx02_devrep/`, `tools/devrep_rx02.py` y el perfil R1-D01 de
+`config/devrep_r1/`. Se fijan sus hashes. La práctica humana, el preflight
+real, la autorización y la adquisición siguen pendientes.
