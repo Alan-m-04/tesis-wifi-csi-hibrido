@@ -2,6 +2,18 @@
 
 Fecha: 24 de octubre de 2026. Inicio: rama main limpia en `72ccb0abc29912b05716d2f52710fd9d270a901b`, origin correcto y autenticación disponible. Trabajo en `feat/base-propia-verificable`; se conservan los archivos iniciales. No se altera la restauración.
 
+## Identidades verificadas al 20 de noviembre de 2026
+
+| Placa | Serie USB | Evidencia observada |
+| --- | --- | --- |
+| TX-01 | `5C93200755` | `Project name: csi_send` y `TX-01 READY`. Consultas `ESP_OK`, canal 11, HT20 y MAC de origen `1a:00:00:00:00:00`. [Escucha de TX-01](../results/DIAGNOSTICO_UART_5C93200755_R1.md). |
+| RX-01 | `5C93199744` | `Project name: csi_recv` y `RX-01 READY`. El operador identificó esta placa como la que había dejado en el cargador en el puesto de TX durante la comprobación anterior. [Escucha de RX-01](../results/DIAGNOSTICO_UART_5C93199744_R1.md). |
+| RX-02 | `5C93200689` | `Project name: csi_recv_02` y `RX-02 READY`. El intento de recuperación conservó cero filas CSI. [Auditoría de RX-02](../results/AUDITORIA_VERIFICACION_ARRANQUE_NORMAL_RX02_R1.md). |
+
+La identificación UART de TX-01 confirma su configuración en la escucha del
+20 de noviembre. La emisión y recepción con las placas en sus posiciones
+correctas se evaluarán en el [diagnóstico de enlace R2](DIAGNOSTICO_ENLACE_RX02_R2.md).
+
 ## Selección y trazabilidad
 
 Se inspeccionaron el árbol restaurado `/home/alan-monar/tesis-restaurada-20261024T043056Z/tesis-wifi-csi-mesh/` y la consolidación anterior. Se importan **17 copias verificadas**: 14 archivos firmware y 3 archivos Python (dos herramientas y sus 18 tests). Cada SHA-256 se volvió a comparar con la fuente seleccionada antes de registrar el hito. [PROCEDENCIA_BASE.json](PROCEDENCIA_BASE.json) contiene origen absoluto, fecha de modificación, hash y comparación con la primera restauración por archivo.
