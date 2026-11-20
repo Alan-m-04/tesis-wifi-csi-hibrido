@@ -1,9 +1,8 @@
 # Recuperación de RX-02 sin flashear y comprobación posterior
 
-**Propuesta offline; ejecución física pendiente.** Preparar y autorizar cada
-intervención nueva con alcance y salida propios. R3 queda conservado y su
-permiso consumido no permite estas acciones. Este documento no implementa
-un ejecutor nuevo ni crea una solicitud o permiso.
+**Ejecutor de comprobación preparado offline. Ejecución física pendiente.**
+Cada intervención tiene alcance y salida propios. La comprobación B requiere
+un recibo de metadatos y una autorización específica de este intento.
 
 Se distinguen recuperación con puerto cerrado y comprobación registrada con
 lector activo. La primera intenta recuperar el estado normal; la segunda
@@ -52,14 +51,12 @@ puede demostrar READY** ni usar un log tardío para reconstruirlo.
 
 ## B. Comprobación funcional: un intento nuevo con captura previa al reset
 
-Preparar primero un plan/ejecutor específico, sus pruebas offline, preflight,
-recibo, solicitud y autorización nueva. R3 comprueba continuidad USB, no el
-gate de arranque; no debe reutilizarse como si ya evaluara READY + CSI.
-El ejecutor antiguo de EN tampoco puede usarse declarando el cableado
-verificado sin evidencia. No hay un comando físico listo/autorizado en
-este documento. El protocolo a implementar y revisar es el siguiente:
+El ejecutor de `RX02-VERIF-RECUPERACION-R1` combina la validación de arranque
+del lector previo al reset con los tiempos de reporte y observación de R3.
+La pulsación se declara sobre el botón visual RST y la conexión RST→EN
+permanece sin verificar. La salida del intento es exclusiva.
 
-1. Nueva identidad/salida (por ejemplo `RX02-VERIF-RECUPERACION-R1` y
+1. Nueva identidad/salida (`RX02-VERIF-RECUPERACION-R1` y
    `results/local/verificacion-recuperacion-rx02-r1`), solo RX-02, sin E/S de
    presencia, reintentos o reapertura. Usar los metadatos posteriores a A,
    comprobar boot del host, fuentes bloqueadas y ausencia de RX-01; TX-01
@@ -80,12 +77,13 @@ este documento. El protocolo a implementar y revisar es el siguiente:
    para **una sola pulsación y liberación de RST, sin BOOT**. Este reset se
    declara como pulsación del botón visual identificado; RST→EN sigue no
    verificado. No mover el cable durante B.
-4. Proponer para el plan nuevo 60 s desde el aviso para pulsar, soltar y
-   reportar con Enter, más 10 s desde la recepción del reporte. Registrar
+4. El plan da 60 s desde el aviso para pulsar, soltar y enviar `REPORTO_RST`
+   con Enter, más 10 s desde la recepción del reporte. Registrar
    aviso, recepción y procesamiento con reloj monotónico; la declaración
    no fija el instante eléctrico. El lector y el monitor siguen activos
-   durante toda la espera. La intención/época nueva delimita la evidencia:
-   no aceptar READY/CSI que ya estaba registrado antes de ella.
+   durante toda la espera. La evidencia del ROM requiere lecturas iniciadas
+   tras el aviso mostrado y la intención durable. READY y CSI deben pertenecer
+   a ese arranque.
 5. Exigir un ROM observado en esa época, seguido de un marcador de arranque
    **`SPI_FAST_FLASH_BOOT`**, arranque de aplicación/sniffer, READY RX-02
    con perfil esperado, retorno de app_main y **tres filas CSI válidas
@@ -118,10 +116,26 @@ este documento. El protocolo a implementar y revisar es el siguiente:
    de reset en la calidad global; la disponibilidad posterior puede ser
    positiva y `strict_quality_ok` seguir siendo `false`.
 
-Pruebas offline previas mínimas de ese futuro ejecutor: arranque normal y
-terna; CSI sin READY; DOWNLOAD; READY anterior a la época; fallo/omisión de
-actualización de línea; reporte tardío; USB perdido; plazo vencido; cierre
-sin reapertura. No se afirma que dichas pruebas estén implementadas aquí.
+### Preflight por metadatos
+
+Desde la raíz del repositorio, en el equipo que aloja RX-02:
+
+```bash
+.venv/bin/python tools/verificar_arranque_normal_rx02.py --preflight-only --confirm-current-conditions
+```
+
+Escribe `CONFIRMO` cuando la declaración del montaje coincida con lo que
+observas. El preflight lee sysfs y el enlace `/dev/serial/by-id` de la serie
+`5C93200689`, comprueba `cdc_acm`, ausencia de RX-01, boot del host y hashes de
+fuentes. Guarda la nueva identidad y el nodo resuelto en
+`results/local/preflight-verificacion-recuperacion-rx02-r1/preflight.json`.
+En este paso el puerto queda cerrado y los botones permanecen libres.
+`--make-request` genera la solicitud separada a partir del recibo. La apertura
+requiere una autorización explícita posterior para esa solicitud. [Plan de revisión](../config/verificacion_recuperacion_rx02_r1.review.json).
+
+Las pruebas ejercitan el ciclo completo con bytes y reloj sintéticos, el
+preflight con metadatos simulados y el orden DTR→RTS mediante pySerial POSIX
+en un PTY propio con respuestas ioctl simuladas. [Resultados offline](../results/VERIFICACION_ARRANQUE_NORMAL_RX02_R1.md).
 
 ## Límite causal y siguiente decisión
 

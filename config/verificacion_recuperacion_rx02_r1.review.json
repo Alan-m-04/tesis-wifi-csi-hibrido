@@ -1,0 +1,55 @@
+{
+  "schema": "rx02-normal-boot-1",
+  "connection_id": "RX02-VERIF-RECUPERACION-R1",
+  "execution_mode": "offline_only",
+  "authorization_granted": false,
+  "review_only": true,
+  "acquisition_executor_enabled": false,
+  "receivers": {
+    "RX-02": "5C93200689"
+  },
+  "port": "/dev/serial/by-id/usb-1a86_USB_Single_Serial_5C93200689-if00",
+  "driver": "cdc_acm",
+  "output_new": "results/local/verificacion-recuperacion-rx02-r1",
+  "max_attempts": 1,
+  "max_RST_presses": 1,
+  "retry_allowed": false,
+  "reopen_allowed": false,
+  "RST_to_EN_verified": false,
+  "bridge_independence_verified": false,
+  "slots": [],
+  "opening": {
+    "DTR": false,
+    "RTS": false,
+    "order": [
+      "DTR",
+      "RTS"
+    ],
+    "ioctl_returns_required": true,
+    "flush": "forbidden",
+    "UART_writes": "forbidden",
+    "serial_settings": {
+      "baudrate": 115200,
+      "bytesize": 8,
+      "parity": "N",
+      "stopbits": 1,
+      "timeout": 0,
+      "write_timeout": 0,
+      "inter_byte_timeout": null,
+      "xonxoff": false,
+      "rtscts": false,
+      "dsrdtr": false
+    }
+  },
+  "arm_wait_ns": 30000000000,
+  "report_wait_ns": 60000000000,
+  "report_wait_anchor": "notice_displayed",
+  "observation_ns": 10000000000,
+  "observation_anchor": "report_received",
+  "freshness_ns": 1000000000,
+  "required_boot": "SPI_FAST_FLASH_BOOT",
+  "READY_required": true,
+  "CSI_consecutive_required": 3,
+  "strict_reset_reason": "controlled_RST_press_in_connection",
+  "protocol_reference": "docs/RECUPERACION_ARRANQUE_NORMAL_RX02_R1.md"
+}
