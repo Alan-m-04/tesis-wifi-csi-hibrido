@@ -6,6 +6,32 @@ recepción o salida CSI en RX-02, que ya alcanzó READY desde flash. Este
 procedimiento consulta TX-01 con las herramientas existentes y mantiene los
 UART de RX cerrados. [Auditoría de RX-02](../results/AUDITORIA_VERIFICACION_ARRANQUE_NORMAL_RX02_R1.md).
 
+## Candidata a TX-01 con serie 5C93200755
+
+La serie identifica el dispositivo USB. El rol se comprobará en el UART.
+Tras autorizar la apertura, ejecutar desde la raíz del repositorio:
+
+```bash
+timeout --signal=TERM --kill-after=3s 20s \
+  .venv/bin/python -B tools/leer_uart_5c93199744.py --read-uart --serial 5C93200755
+```
+
+El mismo lector exige identidad USB única y enlace persistente, una apertura
+a 115200 8N1 y una ventana de 10 s. Mantener RST y BOOT libres. Guarda
+`5c93200755.serial.log` y `close-receipt.json` en la salida nueva
+`results/local/diagnostico-uart-5c93200755-r1/`. El recibo lista las líneas de
+`Project name: csi_send`, `TX-01 READY`, el perfil `channel=11 HT20` de ese
+READY y los errores `ESP-NOW send error`, entre otros marcadores diagnósticos.
+
+Si la UART ya está en silencio, la ausencia de los marcadores de arranque
+deja el firmware sin confirmar. La escucha se prepara con RST y BOOT libres
+y la apertura física pendiente de autorización.
+
+La prueba offline con un PTY conservó el bruto, confirmó el cierre y
+distinguió el READY esperado de otros canales o anchos. Las pruebas de
+metadatos simulados rechazaron una serie distinta y una serie duplicada
+antes de construir el transporte.
+
 ## Serie 5C93199744 encontrada en la placa del cargador
 
 El operador reportó esta serie en la placa que ocupaba la posición de TX-01.
