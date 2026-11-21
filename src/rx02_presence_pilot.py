@@ -20,6 +20,14 @@ VALIDATION_POLICY = dict(revision='rx02-presence-pilot-validation-2', LLTF52_tar
 F01 = 'RX02-PIL-F01'
 F01_MOUNT = 'B01-2026-11-21'
 F01_AUDIO_CONFIRMATION = 'Para F01 confirmo la misma salida de audio y volumen de la práctica E→S verificada.'
+SEALED_SETUP_SHA256 = 'bbf6e77bb90aab7325784e6afa76d370b89b8e0f6af34d41effe533cb34dde71'
+SEALED_F01_SCOPE_SHA256 = 'ac02d2ae7b244030e45e078c201078c002e6db0f5d220edc837d1610ccfcd587'
+# Only these two modules changed for the operator correction. The exact sealed
+# records keep their original provenance. All other source hashes are checked.
+PRE_CORRECTION_SOURCES = {
+    'src/rx02_presence_pilot.py': 'd8735acd389c30718bca54f978e0f764e6ff285791846a0ee6f98f81b3273f8d',
+    'src/rx02_presence_pilot_model.py': 'beca963baa9f8c2bbcb2972047ff3d987f377e6d7a667703aad7833aabf29d62',
+}
 ZONE = ZoneInfo('America/Guayaquil')
 SETUP_FIELDS = ('site', 'participant_code', 'geometry', 'seat_mark', 'firmware_reference', 'startup_procedure')
 USES = {
@@ -131,10 +139,12 @@ def verified_f01_practice():
                 operator_reported_audible_outside=True, log_files=record['log_files'], audio=audio)
 
 
-def f01_scope(practice):
+def f01_scope(practice, *, sources=None):
     plan = r9.review()['plan']
+    if sources is None:
+        sources = source_hashes()
     return dict(schema=REVISION + '-f01-preparation', connection_id=F01, assignment=assignments()[F01],
-                validation_policy=VALIDATION_POLICY, config_sha256=digest(ROOT / CONFIG), sources=source_hashes(),
+                validation_policy=VALIDATION_POLICY, config_sha256=digest(ROOT / CONFIG), sources=sources,
                 mount_instance=F01_MOUNT, receivers=plan['receivers'], window_ns=plan['policy']['window_ns'],
                 window_receive=plan['window_receive'], max_attempts=1, retry_allowed=False, reopen_allowed=False,
                 permitted_uses=USES['train'], practice=practice, setup_confirmed=False,
@@ -143,7 +153,10 @@ def f01_scope(practice):
 
 def current_f01_scope():
     scope = read_exact(f01_path())
-    require(scope == f01_scope(verified_f01_practice()), 'Cambió el alcance, la práctica o las fuentes de F01')
+    expected = f01_scope(verified_f01_practice())
+    if serialized_hash(scope) == SEALED_F01_SCOPE_SHA256:
+        expected['sources'].update(PRE_CORRECTION_SOURCES)
+    require(scope == expected, 'Cambió el alcance, la práctica o las fuentes de F01')
     return scope
 
 
@@ -156,7 +169,10 @@ def setup_record(geometry):
 
 
 def validate_setup(setup):
-    require(setup == setup_record(setup['nominal_setup']), 'Montaje, calendario o fuentes difieren del sello')
+    expected = setup_record(setup['nominal_setup'])
+    if serialized_hash(setup) == SEALED_SETUP_SHA256:
+        expected['sources'].update(PRE_CORRECTION_SOURCES)
+    require(setup == expected, 'Montaje, calendario o fuentes difieren del sello')
 
 
 def plan_for(cid, setup, receipt=None):
@@ -209,7 +225,8 @@ def validate_receipt(cid, setup, receipt, *, current=False):
             'Recibo incompatible con el día, montaje, USB o plan')
     if cid == F01:
         prepared = receipt['f01_preparation']
-        require(receipt['mount_instance'] == F01_MOUNT and prepared == f01_scope(prepared['practice'])
+        require(receipt['mount_instance'] == F01_MOUNT
+                and prepared == f01_scope(prepared['practice'], sources=setup['sources'])
                 and (not current or prepared == current_f01_scope()), 'La preparación F01 difiere del recibo')
     if day['predecessor'] is None:
         require(preceding is None, 'Primera conexión del día sin predecesor')

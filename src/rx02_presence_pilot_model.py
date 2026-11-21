@@ -18,6 +18,10 @@ def load_role(role, setup, *, disjoint_from=()):
     """An explicit allowlist: bundles in a later role are never discovered here."""
     pilot.validate_setup(setup)
     scope = serialized_hash(setup)
+    if role == 'train':
+        require(scope != pilot.SEALED_SETUP_SHA256, (
+            'Ajuste y calibración bloqueados: RX02-PIL-F02 excluida por etiqueta S incorrecta. '
+            'El plan sellado requiere dos pares completos. Vea correcciones-operador/RX02-PIL-F02.json.'))
     reports, records = [], []
     allowed = 'training' if role == 'train' else role
     for cid, assignment in pilot.assignments().items():

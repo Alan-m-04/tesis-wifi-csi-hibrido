@@ -1,0 +1,54 @@
+# Corrección de etiqueta F02 y propuesta de recuperación del ajuste B01
+
+El 21 de noviembre de 2026, el operador informó que permaneció fuera
+del cuarto durante las dos ventanas de `RX02-PIL-F02` y que envió
+`S yes` por error. El registro posterior conserva su cita literal, los
+IDs de ambas ventanas, las declaraciones registradas y los hashes del
+manifiesto y de la auditoría originales.
+[Corrección del operador](../results/local/piloto-presencia-rx02-20261121/correcciones-operador/RX02-PIL-F02.json)
+
+El replay nativo reprodujo la admisión técnica con las declaraciones
+registradas, 149 filas en S, 150 en E y cierre confirmado. Se conserva
+esa decisión con el bruto, el journal y ambas declaraciones. La
+corrección excluye el par completo de entrenamiento y calibración
+porque la ventana prescrita S perdió su etiqueta. La observación
+corregida queda como antecedente operativo de dos ventanas declaradas
+vacías por el operador. F01 sigue admitido y el bloque de ajuste queda
+con un solo par válido. La ruta de ajuste bloquea el montaje sellado
+antes de cargar características. Los dos registros sellados de
+montaje y preparación F01 conservan sus hashes de procedencia para las
+auditorías nativas.
+[Auditoría original de F02](../results/local/piloto-presencia-rx02-20261121/auditorias/RX02-PIL-F02.json) ·
+[Inventario SHA-256 de originales](../results/local/piloto-presencia-rx02-20261121/auditorias/RX02-PIL-F02-originales.sha256.json)
+
+## Propuesta para revisión antes de adquirir
+
+| Elemento | Propuesta |
+| --- | --- |
+| ID nuevo | `RX02-PIL-B01-REC01` |
+| Uso y orden | Intento suplementario de ajuste en B01, S→E. F01 mantiene E→S. |
+| Fecha y montaje | Solo el sábado 21 de noviembre de 2026, en `America/Guayaquil`, con el mismo montaje `B01-2026-11-21`, idéntico arranque del host y condiciones nominales confirmadas. |
+| Predecesor operativo | Cierre auditado de F02. Mínimo de 300 s desde el cierre según reloj monotónico y comprobación de que la identidad USB de RX-02 sigue vigente. |
+| Alcance | Una apertura de RX-02 y dos ventanas de 30 s, con sello hasta T1+50 ms y cierre confirmado. Un único intento, sin reintentos ni reapertura. |
+| Etiquetas | S exige al operador dentro, sentado y quieto hasta el tono corto de fin. E exige recinto vacío hasta los tres tonos largos de cierre confirmado. Ante duda se registra `uncertain MOTIVO` en el prompt correspondiente. |
+
+El calendario sellado de seis intentos exige dos pares admitidos para el
+ajuste y conserva los IDs fallidos sin sustitución. Para admitir el
+intento suplementario, hay que aprobar y sellar una enmienda prospectiva
+antes de la captura. La enmienda conservaría F02 como intento excluido,
+fijaría de antemano las reglas de admisión y el uso exclusivo de ajuste
+para el nuevo ID, y mantendría la separación del domingo y la reserva
+del lunes. Si se aprueba y el nuevo par resulta admitido, el informe de
+B01 contará tres intentos, dos pares válidos y una exclusión, con F01 y
+REC01 como las dos conexiones de ajuste. La geometría y el entorno
+siguen siendo comunes al bloque.
+
+La enmienda y su entrada de ejecución requieren revisión nueva. Antes de
+una captura se requiere comprobar los avisos para S→E, el montaje, el
+arranque, el cierre anterior y los metadatos USB. El preflight y la
+solicitud para REC01 serán propios y el permiso se ligará a su SHA-256.
+Si se pierde el sábado, el montaje o el arranque, B01 queda incompleto.
+Una revisión posterior deberá planificar un bloque nuevo con dos
+conexiones contrabalanceadas y fijar nuevamente su relación con el
+calendario antes de adquirir. El calendario y los permisos originales
+quedan preservados. [Plan sellado vigente](PILOTO_PROSPECTIVO_PRESENCIA_RX02_20261121.md)

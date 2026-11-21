@@ -225,6 +225,13 @@ class PilotEntry(fixture.OperatorFixture, unittest.TestCase):
         load_role.assert_not_called()
         open_reserve.assert_not_called()
 
+    def test_operator_correction_blocks_original_adjustment_before_reading_bundles(self):
+        with (patch.object(model, 'serialized_hash', return_value=pilot.SEALED_SETUP_SHA256),
+              patch.object(model, 'audit_bundle') as audit):
+            with self.assertRaisesRegex(ValueError, 'F02 excluida por etiqueta S incorrecta'):
+                model.load_role('train', self.setup)
+        audit.assert_not_called()
+
     def test_f01_preflight_prompts_for_actual_setup_and_binds_practice(self):
         Calendar.instant = datetime.fromisoformat('2026-11-21T18:00:00+00:00')
         # Point this test at a fresh setup path without disturbing the default fixture.
