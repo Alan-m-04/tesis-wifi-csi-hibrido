@@ -1,0 +1,32 @@
+{
+  "schema": "rx02-presence-pilot-b01-amendment-1",
+  "connection_id": "RX02-PIL-B01-REC01",
+  "assignment": {
+    "date": "2026-11-21",
+    "block": "B01",
+    "role": "train",
+    "order": ["S", "E"],
+    "predecessor": "RX02-PIL-F02"
+  },
+  "mount_instance": "B01-2026-11-21",
+  "setup_sha256": "bbf6e77bb90aab7325784e6afa76d370b89b8e0f6af34d41effe533cb34dde71",
+  "operational_predecessor": {
+    "connection_id": "RX02-PIL-F02",
+    "manifest_sha256": "a266000a2b4571de64cfa2f7c070a33ae8ec44c2a5d627af6c4c734d75555834",
+    "closed_ns": 13629784153246,
+    "host_boot_id": "0ad03b40-cf87-4702-86c8-eaaa9f67f674",
+    "mount_instance": "B01-2026-11-21"
+  },
+  "minimum_inter_connection_ns": 300000000000,
+  "excluded_from_fitting": ["RX02-PIL-F02"],
+  "operator_correction_sha256": "a8db27de5d2089d650dee9c106855f9bed24709a484a25838e8e4878bc5db336",
+  "fitting_connections": ["RX02-PIL-F01", "RX02-PIL-B01-REC01"],
+  "window_ns": 30000000000,
+  "window_receive": {
+    "revision": "rx02-window-receive-drain-1",
+    "processing_drain_ns": 50000000
+  },
+  "max_attempts": 1,
+  "retry_allowed": false,
+  "reopen_allowed": false
+}

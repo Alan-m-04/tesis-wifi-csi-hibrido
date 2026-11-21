@@ -18,15 +18,20 @@ def load_role(role, setup, *, disjoint_from=()):
     """An explicit allowlist: bundles in a later role are never discovered here."""
     pilot.validate_setup(setup)
     scope = serialized_hash(setup)
-    if role == 'train':
-        require(scope != pilot.SEALED_SETUP_SHA256, (
-            'Ajuste y calibración bloqueados: RX02-PIL-F02 excluida por etiqueta S incorrecta. '
-            'El plan sellado requiere dos pares completos. Vea correcciones-operador/RX02-PIL-F02.json.'))
+    assignments = pilot.assignments()
+    selected = [cid for cid, item in assignments.items() if item['role'] == role and cid != pilot.REC01]
+    amendment = None
+    if role == 'train' and scope == pilot.SEALED_SETUP_SHA256:
+        require(pilot.REC01 in assignments and
+                pilot.owned(pilot.output(pilot.REC01) / 'manifest.json').is_file(), (
+                    'Ajuste y calibración bloqueados: RX02-PIL-F02 excluida por etiqueta S incorrecta. '
+                    'Se requieren F01 y REC01 con evidencia completa.'))
+        amendment = pilot.read_recovery_record(setup)['spec']
+        selected = amendment['fitting_connections']
     reports, records = [], []
     allowed = 'training' if role == 'train' else role
-    for cid, assignment in pilot.assignments().items():
-        if assignment['role'] != role:
-            continue
+    for cid in selected:
+        assignment = assignments[cid]
         report = audit_bundle(pilot.owned(pilot.output(cid)), cid, include_features=True)
         require(report['evidence_type'] == 'physical_capture' and report['edge_scope'] == scope
                 and report['admitted'] and report['permitted_uses'][allowed]
@@ -38,7 +43,8 @@ def load_role(role, setup, *, disjoint_from=()):
                         and source['mount_instance'] != x['mount_instance'] for x in disjoint_from),
                 'Bloques con arranque o montaje compartido')
         if reports:
-            require(report['predecessor'] == reports[-1]
+            expected = amendment['operational_predecessor'] if cid == pilot.REC01 else reports[-1]
+            require(report['predecessor'] == expected
                     and source['host_boot_id'] == reports[-1]['host_boot_id']
                     and source['mount_instance'] == reports[-1]['mount_instance'], 'Cadena del día distinta')
         else:

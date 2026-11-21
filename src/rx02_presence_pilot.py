@@ -20,13 +20,20 @@ VALIDATION_POLICY = dict(revision='rx02-presence-pilot-validation-2', LLTF52_tar
 F01 = 'RX02-PIL-F01'
 F01_MOUNT = 'B01-2026-11-21'
 F01_AUDIO_CONFIRMATION = 'Para F01 confirmo la misma salida de audio y volumen de la práctica E→S verificada.'
+REC01 = 'RX02-PIL-B01-REC01'
+RECOVERY_CONFIG = 'config/piloto_presencia_rx02_rec01.json'
+REC01_OPERATOR_CONFIRMATION = (
+    'Confirmo los avisos S→E. En S estaré dentro, sentado y quieto hasta el tono corto final. '
+    'En E estaré fuera hasta los tres tonos largos de cierre confirmado.'
+)
 SEALED_SETUP_SHA256 = 'bbf6e77bb90aab7325784e6afa76d370b89b8e0f6af34d41effe533cb34dde71'
 SEALED_F01_SCOPE_SHA256 = 'ac02d2ae7b244030e45e078c201078c002e6db0f5d220edc837d1610ccfcd587'
-# Only these two modules changed for the operator correction. The exact sealed
-# records keep their original provenance. All other source hashes are checked.
+# The exact records sealed before the correction and amendment retain their
+# original provenance. All other source hashes are checked.
 PRE_CORRECTION_SOURCES = {
     'src/rx02_presence_pilot.py': 'd8735acd389c30718bca54f978e0f764e6ff285791846a0ee6f98f81b3273f8d',
     'src/rx02_presence_pilot_model.py': 'beca963baa9f8c2bbcb2972047ff3d987f377e6d7a667703aad7833aabf29d62',
+    'tools/piloto_presencia_rx02_prospectivo.py': '07a156f3ba4a59d42fee0ffaede4193927f9d9eb0b18fabcb90b8bc986ac9066',
 }
 ZONE = ZoneInfo('America/Guayaquil')
 SETUP_FIELDS = ('site', 'participant_code', 'geometry', 'seat_mark', 'firmware_reference', 'startup_procedure')
@@ -89,7 +96,48 @@ def assignments():
         for j, cid in enumerate(ids):
             result[cid] = dict(date=date, block=block, role=role, order=list(orders[j]),
                                predecessor=ids[0] if j else None)
+    if owned(recovery_path()).is_file():
+        result[REC01] = recovery_spec()['assignment']
     return result
+
+
+def recovery_path():
+    return WORK / 'enmiendas' / f'{REC01}.json'
+
+
+def recovery_spec():
+    spec = json.loads((ROOT / RECOVERY_CONFIG).read_text())
+    original = r9.review()['plan']
+    require(spec['schema'] == 'rx02-presence-pilot-b01-amendment-1' and spec['connection_id'] == REC01
+            and spec['assignment'] == dict(date='2026-11-21', block='B01', role='train',
+                                           order=['S', 'E'], predecessor='RX02-PIL-F02')
+            and spec['setup_sha256'] == SEALED_SETUP_SHA256 and spec['mount_instance'] == F01_MOUNT
+            and spec['excluded_from_fitting'] == ['RX02-PIL-F02'] and spec['fitting_connections'] == [F01, REC01]
+            and spec['window_ns'] == original['policy']['window_ns'] and spec['window_receive'] == r9.WINDOW_RECEIVE
+            and spec['minimum_inter_connection_ns'] == original['schedule']['inter_connection_gap_ns']
+            and spec['max_attempts'] == 1 and spec['retry_allowed'] is False and spec['reopen_allowed'] is False,
+            'Enmienda REC01 incompatible con el alcance aprobado')
+    return spec
+
+
+def recovery_record(setup, statement):
+    validate_setup(setup)
+    spec = recovery_spec()
+    require(serialized_hash(setup) == spec['setup_sha256'] and isinstance(statement, str) and statement.strip(),
+            'REC01 requiere el montaje sellado de B01 y una aprobación explícita de la enmienda')
+    return dict(schema=spec['schema'] + '-approval', spec=spec, spec_sha256=digest(ROOT / RECOVERY_CONFIG),
+                sources=source_hashes(), user_statement=statement, amendment_approved=True,
+                uart_authorization_granted=False)
+
+
+def read_recovery_record(setup):
+    record = read_exact(recovery_path())
+    require(record == recovery_record(setup, record['user_statement']),
+            'Cambió la enmienda REC01, su aprobación o sus fuentes')
+    correction = WORK / 'correcciones-operador' / 'RX02-PIL-F02.json'
+    require(digest(owned(correction)) == record['spec']['operator_correction_sha256'],
+            'La corrección de F02 no coincide con la exclusión fijada')
+    return record
 
 
 def output(cid):
@@ -199,12 +247,23 @@ def plan_for(cid, setup, receipt=None):
                         declaration_path=path, declaration_sha256=sha))
         plan['unused_receiver']['operator_confirmation'] = 'confirmed_current'
         plan['environment'].update(setup['nominal_setup'], condition=operator_statement(cid), mounting_confirmation=path)
+        if cid == REC01:
+            plan['amendment_sha256'] = serialized_hash(receipt['recovery_amendment'])
     return plan
 
 
 def local_date(moment):
     require(moment.utcoffset() is not None, 'Se requiere fecha con huso horario')
     return moment.astimezone(ZONE).date().isoformat()
+
+
+def validate_recovery_context(record, predecessor, mount, *, now, boot, monotonic_ns):
+    spec = record['spec']
+    require(local_date(now) == spec['assignment']['date'] and mount == spec['mount_instance']
+            and predecessor == spec['operational_predecessor'] and boot == predecessor['host_boot_id'],
+            'REC01 requiere el sábado, el montaje B01 y el arranque del cierre auditado de F02')
+    require(monotonic_ns >= predecessor['closed_ns'] + spec['minimum_inter_connection_ns'],
+            'Deben transcurrir 300 s desde el cierre auditado de F02')
 
 
 def validate_receipt(cid, setup, receipt, *, current=False):
@@ -237,6 +296,11 @@ def validate_receipt(cid, setup, receipt, *, current=False):
                 and type(preceding['closed_ns']) is int and preceding['closed_ns'] >= 0
                 and len(preceding['manifest_sha256']) == 64,
                 'Predecesor del mismo día, arranque y montaje requerido')
+    if cid == REC01:
+        amendment = read_recovery_record(setup)
+        require(receipt['recovery_amendment'] == amendment and preceding == amendment['spec']['operational_predecessor']
+                and receipt['mount_instance'] == amendment['spec']['mount_instance'],
+                'Recibo REC01 distinto de la enmienda sellada')
     if current:
         require(receipt['host_boot_id'] == host_boot() and day['date'] == local_date(datetime.now(timezone.utc)),
                 'Cambió el día o el arranque del host')
@@ -244,13 +308,16 @@ def validate_receipt(cid, setup, receipt, *, current=False):
 
 def request_for(cid, setup, receipt):
     plan = plan_for(cid, setup, receipt)
-    return dict(schema=REVISION + '-request', connection_id=cid,
+    request = dict(schema=REVISION + '-request', connection_id=cid,
                 assignment=plan['assignment'], permitted_uses=plan['permitted_uses'],
                 validation_policy=plan['validation_policy'],
                 setup_sha256=plan['edge_scope'], receipt_sha256=serialized_hash(receipt),
                 runtime_plan_sha256=serialized_hash(plan), window_ns=plan['policy']['window_ns'],
                 window_receive=plan['window_receive'], output_new=plan['output_new'],
                 max_attempts=1, retry_allowed=False, reopen_allowed=False, operator_terminal_only=True)
+    if cid == REC01:
+        request['amendment_sha256'] = plan['amendment_sha256']
+    return request
 
 
 def grant_for(cid, request_sha256, user_statement):
@@ -277,4 +344,5 @@ def consumption(entry):
 
 
 def operator_statement(cid):
-    return STATEMENT + (' ' + F01_AUDIO_CONFIRMATION if cid == F01 else '')
+    addition = {F01: F01_AUDIO_CONFIRMATION, REC01: REC01_OPERATOR_CONFIRMATION}.get(cid)
+    return STATEMENT + (' ' + addition if addition else '')

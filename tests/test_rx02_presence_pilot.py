@@ -232,6 +232,48 @@ class PilotEntry(fixture.OperatorFixture, unittest.TestCase):
                 model.load_role('train', self.setup)
         audit.assert_not_called()
 
+    def test_recovery_enforces_day_mount_boot_and_inclusive_interval(self):
+        spec = pilot.recovery_spec()
+        previous = spec['operational_predecessor']
+        eligibility = dict(record={'spec': spec}, predecessor=previous, mount=pilot.F01_MOUNT,
+                           now=datetime.fromisoformat('2026-11-21T18:00:00+00:00'),
+                           boot=previous['host_boot_id'],
+                           monotonic_ns=previous['closed_ns'] + 300_000_000_000)
+        pilot.validate_recovery_context(**eligibility)
+        for change in (dict(now=datetime.fromisoformat('2026-11-22T18:00:00+00:00')),
+                       dict(mount='otro'), dict(boot='otro'),
+                       dict(monotonic_ns=eligibility['monotonic_ns'] - 1)):
+            with self.assertRaises(ValueError):
+                pilot.validate_recovery_context(**dict(eligibility, **change))
+
+    def test_recovery_fitting_loads_only_f01_and_rec01_even_with_f02_as_predecessor(self):
+        spec = pilot.recovery_spec()
+        assignments = dict(pilot.assignments(), **{pilot.REC01: spec['assignment']})
+        previous = spec['operational_predecessor']
+        loaded = []
+
+        def audited(_, cid, *, include_features):
+            self.assertTrue(include_features)
+            loaded.append(cid)
+            expected = assignments[cid]
+            return dict(connection_id=cid, manifest_sha256='a'*64, closed_ns=previous['closed_ns'],
+                        host_boot_id=previous['host_boot_id'], mount_instance=previous['mount_instance'],
+                        evidence_type='physical_capture', edge_scope=pilot.SEALED_SETUP_SHA256,
+                        admitted=True, permitted_uses=pilot.USES['train'],
+                        predecessor=previous if cid == pilot.REC01 else None,
+                        features=[dict(condition=c) for c in expected['order']])
+
+        with (patch.object(pilot, 'assignments', return_value=assignments),
+              patch.object(pilot, 'read_recovery_record', return_value={'spec': spec}),
+              patch.object(model, 'serialized_hash', return_value=pilot.SEALED_SETUP_SHA256),
+              patch.object(model, 'audit_bundle', side_effect=audited)):
+            manifest = pilot.owned(pilot.output(pilot.REC01) / 'manifest.json')
+            manifest.parent.mkdir(parents=True)
+            manifest.touch()
+            _, windows = model.load_role('train', self.setup)
+        self.assertEqual(loaded, [pilot.F01, pilot.REC01])
+        self.assertEqual([row['condition'] for row in windows], ['E', 'S', 'S', 'E'])
+
     def test_f01_preflight_prompts_for_actual_setup_and_binds_practice(self):
         Calendar.instant = datetime.fromisoformat('2026-11-21T18:00:00+00:00')
         # Point this test at a fresh setup path without disturbing the default fixture.

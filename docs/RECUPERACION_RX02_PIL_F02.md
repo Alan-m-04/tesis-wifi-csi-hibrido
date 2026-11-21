@@ -1,4 +1,4 @@
-# Corrección de etiqueta F02 y propuesta de recuperación del ajuste B01
+# Corrección de etiqueta F02 y recuperación del ajuste B01
 
 El 21 de noviembre de 2026, el operador informó que permaneció fuera
 del cuarto durante las dos ventanas de `RX02-PIL-F02` y que envió
@@ -52,3 +52,33 @@ Una revisión posterior deberá planificar un bloque nuevo con dos
 conexiones contrabalanceadas y fijar nuevamente su relación con el
 calendario antes de adquirir. El calendario y los permisos originales
 quedan preservados. [Plan sellado vigente](PILOTO_PROSPECTIVO_PRESENCIA_RX02_20261121.md)
+
+## Enmienda aprobada y preflight preparado
+
+El operador aprobó el intento suplementario S→E y la exclusión de F02.
+La enmienda se selló con la declaración literal de aprobación, la
+corrección de F02, el cierre auditado, el montaje original y las fuentes
+del ejecutor vigente. El calendario original sigue registrado con sus
+seis IDs. REC01 requiere preflight, solicitud y permiso propios. La revisión
+comprobó **919,387 s** desde el cierre de F02, el mismo arranque de B01 y
+metadatos USB coincidentes con el recibo de F02.
+[Enmienda sellada](../results/local/piloto-presencia-rx02-20261121/enmiendas/RX02-PIL-B01-REC01.json) ·
+[Alcance previo](../results/local/piloto-presencia-rx02-20261121/preparacion/RX02-PIL-B01-REC01/alcance-previo.json)
+
+Desde la raíz del repositorio, confirma el montaje y los avisos S→E en
+la terminal con `CONFIRMO` si siguen vigentes:
+
+```bash
+.venv/bin/python -B tools/piloto_presencia_rx02_prospectivo.py preflight RX02-PIL-B01-REC01 --mount-instance B01-2026-11-21
+```
+
+La primera solicitud pide estar **dentro y sentado**, con la puerta
+cerrada, hasta el tono corto de fin. La segunda pide salir, cerrar la
+puerta y permanecer fuera hasta los tres tonos largos de cierre.
+El ajuste queda condicionado a que REC01 se adquiera con autorización
+propia y resulte admisible. Sus únicas entradas de ajuste serán F01 y
+REC01. La regla lexicográfica vigente asignará el ancla E a REC01 por su
+ID. Las auditorías de F01 y F02 se reprodujeron y los hashes de los
+originales de F02 coincidieron. Cuatro pruebas dirigidas comprobaron
+día, montaje, boot, el límite de 300 s y la exclusión de F02. Se probó la
+entrada REC01 con metadatos simulados en un directorio temporal.

@@ -148,6 +148,11 @@ def preflight(cid, setup, mount):
         setup = prompt_nominal_setup()
     pilot.validate_setup(setup)
     previous = preceding(cid, setup)
+    amendment = None
+    if cid == pilot.REC01:
+        amendment = pilot.read_recovery_record(setup)
+        pilot.validate_recovery_context(amendment, previous, mount, now=datetime.now(timezone.utc),
+                                        boot=host_boot(), monotonic_ns=time.monotonic_ns())
     verify_serial_runtime()
     require(shutil.which('aplay'), 'Falta aplay para los avisos')
     boot = host_boot()
@@ -162,6 +167,8 @@ def preflight(cid, setup, mount):
                    operator_statement=statement, response='CONFIRMO')
     if prepared is not None:
         receipt['f01_preparation'] = prepared
+    if amendment is not None:
+        receipt['recovery_amendment'] = amendment
     pilot.validate_receipt(cid, setup, receipt, current=True)
     check_prior_blocks(cid, receipt)
     require(shutil.disk_usage(ROOT).free >= STORAGE['initial_free_bytes'], 'Espacio inicial insuficiente')
