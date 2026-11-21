@@ -82,3 +82,42 @@ ID. Las auditorías de F01 y F02 se reprodujeron y los hashes de los
 originales de F02 coincidieron. Cuatro pruebas dirigidas comprobaron
 día, montaje, boot, el límite de 300 s y la exclusión de F02. Se probó la
 entrada REC01 con metadatos simulados en un directorio temporal.
+
+## Cierre del sábado 21 y continuación del domingo 22
+
+**REC01 quedó admitido para ajuste y calibración.** El auditor verificó el
+replay, la identidad, los sellos, las declaraciones y el cierre. Ambas
+ventanas tienen 150 filas. El sello S se registró a T1+5,028 ms y el sello E
+a T1+4,185 ms. El operador confirmó que realizó S sentado dentro del
+cuarto. La conexión conserva el rechazo estricto por anomalías
+localizadas antes de READY. El manifiesto de REC01 tiene SHA-256
+`677ce629c4f9bb7c358cccde638b527aed4a88125c6dbda4a8165792fef3f06b`.
+[Auditoría REC01](../results/local/piloto-presencia-rx02-20261121/auditorias/RX02-PIL-B01-REC01.json)
+
+**B01 cerró con tres intentos, dos pares admitidos y F02 excluido.**
+Se ajustó una vez la cabeza LLTF52 y la referencia RSSI con las cuatro
+ventanas de F01 y REC01. El ancla E es `RX02-PIL-B01-REC01-E` según la
+regla lexicográfica. El umbral RSSI quedó en −49,502 dBm, con S hacia
+valores mayores. El archivo común quedó congelado con SHA-256
+`1ac2fe00a8462322a05ceee9e9b577c46c2dd3a79128c5123a73f0c436d66f4d`.
+Coincidieron los hashes de 63 archivos originales, incluidos los
+bundles, los permisos y la corrección. El trabajo fue offline.
+[Modelo sellado](../results/local/piloto-presencia-rx02-20261121/modelo-sellado.json)
+
+**Pendiente el domingo 22, bloque B02.** Documentar la reinstalación en
+la misma geometría nominal con una instancia de montaje y un arranque
+del host distintos de B01. Adquirir F03 S→E y después F04 E→S con
+preflights y permisos propios. Mantener al menos 300 s entre el cierre
+auditado de F03 y la apertura de F04. Tras auditar ambos pares y
+confirmar que son admisibles, ejecutar desde la raíz del repositorio:
+
+```bash
+.venv/bin/python -B tools/piloto_presencia_rx02_prospectivo.py validate --model-sha256 1ac2fe00a8462322a05ceee9e9b577c46c2dd3a79128c5123a73f0c436d66f4d
+```
+
+La validación completa guarda matrices, métricas y predicciones de
+LLTF52 y RSSI aunque el resultado quede por debajo del objetivo de
+4/4. La evaluación del lunes sigue reservada para F05 y F06 y requiere
+el registro íntegro de validación del domingo. El cierre del sábado
+deja ambas etapas pendientes y el modelo congelado.
+[Calendario y comandos del piloto](PILOTO_PROSPECTIVO_PRESENCIA_RX02_20261121.md)
