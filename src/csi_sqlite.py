@@ -9,9 +9,12 @@ import sqlite3
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = ROOT / 'config/csi_sqlite_v1.sql'
+PRESENCE_SCHEMA = ROOT / 'config/csi_sqlite_v2.sql'
 APPLICATION_ID = 0x43534931
 VERSION = 1
+PRESENCE_VERSION = 2
 TABLES = ('devices', 'sessions', 'session_devices', 'source_files', 'csi_samples', 'validation_results')
+PRESENCE_TABLES = ('presence_assessments', 'presence_windows')
 
 
 def encoded(value):
@@ -37,7 +40,7 @@ def database(path, *, writable=False):
             connection.executescript('BEGIN IMMEDIATE;\n' + SCHEMA.read_text() +
                 f'\nPRAGMA application_id={APPLICATION_ID}; PRAGMA user_version={VERSION}; COMMIT;')
             app, version = APPLICATION_ID, VERSION
-        if app != APPLICATION_ID or version != VERSION:
+        if app != APPLICATION_ID or version not in (VERSION, PRESENCE_VERSION):
             raise ValueError('Unrecognized SQLite database or schema version; refusing to modify it')
         if not writable:
             connection.execute('PRAGMA query_only=ON')
@@ -53,6 +56,27 @@ def summaries(connection, session_id=None):
         sql += ' WHERE session_id=?'
         parameters = (session_id,)
     return [dict(row) for row in connection.execute(sql + ' ORDER BY session_id, receiver_id', parameters)]
+
+
+def presence_by_session(connection):
+    if connection.execute('PRAGMA user_version').fetchone()[0] == VERSION:
+        return {}
+    result, indexed = {}, {}
+    for row in connection.execute('SELECT * FROM presence_assessments ORDER BY session_id, kind'):
+        item = dict(kind=row['kind'], contract_revision=row['contract_revision'],
+                    pair_eligible=bool(row['pair_eligible']), reasons=json.loads(row['reasons_json']),
+                    permitted_uses=json.loads(row['permitted_uses_json']), windows=[])
+        indexed[(row['session_id'], row['kind'])] = item
+        result.setdefault(row['session_id'], []).append(item)
+    for row in connection.execute('SELECT * FROM presence_windows ORDER BY session_id, kind, condition'):
+        details = json.loads(row['details_json'])
+        fields = ('status', 'reasons', 'coverage', 'declaration', 'seal', 'intersecting_or_unlocated_anomalies')
+        if not isinstance(details, dict) or set(details) != set(fields):
+            raise ValueError('Unrecognized presence window details')
+        indexed[(row['session_id'], row['kind'])]['windows'].append(dict(
+            slot_id=row['slot_id'], condition=row['condition'], t0_ns=row['t0_ns'], t1_ns=row['t1_ns'],
+            eligible=bool(row['eligible']), **details))
+    return result
 
 
 def check_metrics(actual, expected):
@@ -71,8 +95,10 @@ def check_metrics(actual, expected):
 def _check_stored(connection, snapshot):
     """An existing import is a no-op only if every stored record still matches."""
     session_id = snapshot['sessions'][0]['session_id']
-    for table in TABLES:
-        rows = snapshot[table]
+    version = connection.execute('PRAGMA user_version').fetchone()[0]
+    tables = TABLES + PRESENCE_TABLES if version == PRESENCE_VERSION else TABLES
+    for table in tables:
+        rows = snapshot.get(table, [])
         if table == 'devices':
             actual = [dict(connection.execute('SELECT * FROM devices WHERE device_key=?',
                                              (row['device_key'],)).fetchone() or {}) for row in rows]
@@ -86,15 +112,24 @@ def _check_stored(connection, snapshot):
 
 
 def import_snapshot(connection, snapshot):
-    """All six related tables and reference checks succeed or roll back together."""
+    """Store the audited derivative atomically, including an optional v1→v2 upgrade."""
     session_id = snapshot['sessions'][0]['session_id']
+    has_presence = all(name in snapshot for name in PRESENCE_TABLES)
+    if not has_presence and any(name in snapshot for name in PRESENCE_TABLES):
+        raise ValueError('Incomplete presence index snapshot')
     connection.execute('BEGIN IMMEDIATE')
     try:
+        if has_presence and connection.execute('PRAGMA user_version').fetchone()[0] == VERSION:
+            for statement in PRESENCE_SCHEMA.read_text().split(';'):
+                if statement.strip():
+                    connection.execute(statement)
+            connection.execute(f'PRAGMA user_version={PRESENCE_VERSION}')
         existing = connection.execute('SELECT 1 FROM sessions WHERE session_id=?', (session_id,)).fetchone()
         if existing:
             _check_stored(connection, snapshot)
         else:
-            for table in TABLES:
+            tables = TABLES + PRESENCE_TABLES if has_presence else TABLES
+            for table in tables:
                 for row in snapshot[table]:
                     columns = ','.join(row)
                     placeholders = ','.join('?' for _ in row)

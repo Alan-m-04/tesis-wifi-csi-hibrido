@@ -33,6 +33,22 @@ assert.match(details,/format:RX-02.*×20/);assert.match(details,/preamble_anomal
 assert.match(details,/Integridad: verificada.*Replay: verificado.*Cierre: confirmado.*Diagnóstico: conforme/);
 assert.match(elements.comparison.textContent,/coinciden con su CSV/);
 assert.match(elements.time.textContent,/2026-11-11T12:00:00/);assert(!elements.refresh.disabled);
+const empty={condition:'E',slot_id:'R8-E',eligible:true,reasons:[],coverage:{included_rows:150,max_gap_ns:223555317}};
+const seated={condition:'S',slot_id:'R8-S',eligible:false,reasons:['late_row_processing'],
+ coverage:{included_rows:149,max_gap_ns:224629007}};
+const assessments=[
+ {kind:'original',contract_revision:'rx02-exploratory-1',pair_eligible:false,reasons:['R8-S:late_row_processing'],windows:[empty,seated]},
+ {kind:'reevaluation',contract_revision:'rx02-window-receive-drain-1',pair_eligible:true,reasons:[],
+  windows:[empty,{...seated,eligible:true,reasons:[],coverage:{...seated.coverage,included_rows:150}}]}
+];
+payload={...validPayload,sessions:[{...row,session_id:'R8',presence_assessments:assessments}]};
+await elements.refresh.events.click();
+const presence=text(elements['validation-details']);
+assert.match(presence,/Evaluación original.*rx02-exploratory-1.*Par exploratorio rechazado.*Vacío \(E\).*Sentado \(S\).*149 filas.*late_row_processing/);
+assert.match(presence,/Reevaluación posterior.*rx02-window-receive-drain-1.*Par exploratorio elegible.*Sentado \(S\).*150 filas/);
+assert.match(presence,/RECHAZADA · PREÁMBULO/);
+payload={...validPayload,sessions:[{...row,presence_assessments:[{...assessments[0],pair_eligible:true}]}]};
+await elements.refresh.events.click();assert.match(elements.status.textContent,/Sin datos verificables/);
 // Other imported receivers remain separate rows; no merging by receiver alone.
 payload={...validPayload,pilot_csv_comparison:{state:'not_present'},sessions:[{...row,session_id:'SYNTHETIC-SECOND'},row]};
 await elements.refresh.events.click();assert.equal(elements.sessions.children.length,2);

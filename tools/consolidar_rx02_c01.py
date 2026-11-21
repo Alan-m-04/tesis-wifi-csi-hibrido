@@ -222,14 +222,16 @@ def consolidate(bundle):
     return summary, data, traces, audit
 
 
-def render_plots(summary, data, folder):
+def render_plots(summary, data, folder, *,
+                 caption='RX-02 · conexión rechazada por preámbulo · ventanas exploratorias · sin clasificación de presencia',
+                 hashsalt='rx02-c01-1'):
     sys.path.insert(0, str(ROOT/'.tools/comparacion-v3-python-v2'))
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
     import numpy
     require(matplotlib.__version__ == '3.10.8' and numpy.__version__ == '2.4.2', 'Pinned plotting runtime required')
-    plt.rcParams.update({'font.family':'DejaVu Sans', 'font.size':10, 'svg.fonttype':'none', 'svg.hashsalt':'rx02-c01-1'})
+    plt.rcParams.update({'font.family':'DejaVu Sans', 'font.size':10, 'svg.fonttype':'none', 'svg.hashsalt':hashsalt})
     folder = Path(folder); folder.mkdir(parents=True, exist_ok=False)
     colors = {'E':'#1764ab','S':'#c7520a'}
     labels = {'E':'Vacío (E), declarado','S':'Sentado (S), declarado'}
@@ -250,8 +252,7 @@ def render_plots(summary, data, folder):
             ax.set_xlim(xlim); ax.set_ylim(ylim); ax.grid(alpha=.25)
             require(list(ax.get_xlim())==xlim and list(ax.get_ylim())==ylim, 'Rendered scales differ')
             axes.append(dict(title=ax.get_title(), xlim=list(ax.get_xlim()), ylim=list(ax.get_ylim())))
-        fig.text(.5,.015,'RX-02 · conexión rechazada por preámbulo · ventanas exploratorias · sin clasificación de presencia',
-                 ha='center',fontsize=8)
+        fig.text(.5,.015,caption,ha='center',fontsize=8)
         fig.tight_layout(rect=(0,.05,1,1))
         for ext in ('svg','png'):
             path=folder/(name+'.'+ext)

@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import re
 
-from csi_sqlite import ROOT, database, summaries
+from csi_sqlite import ROOT, database, presence_by_session, summaries
 
 STORAGE = ROOT / 'results/local/base-datos-csi'
 DEFAULT_DATABASE = STORAGE / 'piloto.sqlite3'
@@ -55,6 +55,7 @@ def read_sessions(path=DEFAULT_DATABASE):
     with database(path) as connection:  # Existing mode=ro + query_only=ON, never writable=True.
         connection.execute('BEGIN')
         rows = summaries(connection)
+        assessments = presence_by_session(connection)
     comparison = compare_pilot_csv(rows)
     for row in rows:
         details = json.loads(row.pop('quality_details_json') or '{}')
@@ -66,6 +67,7 @@ def read_sessions(path=DEFAULT_DATABASE):
         row['quality_reasons'] = [dict(reason=reason, count=count) for reason, count in Counter(reasons).items()]
         row['preamble_rejected'] = (row['strict_quality_ok'] == 0 and
                                     any(reason.startswith('preamble_anomaly:') for reason in reasons))
+        row['presence_assessments'] = assessments.get(row['session_id'], [])
     return dict(schema='csi-sqlite-dashboard-1', historical=True, read_only=True, live_capture=False,
                 queried_at_utc=datetime.now(timezone.utc).isoformat(),
                 pilot_csv_comparison=comparison, sessions=rows)
