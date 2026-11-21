@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Auditoría R9, descripción E/S de R8 e importación derivada para el tablero."""
+"""Auditoría R9, descripción E/S e importación derivada para el tablero."""
 import argparse
 import json
 from pathlib import Path
@@ -14,7 +14,7 @@ from base_datos_csi import output_path
 from csi_live_observer import guard
 from csi_sqlite import database, import_snapshot
 from csi_sqlite_view import DEFAULT_DATABASE
-from presencia_devrep_offline import R8_REEVALUATION, describe_r8, r9_report, snapshot
+from presencia_devrep_offline import R8_REEVALUATION, describe_r8, describe_r9, r9_report, snapshot
 from rx02_devrep_r9_n01 import OUTPUT as R9_BUNDLE
 
 LOCAL = ROOT / 'results/local'
@@ -34,14 +34,17 @@ def main(argv=None):
     commands = parser.add_subparsers(dest='command', required=True)
     audit = commands.add_parser('audit-r9', help='Auditoría completa y resultado del par')
     audit.add_argument('--bundle', type=Path, default=ROOT / R9_BUNDLE)
-    describe = commands.add_parser('describe-r8', help='Comparación E/S con la reevaluación R8 comprobada')
-    describe.add_argument('--output-new', type=Path, required=True)
+    describe_r8_cmd = commands.add_parser('describe-r8', help='Comparación E/S con la reevaluación R8 comprobada')
+    describe_r9_cmd = commands.add_parser('describe-r9', help='Comparación E/S con el par original R9 auditado')
+    for command in (describe_r8_cmd, describe_r9_cmd):
+        command.add_argument('--output-new', type=Path, required=True)
+    describe_r9_cmd.add_argument('--bundle', type=Path, default=ROOT / R9_BUNDLE)
     for name in ('import-r8', 'import-r9'):
         command = commands.add_parser(name, help='Reauditar e indexar la sesión en una base derivada')
         command.add_argument('--database', type=Path, default=PILOT_DATABASE)
         if name == 'import-r9':
             command.add_argument('--bundle', type=Path, default=ROOT / R9_BUNDLE)
-    for command in (describe, commands.choices['import-r8']):
+    for command in (describe_r8_cmd, commands.choices['import-r8']):
         command.add_argument('--bundle-copy', type=Path, required=True)
         command.add_argument('--reevaluation', type=Path, default=R8_REEVALUATION)
     args = parser.parse_args(argv)
@@ -49,12 +52,14 @@ def main(argv=None):
         if args.command == 'audit-r9':
             result = r9_report(input_path(args.bundle))
             code = int(not result['assessment']['pair_eligible'])
-        elif args.command == 'describe-r8':
-            bundle = input_path(args.bundle_copy)
+        elif args.command in ('describe-r8', 'describe-r9'):
             output = input_path(args.output_new)
             if output.parent != LOCAL or (ROOT / R9_BUNDLE) == output:
                 raise ValueError('Use una carpeta nueva de análisis directamente bajo results/local')
-            result = describe_r8(bundle, input_path(args.reevaluation), output)
+            if args.command == 'describe-r9':
+                result = describe_r9(input_path(args.bundle), output)
+            else:
+                result = describe_r8(input_path(args.bundle_copy), input_path(args.reevaluation), output)
             code = 0
         else:
             target = output_path(input_path(args.database))

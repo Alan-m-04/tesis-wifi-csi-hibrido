@@ -1,4 +1,4 @@
-"""Audit R9 with owned PTYs and index independent R8 assessments from copies."""
+"""Audit DEVREP bundles, describe eligible pairs and verify assessment indexing."""
 from contextlib import redirect_stdout
 from io import StringIO
 import json
@@ -78,6 +78,31 @@ class R9Tests(OperatorFixture, unittest.TestCase):
         with (self.rig.output / 'events.json').open('ab') as out:
             out.write(b'\n')
         self.assertIn('Integridad del manifiesto R9', self.run_audit(2)['reason'])
+
+
+@unittest.skipUnless((r9.ROOT / r9.OUTPUT / 'manifest.json').is_file(),
+                     'Requiere el bundle físico R9 local')
+class HistoricalR9Tests(unittest.TestCase):
+    def test_description_preserves_original_membership_and_strict_rejection(self):
+        bundle = r9.ROOT / r9.OUTPUT
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(StringIO()):
+            root = Path(temp).resolve()
+            out = root / 'analysis'
+            with (patch.object(cli, 'LOCAL', root),
+                  patch('presencia_devrep_offline.render_plots', return_value={})):
+                self.assertEqual(cli.main(['describe-r9', '--output-new', str(out)]), 0)
+            report = json.loads((out / 'comparacion.json').read_text())
+        self.assertEqual(report['manifest_sha256'], digest(bundle / 'manifest.json'))
+        self.assertEqual(report['assessment'], 'original')
+        self.assertTrue(report['original']['pair_eligible'])
+        self.assertFalse(report['original']['strict_quality_ok'])
+        self.assertFalse(report['original']['uses']['model_evaluation'])
+        for condition, rows, rssi in (('E', 150, -52.0), ('S', 149, -49.939597315436245)):
+            window = report['windows'][condition]
+            self.assertEqual(window['extractor']['n'], rows)
+            self.assertEqual(window['LLTF52']['mask_counts']['usable_active_pairs'], 52 * rows)
+            self.assertAlmostEqual(window['RSSI_dBm']['mean'], rssi)
+        self.assertAlmostEqual(report['S_minus_E']['LLTF52'], 0.3431151198564386)
 
 
 @unittest.skipUnless((r8.ROOT / r8.OUTPUT / 'manifest.json').is_file() and R8_REEVALUATION.is_file(),

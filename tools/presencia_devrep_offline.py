@@ -155,37 +155,77 @@ def describe_r8(bundle, reevaluation_path, output):
     bundle, output = Path(bundle), Path(output)
     audit, original, post, references = read_r8(bundle, reevaluation_path)
     require(post['pair_eligible'], 'La comparación E/S requiere ambos resultados exploratorios de la reevaluación')
-    raw = (bundle / 'rx-02.serial.log').read_bytes()
-    config_path = ROOT / 'config/csi_esp32s3.json'
-    ltf = load(config_path)['firmware_ltf_config']
     native = {w['id']: w for w in audit['state']['windows']}
     # Only the feature-extractor input uses the explicitly identified membership.
     # The saved acquisition and retrospective reports remain independent.
     feature_windows = []
+    for window in post['windows']:
+        slot = window['slot_id']
+        feature_windows.append(dict(native[slot], receivers={RX: dict(
+            included_line_references=references[slot], coverage=window['coverage'])}))
     feature_input = dict(audit, state=dict(audit['state'], windows=feature_windows),
                          exploratory_eligibility=post)
     report = dict(schema='tesis-r8-es-descriptive-1', session_id=r8.ATTEMPT,
         evidence_type=audit['state']['evidence_type'], assessment=post['kind'],
-        contract_revision=post['contract_revision'], manifest_sha256=digest(bundle / 'manifest.json'),
-        reevaluation_sha256=digest(reevaluation_path), profile_sha256=digest(config_path),
-        original=original, reevaluation=post, independent_connections=1,
+        contract_revision=post['contract_revision'], reevaluation_sha256=digest(reevaluation_path),
+        original=original, reevaluation=post)
+    return describe_pair(bundle, output, feature_input, report,
+        caption='R8-N01 · reevaluación exploratoria posterior · calidad estricta rechazada',
+        hashsalt='r8-N01-receive-drain-descriptive-1')
+
+
+def describe_r9(bundle, output):
+    bundle, output = Path(bundle), Path(output)
+    audit = r9.audit_r9(bundle)
+    state = audit['state']
+    require(state['evidence_type'] == 'physical_capture' and state['connection_id'] == r9.ATTEMPT,
+            'La comparación requiere el bundle físico R9-N01 auditado')
+    original = assessment(audit, load(bundle / 'plan.json'))
+    require(original['pair_eligible'] and all(original['checks'].values()),
+            'La comparación E/S requiere un par R9 elegible con auditoría conforme')
+    candidates = {w['slot_id']: w['receivers'][RX] for w in state['exploration']['windows']}
+    for window in state['windows']:
+        receiver = window['receivers'][RX]
+        candidate = candidates[window['id']]
+        require(receiver['included_line_references'] == candidate['included_line_references'] and
+                compact_coverage(receiver['coverage']) == compact_coverage(candidate),
+                'La pertenencia o cobertura del sello R9 difiere de la auditoría exploratoria')
+    report = dict(schema='tesis-r9-es-descriptive-1', session_id=r9.ATTEMPT,
+        evidence_type=state['evidence_type'], assessment=original['kind'],
+        contract_revision=original['contract_revision'], original=original)
+    quality = 'aceptada' if original['strict_quality_ok'] else 'rechazada'
+    return describe_pair(bundle, output, audit, report,
+        caption=f'R9-N01 · par exploratorio original · calidad estricta {quality}',
+        hashsalt='r9-N01-receive-drain-descriptive-1')
+
+
+def describe_pair(bundle, output, audit, report, *, caption, hashsalt):
+    raw = (bundle / 'rx-02.serial.log').read_bytes()
+    config_path = ROOT / 'config/csi_esp32s3.json'
+    ltf = load(config_path)['firmware_ltf_config']
+    report.update(manifest_sha256=digest(bundle / 'manifest.json'), profile_sha256=digest(config_path),
+        independent_connections=1, windows={},
         limitations=['Un grupo de conexión, una ventana por condición y orden fijo E→S',
                      'Etiquetas humanas, postura y tiempo asociados a la condición',
                      'Filas consecutivas y tonos correlacionados',
-                     'Faltan repeticiones independientes por condición, día y montaje, y un conjunto separado autorizado'],
-        windows={})
+                     'Faltan repeticiones independientes por condición, día y montaje, y un conjunto separado autorizado'])
+    windows = audit['state']['windows']
+    require([w['condition'] for w in windows] == ['E', 'S'], 'Se requiere un par original E→S')
     series, seen = {}, set()
-    for window in post['windows']:
-        slot, condition, t0, t1 = (window[key] for key in ('slot_id', 'condition', 'T0_ns', 'T1_ns'))
-        refs = references[slot]
+    for window in windows:
+        slot, condition, t0, t1 = (window[key] for key in ('id', 'condition', 'T0_ns', 'T1_ns'))
+        receiver = window['receivers'][RX]
+        refs = receiver['included_line_references']
         numbers = {ref['line_1based'] for ref in refs}
         require(len(numbers) == len(refs) and seen.isdisjoint(numbers), 'Filas duplicadas entre ventanas')
         seen.update(numbers)
         coverage = coverage_from_refs(refs, t0, t1)
-        feature_windows.append(dict(native[slot], receivers={RX: dict(
-            included_line_references=refs, coverage=coverage)}))
+        certified = receiver['coverage']
+        require(all(coverage[key] == certified[key] for key in ('included_rows', 'bins_5s')) and
+                coverage['max_gap_ns'] == compact_coverage(certified)['max_gap_ns'],
+                'La cobertura reconstruida difiere de la auditada')
         frames = [frame_from_reference(raw, ref, ltf)[0] for ref in refs]
-        features = extract_eligible_window(feature_input, slot, frames)
+        features = extract_eligible_window(audit, slot, frames)
         block, means = describe_block(frames, 'LLTF')
         require(features['feature_status'] == 'evaluable' and
                 [row['value'] for row in features['row_features']] == means and
@@ -201,9 +241,7 @@ def describe_r8(bundle, reevaluation_path, output):
     report['S_minus_E'] = dict(RSSI_dB=seated['RSSI_dBm']['mean'] - empty['RSSI_dBm']['mean'],
         LLTF52=seated['extractor']['mean'] - empty['extractor']['mean'])
     output.mkdir(parents=True, exist_ok=False)
-    report['figures'] = render_plots(report, series, output / 'figuras',
-        caption='R8-N01 · reevaluación exploratoria posterior · calidad estricta rechazada',
-        hashsalt='r8-N01-receive-drain-descriptive-1')
+    report['figures'] = render_plots(report, series, output / 'figuras', caption=caption, hashsalt=hashsalt)
     write_new(output / 'comparacion.json', report)
     return report
 
