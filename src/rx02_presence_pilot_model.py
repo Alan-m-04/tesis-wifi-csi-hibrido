@@ -1,0 +1,129 @@
+"""Keep the three calendar blocks separate through fitting, validation and scoring."""
+from dataclasses import asdict
+import math
+from statistics import fmean
+
+from ruview_presence_port import Anchor, CONTRACT, PresenceSpecialistPort, RUVIEW_COMMIT
+from rx02_presence_pilot_capture import audit_bundle
+import rx02_presence_pilot as pilot
+from rx02_presence_pilot import require, serialized_hash
+
+
+def predecessor_link(report):
+    return {key: report[key] for key in
+            ('connection_id', 'manifest_sha256', 'closed_ns', 'host_boot_id', 'mount_instance')}
+
+
+def load_role(role, setup, *, disjoint_from=()):
+    """An explicit allowlist: bundles in a later role are never discovered here."""
+    pilot.validate_setup(setup)
+    scope = serialized_hash(setup)
+    reports, records = [], []
+    allowed = 'training' if role == 'train' else role
+    for cid, assignment in pilot.assignments().items():
+        if assignment['role'] != role:
+            continue
+        report = audit_bundle(pilot.owned(pilot.output(cid)), cid, include_features=True)
+        require(report['evidence_type'] == 'physical_capture' and report['edge_scope'] == scope
+                and report['admitted'] and report['permitted_uses'][allowed]
+                and (role != 'train' or report['permitted_uses']['calibration']),
+                cid + ' sin admisión física para ' + role)
+        source = predecessor_link(report)
+        require(report['host_boot_id'] and report['mount_instance'] and report['closed_ns'] is not None
+                and all(source['host_boot_id'] != x['host_boot_id']
+                        and source['mount_instance'] != x['mount_instance'] for x in disjoint_from),
+                'Bloques con arranque o montaje compartido')
+        if reports:
+            require(report['predecessor'] == reports[-1]
+                    and source['host_boot_id'] == reports[-1]['host_boot_id']
+                    and source['mount_instance'] == reports[-1]['mount_instance'], 'Cadena del día distinta')
+        else:
+            require(report['predecessor'] is None, 'Predecesor inesperado')
+        reports.append(source)
+        rows = report['features']
+        require([row['condition'] for row in rows] == assignment['order'], 'Falta el par completo en el orden fijado')
+        records.extend(dict(row, connection_id=cid) for row in rows)
+    require(len(reports) == 2 and len(records) == 4, 'Se requieren dos pares completos del día')
+    return reports, records
+
+
+def fit_records(setup, sources, records):
+    rows = sorted(records, key=lambda row: (row['connection_id'], row['slot_id']))
+    anchors = [Anchor('Empty' if w['condition'] == 'E' else 'Sit',
+                      w['features']['mean'], w['features']['variance']) for w in rows]
+    model = PresenceSpecialistPort.train(anchors)
+    usable = (model is not None and math.isfinite(model.empty_mean) and math.isfinite(model.occupied_var)
+              and (model.mean_dist_threshold is None or math.isfinite(model.mean_dist_threshold))
+              and (math.isfinite(model.threshold) or model.mean_dist_threshold is not None))
+    parameters = {k: v if v is None or math.isfinite(v) else None for k, v in asdict(model).items()} if usable else None
+    empty, seated = (fmean(row['rssi_mean'] for row in rows if row['condition'] == c) for c in ('E', 'S'))
+    return dict(schema=pilot.REVISION + '-model', evidence_type='physical_capture',
+                edge_scope=serialized_hash(setup), feature_contract=CONTRACT,
+                ruview={'commit': RUVIEW_COMMIT, 'license': 'MIT'}, source_bundles=sources,
+                training_slots=[w['slot_id'] for w in rows],
+                empty_anchor_slot=next(w['slot_id'] for w in rows if w['condition'] == 'E'),
+                status='frozen' if usable else 'no_separable_model', parameters=parameters,
+                rssi=dict(threshold=(empty + seated)/2, occupied_direction=(seated > empty) - (seated < empty)))
+
+
+def predict(model, records):
+    lltf = model['parameters']
+    if lltf is not None:
+        lltf = PresenceSpecialistPort(**dict(lltf, threshold=math.inf if lltf['threshold'] is None else lltf['threshold']))
+    rssi = model['rssi']
+    primary = []
+    secondary = []
+    for row in records:
+        value = row['features']
+        result = lltf.infer(value['mean'], value['variance']) if lltf is not None else None
+        primary.append(dict(row, prediction='S' if result and result['value'] else 'E' if result else 'abstain',
+                            confidence_margin=result['confidence_margin'] if result else None))
+        offset = (row['rssi_mean'] - rssi['threshold']) * rssi['occupied_direction']
+        secondary.append(dict(row, prediction='S' if offset > 0 else 'E' if offset < 0 else 'abstain'))
+    return dict(LLTF52=score(primary), RSSI=score(secondary))
+
+
+def score(predictions):
+    matrix = {condition: dict(E=0, S=0, abstain=0) for condition in ('E', 'S')}
+    for row in predictions:
+        matrix[row['condition']][row['prediction']] += 1
+    e, s = matrix['E'], matrix['S']
+    count = len(predictions)
+    return dict(matrix=matrix, predictions=predictions, windows=count, abstentions=e['abstain'] + s['abstain'],
+                coverage=(count - e['abstain'] - s['abstain'])/count,
+                correct_over_all=(e['E'] + s['S'])/count, false_positives=e['S'], false_negatives=s['E'],
+                sensitivity_including_abstentions=s['S']/sum(s.values()),
+                specificity_including_abstentions=e['E']/sum(e.values()))
+
+
+def train(setup):
+    sources, rows = load_role('train', setup)
+    return fit_records(setup, sources, rows)
+
+
+def verify_model(model, setup):
+    require(model == train(setup), 'El modelo sellado difiere del ajuste original de sábado')
+
+
+def validation(model, setup):
+    verify_model(model, setup)
+    sources, rows = load_role('validation', setup, disjoint_from=model['source_bundles'])
+    scores = predict(model, rows)
+    matrix = scores['LLTF52']['matrix']
+    passed = matrix['E']['E'] == matrix['S']['S'] == 2
+    return dict(schema=pilot.REVISION + '-validation', model_sha256=serialized_hash(model),
+                source_bundles=sources, passed=passed, LLTF52_matrix=matrix,
+                RSSI_matrix=scores['RSSI']['matrix'])
+
+
+def evaluate(model, validated, setup, *, open_reserve):
+    require(validated.get('passed') is True and validated == validation(model, setup),
+            'Evaluación reservada: falta validación interna aprobada del modelo sellado')
+    open_reserve()
+    sources, rows = load_role('evaluation', setup,
+                              disjoint_from=model['source_bundles'] + validated['source_bundles'])
+    return dict(schema=pilot.REVISION + '-evaluation', evidence_type='physical_capture',
+                model_sha256=serialized_hash(model), validation_sha256=serialized_hash(validated),
+                evaluation_blocks=1, evaluation_connections=2, source_bundles=sources,
+                scope='piloto de factibilidad en un único recinto y participante',
+                scores=predict(model, rows))

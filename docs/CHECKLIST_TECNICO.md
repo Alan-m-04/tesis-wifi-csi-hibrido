@@ -1,5 +1,10 @@
 # Checklist técnico
 
+## Próximo piloto prospectivo · sábado a lunes
+
+[Calendario, admisión y comandos del piloto de seis conexiones](PILOTO_PROSPECTIVO_PRESENCIA_RX02_20261121.md).
+El diseño de 24 intentos se conserva como propuesta de evaluación ampliada.
+
 ## Piloto de presencia · R9 consolidado
 
 | Estado | Comprobación | Evidencia y pendiente |

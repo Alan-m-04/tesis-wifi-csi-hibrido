@@ -1,0 +1,9 @@
+{
+  "schema": "rx02-presence-pilot-1",
+  "timezone": "America/Guayaquil",
+  "days": [
+    {"date": "2026-11-21", "block": "B01", "role": "train", "connections": ["RX02-PIL-F01", "RX02-PIL-F02"], "orders": ["ES", "SE"]},
+    {"date": "2026-11-22", "block": "B02", "role": "validation", "connections": ["RX02-PIL-F03", "RX02-PIL-F04"], "orders": ["SE", "ES"]},
+    {"date": "2026-11-23", "block": "B03", "role": "evaluation", "connections": ["RX02-PIL-F05", "RX02-PIL-F06"], "orders": ["ES", "SE"]}
+  ]
+}
