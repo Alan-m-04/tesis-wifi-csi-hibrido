@@ -1,4 +1,71 @@
-# Checklist técnico — corte offline del 14 de noviembre de 2026
+# Checklist técnico
+
+## Piloto de presencia del fin de semana · R9
+
+| Estado | Comprobación | Evidencia y pendiente |
+| --- | --- | --- |
+| [x] | Auditoría posterior a la captura R9 | Pruebas PTY de aceptación, rechazo por sello tardío y evidencia ausente/alterada. El informe muestra ambas ventanas previstas, cierre, plazos, calidad estricta y usos. |
+| [x] | Comparación E/S sobre copia R8 | 150 filas y máscara LLTF52 completa por condición. Resultados, gráficas de escala común y clasificación histórica separada en el [informe del piloto](../results/PILOTO_PRESENCIA_FIN_SEMANA.md). |
+| [x] | SQLite y `/sessions` | Base derivada con dos sesiones y ambas evaluaciones de R8. Segunda importación `already_imported`, SHA-256 idéntico, claves foráneas conformes y coincidencia con el CSV diagnóstico. |
+| [ ] | Práctica humana R9 | Ejecutar mañana con teclado y sonidos. Confirmar audibilidad desde fuera y conservar el recibo nuevo. |
+| [ ] | Preflight y autorización R9 | Tras la práctica, comprobar TX-01 en cargador, RX-02 por USB y RX-01 desconectada. Revisar plan, fuentes, boot y metadatos. La autorización debe referirse a la solicitud nueva. |
+| [ ] | Adquisición y auditoría física R9 | Pendientes de autorización, disponibilidad en la propia apertura, etiquetas humanas, ambos sellos y cierre comprobado. Cualquier rechazo se conserva. |
+| [ ] | Lectura visual en el navegador | Abrir `/sessions` con la base derivada y comprobar la distinción entre evaluación original y posterior. |
+| [ ] | Datos independientes y permisos para modelos | R8 aporta un grupo de conexión y dos condiciones en orden fijo. Faltan repeticiones y evaluación independiente autorizada. C04–C06 siguen reservadas. |
+
+### Mañana · práctica, metadatos y revisión de solicitud
+
+Desde la raíz del repositorio. En práctica, escribir `practicar`, usar los
+IDs `PRACTICA-GUIADA-E` y `PRACTICA-GUIADA-S` que muestra la terminal y
+confirmar audibilidad cuando corresponda.
+
+```bash
+.venv/bin/python -B tools/ejecutar_devrep_r9_n01.py --practice --rapida
+.venv/bin/python -B tools/ejecutar_devrep_r9_n01.py --preflight-only --confirm-current-conditions
+```
+
+Una vez revisado el recibo nuevo, la solicitud se fija por separado.
+El archivo queda en `results/local/preparacion-devrep-r9-N01/`.
+
+```bash
+.venv/bin/python -B tools/ejecutar_devrep_r9_n01.py --make-request
+sha256sum results/local/preparacion-devrep-r9-N01/solicitud-autorizacion.json
+```
+
+### Después de un ensayo autorizado · auditoría e índice
+
+```bash
+.venv/bin/python -B tools/piloto_presencia_offline.py audit-r9
+.venv/bin/python -B tools/piloto_presencia_offline.py import-r9
+.venv/bin/python -B tools/panel_dispositivos.py --sin-replay \
+  --database results/local/base-datos-csi/presencia-fin-semana.sqlite3
+```
+
+La auditoría devuelve 0 con par exploratorio elegible, 1 con rechazo
+reproducible y 2 si falta evidencia verificable. La importación admite
+rechazos auditados con apertura registrada. En el navegador, la ruta es
+`http://127.0.0.1:8766/sessions`. Ctrl-C cierra el servidor. [Guía R9 y avisos E/S](GUIA_DEVREP_R9_N01.md).
+
+### Reproducir la comparación y comprobar la importación R8
+
+```bash
+copia_r8=$(mktemp -d /tmp/piloto-presencia-r8.XXXXXX)
+cp -a results/local/devrep-rx02-r8-N01 "$copia_r8/bundle"
+cp -a results/local/reevaluacion-recepcion-rx02-r8-N01.json "$copia_r8/reevaluacion.json"
+MPLCONFIGDIR="$copia_r8/mpl" .venv/bin/python -B tools/piloto_presencia_offline.py describe-r8 \
+  --bundle-copy "$copia_r8/bundle" --reevaluation "$copia_r8/reevaluacion.json" \
+  --output-new "results/local/analisis-r8-es-${copia_r8##*.}"
+.venv/bin/python -B tools/piloto_presencia_offline.py import-r8 \
+  --bundle-copy "$copia_r8/bundle" --reevaluation "$copia_r8/reevaluacion.json"
+```
+
+Repetir el último comando debe devolver `already_imported`. La base
+derivada ya contiene el diagnóstico histórico de 1.192 muestras. Para
+reconstruirla desde otro nombre, usar primero
+`tools/base_datos_csi.py --database RUTA import-pilot` y pasar
+`--database RUTA` al importador R8.
+
+## Corte offline del 14 de noviembre de 2026
 
 Rama conservada: `feat/demo-offline-operacion-20261109`; inicio `c518d07`.
 Este corte consolida la evidencia de SQLite y la preparación sintética de
