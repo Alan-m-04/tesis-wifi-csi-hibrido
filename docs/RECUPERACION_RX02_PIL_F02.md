@@ -121,3 +121,25 @@ LLTF52 y RSSI aunque el resultado quede por debajo del objetivo de
 el registro íntegro de validación del domingo. El cierre del sábado
 deja ambas etapas pendientes y el modelo congelado.
 [Calendario y comandos del piloto](PILOTO_PROSPECTIVO_PRESENCIA_RX02_20261121.md)
+
+## Demo offline del modelo sellado
+
+Desde la raíz del repositorio, inicia el tablero en modo de reproducción
+de ajuste y abre [la demo local](http://127.0.0.1:8766/demo-ajuste).
+
+```bash
+.venv/bin/python -B tools/panel_dispositivos.py --demo-ajuste
+```
+
+La tabla muestra las cuatro ventanas de F01 y REC01 en el orden de captura,
+con condición declarada, predicción LLTF52, referencia RSSI y latencia
+de la llamada LLTF52 en el host. La prueba HTTP sirvió la vista y la hoja
+de estilos. LLTF52 predijo S para F01-E y coincidió con las otras tres
+declaraciones. La referencia RSSI coincidió con las cuatro. Son resultados
+de la reproducción de ajuste. La validación independiente sigue pendiente.
+
+El SHA-256 del modelo coincidió antes y después, y 43 archivos de entrada
+conservaron su hash. La prueba bloqueó el entrenamiento y la apertura de
+archivos de las otras conexiones del piloto. El modo demo sirve solo
+la página y su estilo. La validación de F03/F04 y la reserva del lunes
+mantienen el estado registrado arriba.

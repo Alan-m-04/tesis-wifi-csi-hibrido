@@ -21,14 +21,20 @@ def no_serial_open(event,args):
             raise PermissionError('El panel solo consulta metadatos; abrir UART está prohibido')
 
 
-def handler(collect=snapshot,replay_html=None,session_collect=read_sessions):
+def handler(collect=snapshot,replay_html=None,session_collect=read_sessions,*,adjustment_html=None):
     class PanelHandler(BaseHTTPRequestHandler):
         def do_GET(self):
             host=self.headers.get('Host','')
             if host not in (f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}'):
                 self.send_error(403,'Solo localhost');return
             replay=self.path=='/replay'
-            if replay:
+            if adjustment_html is not None:
+                if self.path in ('/', '/demo-ajuste'):
+                    data=adjustment_html;kind='text/html'
+                elif self.path=='/panel.css':
+                    data=(ROOT/'src/device_panel.css').read_bytes();kind='text/css'
+                else:self.send_error(404);return
+            elif replay:
                 if replay_html is None:self.send_error(503,'Prepare la reproducción offline antes de servirla');return
                 data=replay_html;kind='text/html'
             elif self.path=='/api/devices':
@@ -55,20 +61,25 @@ def handler(collect=snapshot,replay_html=None,session_collect=read_sessions):
             self.send_header('X-Content-Type-Options','nosniff')
             policy=("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; frame-ancestors 'none'" if replay else
                 "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
+            if adjustment_html is not None:
+                policy="default-src 'none'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'"
             self.send_header('Content-Security-Policy',policy)
             self.end_headers();self.wfile.write(data)
         def do_POST(self):self.send_error(405,'Solo lectura')
     return PanelHandler
 
 
-def make_server(port,collect=snapshot,replay_html=None,database_path=DEFAULT_DATABASE):
-    return ThreadingHTTPServer(('127.0.0.1',port),handler(collect,replay_html,lambda:read_sessions(database_path)))
+def make_server(port,collect=snapshot,replay_html=None,database_path=DEFAULT_DATABASE,*,adjustment_html=None):
+    return ThreadingHTTPServer(('127.0.0.1',port),handler(
+        collect,replay_html,lambda:read_sessions(database_path),adjustment_html=adjustment_html))
 
 
 def main(argv=None):
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--port',type=int,default=8766)
-    ap.add_argument('--snapshot',action='store_true',help='JSON de consulta única, sin servidor')
+    mode=ap.add_mutually_exclusive_group()
+    mode.add_argument('--snapshot',action='store_true',help='JSON de consulta única, sin servidor')
+    mode.add_argument('--demo-ajuste',action='store_true',help='Reproducir solo F01 y REC01 con el modelo sellado')
     ap.add_argument('--database',type=Path,default=DEFAULT_DATABASE,help='SQLite derivado; solo lectura, nunca crea/importa')
     ap.add_argument('--sin-replay',action='store_true',help='Omitir la preparación C01/C03; consultar /sessions sin leer esos bundles')
     args=ap.parse_args(argv)
@@ -78,13 +89,20 @@ def main(argv=None):
         print(json.dumps(snapshot(),ensure_ascii=False,indent=2));return 0
     sys.addaudithook(replay_guard)
     try:
-        replay_html=None if args.sin_replay else build(DEFAULT).read_bytes()
-        server=make_server(args.port,replay_html=replay_html,database_path=args.database)
+        if args.demo_ajuste:
+            from demo_ajuste_rx02 import build_page
+            server=make_server(args.port,adjustment_html=build_page())
+        else:
+            replay_html=None if args.sin_replay else build(DEFAULT).read_bytes()
+            server=make_server(args.port,replay_html=replay_html,database_path=args.database)
     except (OSError,ValueError) as exc:
         print('No se pudo iniciar el servidor localhost: '+str(exc),file=sys.stderr);return 1
-    print(f'Panel de metadatos: http://127.0.0.1:{server.server_port}/\nSesiones SQLite: http://127.0.0.1:{server.server_port}/sessions\nReproducción histórica: '+
-          (f'http://127.0.0.1:{server.server_port}/replay' if replay_html is not None else 'omitida (--sin-replay)')+
-          '\nSin UART ni recepción CSI actual. Ctrl-C para cerrar.',flush=True)
+    if args.demo_ajuste:
+        print(f'Reproducción de datos de ajuste: http://127.0.0.1:{server.server_port}/demo-ajuste',flush=True)
+    else:
+        print(f'Panel de metadatos: http://127.0.0.1:{server.server_port}/\nSesiones SQLite: http://127.0.0.1:{server.server_port}/sessions\nReproducción histórica: '+
+              (f'http://127.0.0.1:{server.server_port}/replay' if replay_html is not None else 'omitida (--sin-replay)')+
+              '\nSin UART ni recepción CSI actual. Ctrl-C para cerrar.',flush=True)
     try:server.serve_forever()
     except KeyboardInterrupt:pass
     finally:server.server_close()

@@ -142,10 +142,10 @@ class FakeSocket:
 
 
 class HttpTests(unittest.TestCase):
-    def request(self,path='/',host='127.0.0.1:8766',method='GET',replay_html=None,collect_fn=None):
+    def request(self,path='/',host='127.0.0.1:8766',method='GET',replay_html=None,collect_fn=None,*,adjustment_html=None):
         sock=FakeSocket(f'{method} {path} HTTP/1.0\r\nHost: {host}\r\n\r\n'.encode())
         collect_fn=collect_fn or (lambda:collect(Probe()))
-        cls=cli.handler(collect_fn,replay_html)
+        cls=cli.handler(collect_fn,replay_html,adjustment_html=adjustment_html)
         with patch.object(cls,'log_message'):
             cls(sock,('127.0.0.1',1234),SimpleNamespace(server_port=8766))
         return bytes(sock.output)
@@ -167,6 +167,26 @@ class HttpTests(unittest.TestCase):
     def test_server_always_binds_loopback(self):
         with patch.object(cli,'ThreadingHTTPServer') as server:cli.make_server(8766)
         self.assertEqual(server.call_args.args[0],('127.0.0.1',8766))
+
+    def test_adjustment_mode_serves_only_demo_and_style_without_hardware_or_sqlite(self):
+        page='<h1>REPRODUCCIÓN DE DATOS DE AJUSTE</h1>'.encode()
+        opts=dict(adjustment_html=page,collect_fn=lambda: self.fail('La demo no consulta USB'))
+        for path in ('/', '/demo-ajuste'):
+            head,body=self.request(path,**opts).split(b'\r\n\r\n',1)
+            self.assertIn(b'200 OK',head)
+            self.assertIn(b"default-src 'none'",head)
+            self.assertEqual(page,body)
+        self.assertIn(b'200 OK',self.request('/panel.css',**opts))
+        for path in ('/api/devices','/api/sessions','/sessions','/replay','/bundles/RX02-PIL-F05'):
+            self.assertIn(b'404',self.request(path,**opts).split(b'\r\n')[0])
+
+    def test_adjustment_demo_checks_model_hash_before_loading_windows(self):
+        import demo_ajuste_rx02 as demo
+        wrong=SimpleNamespace(read_bytes=lambda: b'archivo distinto')
+        with patch.object(demo.pilot,'owned',return_value=wrong), patch.object(demo,'load_role') as load:
+            with self.assertRaisesRegex(ValueError,'SHA-256 inicial'):
+                demo.reproduce()
+        load.assert_not_called()
 
     def test_navigation_reuses_readonly_replay_without_querying_USB(self):
         replay=b'<html>REPRODUCCION OFFLINE fixture</html>'
