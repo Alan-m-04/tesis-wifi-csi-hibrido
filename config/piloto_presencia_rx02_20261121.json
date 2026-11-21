@@ -1,6 +1,12 @@
 {
   "schema": "rx02-presence-pilot-1",
   "timezone": "America/Guayaquil",
+  "validation_policy": {
+    "revision": "rx02-presence-pilot-validation-2",
+    "LLTF52_target_correct": 4,
+    "require_complete_record": true,
+    "performance_gate": false
+  },
   "days": [
     {"date": "2026-11-21", "block": "B01", "role": "train", "connections": ["RX02-PIL-F01", "RX02-PIL-F02"], "orders": ["ES", "SE"]},
     {"date": "2026-11-22", "block": "B02", "role": "validation", "connections": ["RX02-PIL-F03", "RX02-PIL-F04"], "orders": ["SE", "ES"]},

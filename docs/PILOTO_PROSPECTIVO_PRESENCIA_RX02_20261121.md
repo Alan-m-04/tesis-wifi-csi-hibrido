@@ -66,12 +66,17 @@ El ajuste utiliza la cabeza LLTF52 existente, media y varianza poblacional
 de las medias de amplitud por fila. Usa la primera ancla E en orden de ID
 y el promedio de anclas S. La referencia RSSI se fija con el punto medio de
 las medias por clase del sábado y se abstiene ante igualdad. La validación
-requiere dos pares admitidos y **4/4 aciertos LLTF52**, con abstenciones
-contadas como desaciertos. El domingo no cambia parámetros. Con validación
-aprobada y dos bundles finalizados del lunes, la apertura de la reserva se
-registra una vez y el evaluador aplica el modelo identificado por SHA-256.
-La auditoría técnica del lunes entrega admisión y procedencia sin valores
-de características ni predicciones.
+requiere dos pares admitidos y registra **4/4 aciertos LLTF52** como objetivo
+de desempeño, con abstenciones contadas como desaciertos. El domingo se
+conservan matrices, métricas y predicciones por ventana de LLTF52 y RSSI,
+junto con el resultado frente al objetivo. Los parámetros quedan fijados
+por el ajuste del sábado. La apertura de la reserva exige el registro
+íntegro y reproducible de validación del modelo congelado, así como dos
+bundles finalizados del lunes. Puede abrirse con el objetivo incumplido,
+se registra una vez y el evaluador aplica el modelo identificado por
+SHA-256. La auditoría técnica del lunes entrega admisión y procedencia
+sin valores de características ni predicciones. La revisión quedó fijada
+antes de F01 en `rx02-presence-pilot-validation-2`.
 
 Un fallo deja el piloto incompleto en esa etapa. El tamaño sirve para
 comprobar operabilidad y generar resultados descriptivos, con dos ventanas
@@ -84,10 +89,21 @@ factibilidad se sostiene en las conexiones y sus bloques.
 
 ## Comandos del operador
 
-Desde la raíz del repositorio. El primer comando muestra los IDs, el contrato
-y los usos. Genera el borrador del montaje, completa sus campos reales,
-revisa los avisos en la salida y volumen que usarás y sella el montaje
-antes del primer preflight.
+Desde la raíz del repositorio. F01 ya tiene alcance previo y constancia
+E→S vinculados. Se verificaron ambos registros de práctica R9 y sus cinco
+ondas frente al generador vigente. Confirma en el preflight la misma salida
+de audio y el mismo volumen. Si el montaje nominal todavía carece de
+sello, el comando pide sus seis datos reales y lo sella tras las
+comprobaciones. `B01-2026-11-21` identifica la instancia del sábado y
+se usará también en F02.
+
+```bash
+.venv/bin/python -B tools/piloto_presencia_rx02_prospectivo.py preflight RX02-PIL-F01 --mount-instance B01-2026-11-21
+```
+
+También se puede completar el montaje en un borrador y sellarlo antes de
+ejecutar ese mismo preflight. `review` muestra los seis IDs, el contrato,
+los usos y la política de validación.
 
 ```bash
 piloto=tools/piloto_presencia_rx02_prospectivo.py
@@ -114,7 +130,6 @@ solicitud se presenta con su hash antes de registrar el permiso explícito.
 
 ```bash
 id=RX02-PIL-F01
-.venv/bin/python -B "$piloto" preflight "$id" --mount-instance "$instancia_de_montaje"
 .venv/bin/python -B "$piloto" request "$id"
 ```
 
@@ -145,13 +160,14 @@ y falsos positivos y negativos.
 ```
 
 Las salidas se guardan en `results/local/piloto-presencia-rx02-20261121/`.
-Las fases devuelven 0 cuando se completan conforme, 1 por rechazo auditable,
-modelo sin separabilidad o validación fallida, y 2 ante evidencia ausente,
-condición de entrada incumplida o error.
+Las fases devuelven 0 cuando se completan conforme, incluida una validación
+íntegra con objetivo incumplido. Devuelven 1 por rechazo auditable o modelo
+sin separabilidad y 2 ante evidencia ausente, condición de entrada
+incumplida o error.
 
 ## Verificación anterior a la adquisición
 
-Pasaron **83 pruebas offline**. La prueba de integración recorrió los seis
+La preparación inicial pasó **83 pruebas offline**. La prueba de integración recorrió los seis
 IDs en directorios temporales, con UART y teclado PTY propios, audio
 simulado, metadatos de prueba e I/Q inventado. Comprobó una apertura y
 un cierre por intento, E→S y S→E, la declaración final tras el cierre, el
@@ -159,7 +175,15 @@ sello al límite inclusivo de 50 ms y la localización del preámbulo. Reprodujo
 ajuste, validación interna y evaluación reservada con las lecturas de cada
 rol registradas. También se verificó el rechazo por permiso ausente o hash
 ajeno, fecha incorrecta, preámbulo extendido después de READY, perfil
-incompatible, alteración del bruto y fallo de validación.
+incompatible y alteración del bruto.
+
+La revisión previa a F01 pasó **42 pruebas offline**. En el recorrido PTY,
+el domingo obtuvo 3/4 con un falso negativo registrado. Se guardaron las
+cuatro predicciones por método, se evaluó el lunes con el mismo modelo y
+se conservó el objetivo incumplido. Una validación incompleta o alterada
+bloqueó la apertura de la reserva. También se comprobó que el preflight
+F01 recoge el montaje, liga la práctica vigente y guarda dos lecturas de
+metadatos en la prueba, con adquisición pendiente.
 
 ```bash
 PYTHONPATH=src:tools:tests .venv/bin/python -B -m unittest \
@@ -168,8 +192,8 @@ PYTHONPATH=src:tools:tests .venv/bin/python -B -m unittest \
   test_csi_sqlite test_edge_presence_evaluation
 ```
 
-El SHA-256 del calendario es
-`671a73a50148af03b2767971c05d3acf6d0e2a152cc74eef2ede120d7b8c61b6`.
+El SHA-256 del calendario con la revisión de validación es
+`53cfc9be89e673e23c62c28858d0cb53944cb10d3779c08e82bdca413fed5ac7`.
 Se conservaron por SHA-256 61 archivos originales, incluidos permisos y
 bundles R8/R9. El SQLite derivado conservó su hash. La preparación queda
 sin montaje real sellado, permisos nuevos, conexiones físicas ni modelo

@@ -110,20 +110,22 @@ def validation(model, setup):
     sources, rows = load_role('validation', setup, disjoint_from=model['source_bundles'])
     scores = predict(model, rows)
     matrix = scores['LLTF52']['matrix']
-    passed = matrix['E']['E'] == matrix['S']['S'] == 2
+    correct = matrix['E']['E'] + matrix['S']['S']
+    target = pilot.VALIDATION_POLICY['LLTF52_target_correct']
     return dict(schema=pilot.REVISION + '-validation', model_sha256=serialized_hash(model),
-                source_bundles=sources, passed=passed, LLTF52_matrix=matrix,
-                RSSI_matrix=scores['RSSI']['matrix'])
+                source_bundles=sources, validation_policy=pilot.VALIDATION_POLICY,
+                LLTF52_correct=correct, LLTF52_target_met=correct == target, scores=scores)
 
 
 def evaluate(model, validated, setup, *, open_reserve):
-    require(validated.get('passed') is True and validated == validation(model, setup),
-            'Evaluación reservada: falta validación interna aprobada del modelo sellado')
+    require(model.get('status') == 'frozen' and validated == validation(model, setup),
+            'Evaluación reservada: se requiere el registro íntegro de validación del modelo sellado')
     open_reserve()
     sources, rows = load_role('evaluation', setup,
                               disjoint_from=model['source_bundles'] + validated['source_bundles'])
     return dict(schema=pilot.REVISION + '-evaluation', evidence_type='physical_capture',
                 model_sha256=serialized_hash(model), validation_sha256=serialized_hash(validated),
+                validation_target_met=validated['LLTF52_target_met'],
                 evaluation_blocks=1, evaluation_connections=2, source_bundles=sources,
                 scope='piloto de factibilidad en un único recinto y participante',
                 scores=predict(model, rows))

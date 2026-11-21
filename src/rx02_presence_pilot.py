@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from zoneinfo import ZoneInfo
 
 import rx02_devrep_r9_n01 as r9
@@ -14,6 +15,11 @@ ROOT = r9.ROOT
 WORK = Path('results/local/piloto-presencia-rx02-20261121')
 CONFIG = 'config/piloto_presencia_rx02_20261121.json'
 REVISION = 'rx02-presence-pilot-1'
+VALIDATION_POLICY = dict(revision='rx02-presence-pilot-validation-2', LLTF52_target_correct=4,
+                         require_complete_record=True, performance_gate=False)
+F01 = 'RX02-PIL-F01'
+F01_MOUNT = 'B01-2026-11-21'
+F01_AUDIO_CONFIRMATION = 'Para F01 confirmo la misma salida de audio y volumen de la práctica E→S verificada.'
 ZONE = ZoneInfo('America/Guayaquil')
 SETUP_FIELDS = ('site', 'participant_code', 'geometry', 'seat_mark', 'firmware_reference', 'startup_procedure')
 USES = {
@@ -61,7 +67,8 @@ def source_hashes():
 
 def assignments():
     spec = json.loads((ROOT / CONFIG).read_text())
-    require(spec['schema'] == REVISION and spec['timezone'] == ZONE.key, 'Calendario inválido')
+    require(spec['schema'] == REVISION and spec['timezone'] == ZONE.key
+            and spec['validation_policy'] == VALIDATION_POLICY, 'Calendario o política de validación inválidos')
     expected = [('2026-11-21', 'B01', 'train', 'ES', 'SE'),
                 ('2026-11-22', 'B02', 'validation', 'SE', 'ES'),
                 ('2026-11-23', 'B03', 'evaluation', 'ES', 'SE')]
@@ -87,11 +94,64 @@ def preparation(cid):
     return WORK / 'preparacion' / cid
 
 
+def f01_path():
+    return preparation(F01) / 'alcance-previo.json'
+
+
+def verified_f01_practice():
+    from ejecutar_devrep_r9_n01 import read_exact as read_practice, validate_practice
+    from presence_v4_audio import create_wav
+
+    record = read_practice(r9.PRACTICE)
+    validate_practice(record, current=True, sources=r9.source_hashes())
+    logs = {Path(path).name: ROOT / path for path in record['log_files']}
+    result = json.loads(logs['resultado-practica.json'].read_text())
+    require(all(result.get(k) == v for k, v in record['outcome'].items())
+            and result['exit_code'] == 0 and result['practice_only'] is True
+            and result['physical_capture_executed'] is False and result['experimental_labels_created'] is False,
+            'El resultado durable de la práctica difiere')
+    events = [json.loads(line) for line in logs['eventos-practica.jsonl'].read_text().splitlines()]
+    cues = ['establish_condition', 'window_finished_connection_open', 'establish_condition',
+            'window_finished_connection_open', 'both_ports_closed_confirmed']
+    requested = [(e['signal_id'], e['waveform_pattern']) for e in events if e['kind'] == 'practice_audio_requested']
+    played = [(e['signal_id'], e['software_playback_ok']) for e in events if e['kind'] == 'practice_audio_result']
+    require(requested == list(enumerate(cues)) and played == [(i, True) for i in range(len(cues))],
+            'La práctica no acredita todos los avisos E→S')
+    audio = {}
+    with TemporaryDirectory(prefix='rx02-f01-wav-') as tmp:
+        for i, cue in requested:
+            filename = f'{i}-{cue}.wav'
+            expected = Path(tmp) / filename
+            actual = logs['eventos-practica.jsonl'].parent / 'audio-practica' / filename
+            create_wav(expected, cue)
+            sha = digest(actual)
+            require(sha == digest(expected), 'Onda de práctica distinta: ' + filename)
+            audio[str(actual.relative_to(ROOT))] = sha
+    return dict(path=str(r9.PRACTICE), sha256=digest(ROOT / r9.PRACTICE), order=['E', 'S'],
+                operator_reported_audible_outside=True, log_files=record['log_files'], audio=audio)
+
+
+def f01_scope(practice):
+    plan = r9.review()['plan']
+    return dict(schema=REVISION + '-f01-preparation', connection_id=F01, assignment=assignments()[F01],
+                validation_policy=VALIDATION_POLICY, config_sha256=digest(ROOT / CONFIG), sources=source_hashes(),
+                mount_instance=F01_MOUNT, receivers=plan['receivers'], window_ns=plan['policy']['window_ns'],
+                window_receive=plan['window_receive'], max_attempts=1, retry_allowed=False, reopen_allowed=False,
+                permitted_uses=USES['train'], practice=practice, setup_confirmed=False,
+                physical_UART_opened=False, authorization_granted=False)
+
+
+def current_f01_scope():
+    scope = read_exact(f01_path())
+    require(scope == f01_scope(verified_f01_practice()), 'Cambió el alcance, la práctica o las fuentes de F01')
+    return scope
+
+
 def setup_record(geometry):
     require(set(geometry) == set(SETUP_FIELDS) and all(
         isinstance(v, str) and v.strip() and 'PENDIENTE' not in v.upper() for v in geometry.values()),
         'Completa los seis campos nominales del montaje')
-    return dict(schema=REVISION + '-setup', config_sha256=digest(ROOT / CONFIG),
+    return dict(schema=REVISION + '-setup', config_sha256=digest(ROOT / CONFIG), validation_policy=VALIDATION_POLICY,
                 nominal_setup=geometry, sources=source_hashes())
 
 
@@ -107,6 +167,7 @@ def plan_for(cid, setup, receipt=None):
                 dataset_role=day['role'], future_partition=day['role'],
                 predecessor=day['predecessor'], assignment=day,
                 permitted_uses=USES[day['role']].copy(), edge_scope=serialized_hash(setup),
+                validation_policy=setup['validation_policy'],
                 output_new=str(output(cid)), integration_revision=REVISION,
                 operator_interface_revision=REVISION, preparation_schema=REVISION,
                 review_state='prospective_pilot_not_authorized')
@@ -121,7 +182,7 @@ def plan_for(cid, setup, receipt=None):
                     conditions_confirmation=dict(confirmed_current=True, host_boot_id=receipt['host_boot_id'],
                         declaration_path=path, declaration_sha256=sha))
         plan['unused_receiver']['operator_confirmation'] = 'confirmed_current'
-        plan['environment'].update(setup['nominal_setup'], condition=STATEMENT, mounting_confirmation=path)
+        plan['environment'].update(setup['nominal_setup'], condition=operator_statement(cid), mounting_confirmation=path)
     return plan
 
 
@@ -138,7 +199,7 @@ def validate_receipt(cid, setup, receipt, *, current=False):
     preceding = receipt['predecessor']
     require(receipt['schema'] == REVISION + '-preflight' and receipt['connection_id'] == cid
             and receipt['setup_sha256'] == serialized_hash(setup) and receipt['response'] == 'CONFIRMO'
-            and receipt['physical_UART_opened'] is False and receipt['operator_statement'] == STATEMENT
+            and receipt['physical_UART_opened'] is False and receipt['operator_statement'] == operator_statement(cid)
             and isinstance(receipt['host_boot_id'], str) and bool(receipt['host_boot_id'].strip())
             and local_date(datetime.fromisoformat(receipt['recorded_at'])) == day['date']
             and isinstance(receipt['mount_instance'], str) and bool(receipt['mount_instance'].strip())
@@ -146,6 +207,10 @@ def validate_receipt(cid, setup, receipt, *, current=False):
             and (identity['serial'], identity['by_id'], identity['bus'], identity['vid'], identity['pid'])
             == (RECEIVERS['RX-02'], PORTS['RX-02'], 'usb', '1a86', '55d3'),
             'Recibo incompatible con el día, montaje, USB o plan')
+    if cid == F01:
+        prepared = receipt['f01_preparation']
+        require(receipt['mount_instance'] == F01_MOUNT and prepared == f01_scope(prepared['practice'])
+                and (not current or prepared == current_f01_scope()), 'La preparación F01 difiere del recibo')
     if day['predecessor'] is None:
         require(preceding is None, 'Primera conexión del día sin predecesor')
     else:
@@ -164,6 +229,7 @@ def request_for(cid, setup, receipt):
     plan = plan_for(cid, setup, receipt)
     return dict(schema=REVISION + '-request', connection_id=cid,
                 assignment=plan['assignment'], permitted_uses=plan['permitted_uses'],
+                validation_policy=plan['validation_policy'],
                 setup_sha256=plan['edge_scope'], receipt_sha256=serialized_hash(receipt),
                 runtime_plan_sha256=serialized_hash(plan), window_ns=plan['policy']['window_ns'],
                 window_receive=plan['window_receive'], output_new=plan['output_new'],
@@ -191,3 +257,7 @@ def consumption(entry):
     grant = entry['authorization']
     return dict(connection_id=grant['connection_id'], request_sha256=grant['request_sha256'],
                 authorization_sha256=serialized_hash(grant), consumed=True, retry_allowed=False)
+
+
+def operator_statement(cid):
+    return STATEMENT + (' ' + F01_AUDIO_CONFIRMATION if cid == F01 else '')

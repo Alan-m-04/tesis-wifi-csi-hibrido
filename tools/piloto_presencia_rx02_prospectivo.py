@@ -118,28 +118,55 @@ def check_prior_blocks(cid, receipt):
                 'Otro rol comparte arranque o instancia de montaje')
 
 
+def prepare_f01():
+    cid = pilot.F01
+    require_new(pilot.f01_path(), receipt_path(cid), request_path(cid), grant_path(cid), pilot.output(cid))
+    scope = pilot.f01_scope(pilot.verified_f01_practice())
+    return dict(save(pilot.f01_path(), scope), scope=scope)
+
+
+def prompt_nominal_setup():
+    prompts = ('Recinto', 'Alias del participante', 'Geometría con distancias, alturas y orientaciones',
+               'Marca de la silla', 'Referencia del firmware', 'Procedimiento uniforme de preparación para READY')
+    print('Registra los datos reales del montaje nominal del piloto.', flush=True)
+    geometry = {key: input(label + ' > ').strip() for key, label in zip(pilot.SETUP_FIELDS, prompts, strict=True)}
+    return pilot.setup_record(geometry)
+
+
 def preflight(cid, setup, mount):
     require_terminal()
     require_new(receipt_path(cid), request_path(cid), grant_path(cid), pilot.output(cid))
-    pilot.validate_setup(setup)
     day = pilot.assignments()[cid]
     require(day['date'] == pilot.local_date(datetime.now(timezone.utc)), 'El ID corresponde a otro día del piloto')
     require(bool(mount.strip()) and 'PENDIENTE' not in mount.upper(), 'Indica la instancia real del montaje')
+    prepared = pilot.current_f01_scope() if cid == pilot.F01 else None
+    if prepared is not None:
+        require(mount == prepared['mount_instance'], 'La instancia F01 difiere de la preparación')
+    new_setup = setup is None
+    if new_setup:
+        require(prepared is not None, 'Falta sellar el montaje nominal')
+        setup = prompt_nominal_setup()
+    pilot.validate_setup(setup)
     previous = preceding(cid, setup)
     verify_serial_runtime()
     require(shutil.which('aplay'), 'Falta aplay para los avisos')
     boot = host_boot()
-    print(pilot.STATEMENT, flush=True)
+    statement = pilot.operator_statement(cid)
+    print(statement, flush=True)
     require(input('Si verificaste las condiciones, escribe CONFIRMO. ').strip() == 'CONFIRMO',
             'Condiciones sin confirmar')
     first, second = metadata_snapshot(), metadata_snapshot()
     receipt = dict(schema=pilot.REVISION + '-preflight', connection_id=cid, setup_sha256=pilot.serialized_hash(setup),
                    host_boot_id=boot, recorded_at=datetime.now(timezone.utc).isoformat(), mount_instance=mount.strip(),
                    predecessor=previous, metadata=first, metadata_second=second, physical_UART_opened=False,
-                   operator_statement=pilot.STATEMENT, response='CONFIRMO')
+                   operator_statement=statement, response='CONFIRMO')
+    if prepared is not None:
+        receipt['f01_preparation'] = prepared
     pilot.validate_receipt(cid, setup, receipt, current=True)
     check_prior_blocks(cid, receipt)
     require(shutil.disk_usage(ROOT).free >= STORAGE['initial_free_bytes'], 'Espacio inicial insuficiente')
+    if new_setup:
+        save(SETUP, setup)
     return save(receipt_path(cid), receipt)
 
 
@@ -210,7 +237,7 @@ def model_stage(command, setup, expected=None):
     check_model_hash(model, expected)
     if command == 'validate':
         record = validation(model, setup)
-        return dict(save(VALIDATION, record), validation=record), int(not record['passed'])
+        return dict(save(VALIDATION, record), validation=record), 0
     require_new(EVALUATION_STARTED)
     validated = pilot.read_exact(VALIDATION)
     record = evaluate(model, validated, setup, open_reserve=lambda: open_reserve(model, validated))
@@ -222,6 +249,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest='command', required=True)
     commands.add_parser('review')
     commands.add_parser('setup-template')
+    commands.add_parser('prepare-f01')
     freeze = commands.add_parser('freeze-setup')
     freeze.add_argument('--setup-file', required=True, type=Path)
     for name in ('preflight', 'request', 'authorize', 'acquire', 'audit'):
@@ -244,20 +272,24 @@ def main(argv=None):
         if args.command == 'review':
             result = dict(revision=pilot.REVISION, schedule_sha256=digest(ROOT / pilot.CONFIG),
                           timezone=pilot.ZONE.key, sessions=pilot.assignments(), uses=pilot.USES,
+                          validation_policy=pilot.VALIDATION_POLICY,
                           window_receive=pilot.r9.WINDOW_RECEIVE, physical_UART_opened=False)
         elif args.command == 'setup-template':
             result = dict.fromkeys(pilot.SETUP_FIELDS, 'PENDIENTE')
+        elif args.command == 'prepare-f01':
+            result = prepare_f01()
         elif args.command == 'freeze-setup':
             require_new(SETUP)
             result = save(SETUP, pilot.setup_record(small_json(args.setup_file)))
         elif args.command == 'audit':
             result = audit_bundle(pilot.owned(pilot.output(args.id)), args.id)
             code = int(not result['admitted'])
+        elif args.command == 'preflight':
+            setup = pilot.read_exact(SETUP) if args.id != pilot.F01 or pilot.owned(SETUP).exists() else None
+            result = preflight(args.id, setup, args.mount_instance)
         else:
             setup = pilot.read_exact(SETUP)
-            if args.command == 'preflight':
-                result = preflight(args.id, setup, args.mount_instance)
-            elif args.command == 'request':
+            if args.command == 'request':
                 result = create_request(args.id, setup)
             elif args.command == 'authorize':
                 result = register(args.id, setup, args.request_sha256, args.statement)

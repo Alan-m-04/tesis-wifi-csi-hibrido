@@ -1,5 +1,6 @@
 """Exercise the normal pilot entry with owned PTYs, toy I/Q and a simulated calendar."""
 from contextlib import ExitStack, redirect_stdout
+from copy import deepcopy
 import csv
 from datetime import datetime
 from io import StringIO
@@ -47,9 +48,12 @@ class PilotEntry(fixture.OperatorFixture, unittest.TestCase):
         self.enterContext(patch.object(cli, 'datetime', Calendar))
         self.enterContext(patch.object(pilot, 'datetime', Calendar))
         self.enterContext(patch('builtins.input', return_value='CONFIRMO'))
+        self.enterContext(patch.object(pilot, 'verified_f01_practice',
+            return_value=dict(order=['E', 'S'], operator_reported_audible_outside=True)))
         self.enterContext(redirect_stdout(StringIO()))
         self.setup = pilot.setup_record(GEOMETRY)
         cli.save(cli.SETUP, self.setup)
+        cli.prepare_f01()
 
     def simulate(self, cid, *, mode=None, invalid_layout=False):
         assignment = pilot.assignments()[cid]
@@ -72,7 +76,7 @@ class PilotEntry(fixture.OperatorFixture, unittest.TestCase):
         def exercise(session):
             def toy_row(ident, timestamp):
                 window = session.machine.windows[-1] if session.machine.windows else None
-                seated = bool(window and window['condition'] == 'S')
+                seated = bool(window and window['condition'] == 'S' and cid != 'RX02-PIL-F03')
                 values = next(csv.reader([fixture_row(ident, timestamp).decode()]))
                 if invalid_layout and window and window['state'] == 'running':
                     values[FIELDS.index('secondary_channel')] = '1'
@@ -98,7 +102,8 @@ class PilotEntry(fixture.OperatorFixture, unittest.TestCase):
             stack.enter_context(patch.object(capture, 'Rx02LaptopNotifier', side_effect=lambda _: RecordingNotifier()))
             stack.enter_context(patch.object(capture.time, 'monotonic_ns', rig.clock))
             stack.enter_context(patch.object(cli, 'operate', side_effect=exercise))
-            cli.preflight(cid, self.setup, 'mount-' + block)
+            mount = pilot.F01_MOUNT if block == 'B01' else 'mount-' + block
+            cli.preflight(cid, self.setup, mount)
             with self.assertRaises(FileNotFoundError):
                 cli.acquire(cid, self.setup)
             self.assertFalse(rig.calls)
@@ -146,12 +151,27 @@ class PilotEntry(fixture.OperatorFixture, unittest.TestCase):
             valid, code = cli.model_stage('validate', self.setup, fit['sha256'])
             self.assertEqual(code, 0, valid)
             self.assertEqual(calls, [f'RX02-PIL-F{i:02d}' for i in range(1, 5)])
+            report = valid['validation']
+            self.assertEqual(report['LLTF52_correct'], 3)
+            self.assertFalse(report['LLTF52_target_met'])
+            self.assertEqual(report['scores']['LLTF52']['false_negatives'], 1)
+            self.assertEqual(len(report['scores']['LLTF52']['predictions']), 4)
+            self.assertEqual(len(report['scores']['RSSI']['predictions']), 4)
+            altered = deepcopy(report)
+            altered['scores']['LLTF52']['predictions'].pop()
+            calls.clear()
+            reserve = Mock()
+            with self.assertRaisesRegex(ValueError, 'registro íntegro'):
+                model.evaluate(pilot.read_exact(cli.MODEL), altered, self.setup, open_reserve=reserve)
+            self.assertEqual(calls, [f'RX02-PIL-F{i:02d}' for i in range(1, 5)])
+            reserve.assert_not_called()
             calls.clear()
             evaluated, code = cli.model_stage('evaluate', self.setup, fit['sha256'])
             self.assertEqual(code, 0)
             self.assertEqual(calls, [f'RX02-PIL-F{i:02d}' for i in range(1, 7)])
             self.assertEqual(evaluated['evaluation']['scores']['LLTF52']['correct_over_all'], 1.0)
             self.assertEqual(evaluated['evaluation']['scores']['RSSI']['correct_over_all'], 1.0)
+            self.assertFalse(evaluated['evaluation']['validation_target_met'])
             self.assertEqual(digest(cli.MODEL), fit['sha256'])
             calls.clear()
             with self.assertRaisesRegex(ValueError, 'evidencia previa'):
@@ -197,13 +217,30 @@ class PilotEntry(fixture.OperatorFixture, unittest.TestCase):
             machine.signals[-1]['software_playback_ok'] = True
             self.assertEqual(machine.validate_declare(last, True, True, True, '')['id'], last)
 
-    def test_failed_validation_keeps_reserve_closed(self):
+    def test_unfrozen_model_keeps_reserve_closed(self):
         open_reserve = Mock()
         with patch.object(model, 'load_role') as load_role:
-            with self.assertRaisesRegex(ValueError, 'falta validación'):
-                model.evaluate({}, {'passed': False}, self.setup, open_reserve=open_reserve)
+            with self.assertRaisesRegex(ValueError, 'modelo sellado'):
+                model.evaluate({'status': 'no_separable_model'}, {}, self.setup, open_reserve=open_reserve)
         load_role.assert_not_called()
         open_reserve.assert_not_called()
+
+    def test_f01_preflight_prompts_for_actual_setup_and_binds_practice(self):
+        Calendar.instant = datetime.fromisoformat('2026-11-21T18:00:00+00:00')
+        # Point this test at a fresh setup path without disturbing the default fixture.
+        setup_path = self.root / 'interactive-setup.json'
+        usb = {'identity': {'serial': '5C93200689', 'by_id': pilot.PORTS['RX-02'], 'bus': 'usb',
+                            'vid': '1a86', 'pid': '55d3'}, 'driver': 'cdc_acm'}
+        with (patch.object(cli, 'SETUP', setup_path), patch('builtins.input', side_effect=[*GEOMETRY.values(), 'CONFIRMO']),
+              patch.object(cli, 'metadata_snapshot', return_value=usb) as metadata):
+            self.assertEqual(cli.main(['preflight', pilot.F01, '--mount-instance', pilot.F01_MOUNT]), 0)
+        self.assertEqual(metadata.call_count, 2)
+        self.assertEqual(pilot.read_exact(setup_path), self.setup)
+        receipt = pilot.read_exact(cli.receipt_path(pilot.F01))
+        self.assertEqual(receipt['f01_preparation'], pilot.current_f01_scope())
+        self.assertIn(pilot.F01_AUDIO_CONFIRMATION, receipt['operator_statement'])
+        self.assertFalse(pilot.owned(cli.grant_path(pilot.F01)).exists())
+        self.assertFalse(pilot.owned(pilot.output(pilot.F01)).exists())
 
 
 if __name__ == '__main__':
