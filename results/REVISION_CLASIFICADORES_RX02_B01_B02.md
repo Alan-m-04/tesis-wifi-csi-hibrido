@@ -1,0 +1,30 @@
+# Revisión offline de LLTF52 y RSSI en RX-02
+
+La revisión no encontró una discrepancia de implementación entre ajuste e inferencia en la ruta del piloto. El recálculo de **1.181 filas de ocho ventanas** a partir del registro bruto reprodujo exactamente los rasgos, los parámetros congelados y las 16 decisiones de los dos métodos. Las ventanas admitidas de B01 y B02 sirven como material de desarrollo para una eventual candidata. Se conservan el registro histórico de validación del modelo congelado y la reserva B03. [Diagnóstico entre bloques](DIAGNOSTICO_RX02_B01_B02.md)
+
+## Transformaciones, unidades y reglas
+
+| Método | Entrada de ajuste e inferencia | Umbral de ajuste | Decisión |
+| --- | --- | --- | --- |
+| LLTF52 | Magnitud `hypot(Re, Im)` de pares int8, media de los 52 tonos activos por fila y media y varianza poblacional de esas medias por ventana. Las unidades son amplitud CSI original y amplitud al cuadrado. | Con la primera ancla E en orden de ID, el corte de media es la mitad de la distancia absoluta a la media de anclas S. El corte de varianza es el punto medio entre la varianza E y la media de varianzas S si esta última supera en más de 5 % a E. El corte de media se desactiva con distancia ≤ `1e-4`. | Predice S si `varianza > corte de varianza` o si `abs(media − ancla E) > corte de media` en un canal habilitado. La igualdad queda del lado de E para ese canal. |
+| RSSI | Media aritmética por ventana del campo RSSI entero registrado en dBm sobre las mismas filas admitidas. | Punto medio de las dos medias de clase, cada una con igual peso por ventana. La dirección de S es el signo de `media S − media E`. | Positivo tras aplicar la dirección al desplazamiento respecto del umbral significa S, negativo E y cero produce abstención. |
+
+Las rutas comparten el auditor y el extractor por ventana. El host conserva la escala del CSI y el RSSI informado por el firmware. LLTF52 usa binario64 para extraer los rasgos y redondea los escalares a binario32 antes de acumular las anclas en el ajuste y al entrar a inferencia, con redondeo por operación en ambos casos. RSSI mantiene la media en la escala dBm y el cálculo en binario64. En el piloto no se aplican normalización por ventana, conversión a mW, compensación por ganancia ni relleno de filas. [Extractor](../src/eligible_presence_features.py) · [Ajuste y predicción](../src/rx02_presence_pilot_model.py) · [Port LLTF52](../src/ruview_presence_port.py)
+
+El ancla E de LLTF52 es B01-REC01-E, con media `12,4439916611` y varianza `0,2719337940` tras el redondeo. Los cortes reproducidos fueron `0,1366534233` en distancia de media y `0,3194105029` en varianza. Para RSSI, las medias E y S de B01 fueron `−50,0033333333` y `−49,0000000000` dBm. El corte fue `−49,5016666667` dBm con dirección positiva hacia S. El recálculo fue en memoria. [Modelo congelado](local/piloto-presencia-rx02-20261121/modelo-sellado.json)
+
+## Lectura de los errores de B02
+
+En B02, el RSSI medio por condición cayó entre 7,935 y 8,983 dB con respecto a B01 y la media LLTF52 subió entre 0,5278 y 0,6571. Las cuatro ventanas B02 quedaron por debajo del umbral RSSI fijo y las cuatro distancias de media LLTF52 al ancla vacía de B01 superaron el corte. Esas reglas explican las predicciones constantes de los dos métodos. La varianza también superó su corte en ambas ventanas de B02-REC01. El desplazamiento está medido. Su causa física queda indeterminada con dos bloques y reinstalaciones distintas. [Valores por ventana](DIAGNOSTICO_RX02_B01_B02.md) · [Registro de B02](local/piloto-presencia-rx02-20261121/validacion-interna.json)
+
+## Mejora mínima propuesta para una candidata
+
+Medir **una ventana vacía de referencia, previa e independiente**, en cada bloque nuevo. Desplazar el ancla de media LLTF52 a la media de esa referencia. Para RSSI, expresar el corte como desplazamiento en dB sobre el RSSI medio de la referencia vacía y mantener la misma dirección de decisión. La primera comparación conservaría los cortes de distancia LLTF52 y varianza, el extractor y la lógica de decisión. Si la referencia es inelegible, la candidata se abstendría en ese bloque. La rama de varianza puede seguir marcando S aun después de mover el ancla de media, como muestra la varianza de la ventana vacía de B02-REC01. La propuesta requiere ensayos antes de atribuirle una mejora.
+
+Para evaluarla, fijar el procedimiento, el cálculo del desplazamiento RSSI y los criterios de abstención con B01 y B02 como desarrollo. Usar varios bloques completos nuevos en días y reinstalaciones distintos, cada uno con su referencia E identificada antes de clasificar y con pares E→S y S→E etiquetados aparte. Comparar el modelo congelado y la candidata sobre las mismas ventanas nuevas. Informar sensibilidad, especificidad, falsos positivos, falsos negativos y cobertura por bloque. La referencia vacía queda fuera del denominador de evaluación. Este diseño conserva B03 para el protocolo vigente.
+
+## Comprobaciones y preservación
+
+- Recálculo por offsets y hashes de línea de las ventanas admitidas F01, B01-REC01, F04 y B02-REC01, con coincidencia exacta de rasgos y decisiones. El SHA-256 del modelo conserva `1ac2fe00a8462322a05ceee9e9b577c46c2dd3a79128c5123a73f0c436d66f4d`. Coincidieron los hashes de los 70 archivos permitidos antes y después.
+- **49 pruebas offline** aprobadas, más casos RSSI de dirección positiva, dirección negativa, punto medio y empate. El port LLTF52 coincidió bit a bit con el cuerpo Rust fijado en **2.280 casos sintéticos**. En 258 de ellos, el port recibió entradas binario64 sin redondeo previo. Se ejecutó el arnés numérico local del código RuView MIT fijado en `fefb0f918eefa7db6daef8cc83787fc7d6f74187`. [Procedencia RuView](../vendor/ruview/presence/PROVENANCE.json)
+- La auditoría de las capturas existentes se ejecutó offline en solo lectura, con bloqueos sobre UART y archivos fuera del alcance, incluida la reserva B03. Quedó pendiente adquirir datos nuevos y evaluar la propuesta. El código operativo y los artefactos del piloto conservan su versión.
