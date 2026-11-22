@@ -124,22 +124,15 @@ deja ambas etapas pendientes y el modelo congelado.
 
 ## Demo offline del modelo sellado
 
-Desde la raíz del repositorio, inicia el tablero en modo de reproducción
-de ajuste y abre [la demo local](http://127.0.0.1:8766/demo-ajuste).
+Desde la raíz del repositorio, inicia el tablero del piloto y abre la demo local.
+[Piloto de presencia RX-02](http://127.0.0.1:8766/demo-ajuste)
 
 ```bash
 .venv/bin/python -B tools/panel_dispositivos.py --demo-ajuste
 ```
 
-La tabla muestra las cuatro ventanas de F01 y REC01 en el orden de captura,
-con condición declarada, predicción LLTF52, referencia RSSI y latencia
-de la llamada LLTF52 en el host. La prueba HTTP sirvió la vista y la hoja
-de estilos. LLTF52 predijo S para F01-E y coincidió con las otras tres
-declaraciones. La referencia RSSI coincidió con las cuatro. Son resultados
-de la reproducción de ajuste. La validación independiente sigue pendiente.
+- **Ajuste B01** reproduce las cuatro ventanas de F01 y B01-REC01 con el modelo congelado, en orden de captura y con latencia LLTF52. Identifica la exclusión de F02 por su declaración S errónea.
+- **Validación B02** lee el registro guardado y verifica su SHA-256. Muestra las cuatro predicciones de F04 y B02-REC01, los errores, dos matrices de confusión y 50 % de aciertos en cada método. F03 figura excluido por el hueco en E. Si el registro falta, la página conserva la vista B01 y muestra el estado de B02. [Validación guardada](../results/VALIDACION_INTERNA_RX02_B02.md)
+- **Evaluación B03** figura pendiente. El modo demo sirve la página y su hoja de estilos en localhost. La vista se prepara con las fuentes de ajuste autorizadas y el JSON de B02. [Checklist del lunes](OPERACION_RX02_B03_20261123.md#checklist-breve-del-lunes)
 
-El SHA-256 del modelo coincidió antes y después, y 43 archivos de entrada
-conservaron su hash. La prueba bloqueó el entrenamiento y la apertura de
-archivos de las otras conexiones del piloto. El modo demo sirve solo
-la página y su estilo. La validación de F03/F04 y la reserva del lunes
-mantienen el estado registrado arriba.
+Se comprobaron las cuatro filas de B02, los recuentos de ambas matrices y los motivos de exclusión en Firefox a 1440 y 500 px. Pasaron 34 pruebas del tablero y las vistas SQLite. Los 37 archivos de entrada conservaron sus SHA-256. La comprobación del tablero bloqueó entrenamiento, apertura de UART y acceso a archivos del piloto fuera del alcance. Las rutas de datos, incluidas las de evaluación, devolvieron HTTP 404 en modo demo.

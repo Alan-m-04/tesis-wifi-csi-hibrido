@@ -79,7 +79,7 @@ def main(argv=None):
     ap.add_argument('--port',type=int,default=8766)
     mode=ap.add_mutually_exclusive_group()
     mode.add_argument('--snapshot',action='store_true',help='JSON de consulta única, sin servidor')
-    mode.add_argument('--demo-ajuste',action='store_true',help='Reproducir solo F01 y REC01 con el modelo sellado')
+    mode.add_argument('--demo-ajuste',action='store_true',help='Mostrar el ajuste B01 y la validación B02 guardada')
     ap.add_argument('--database',type=Path,default=DEFAULT_DATABASE,help='SQLite derivado; solo lectura, nunca crea/importa')
     ap.add_argument('--sin-replay',action='store_true',help='Omitir la preparación C01/C03; consultar /sessions sin leer esos bundles')
     args=ap.parse_args(argv)
@@ -98,7 +98,7 @@ def main(argv=None):
     except (OSError,ValueError) as exc:
         print('No se pudo iniciar el servidor localhost: '+str(exc),file=sys.stderr);return 1
     if args.demo_ajuste:
-        print(f'Reproducción de datos de ajuste: http://127.0.0.1:{server.server_port}/demo-ajuste',flush=True)
+        print(f'Piloto de presencia RX-02: http://127.0.0.1:{server.server_port}/demo-ajuste',flush=True)
     else:
         print(f'Panel de metadatos: http://127.0.0.1:{server.server_port}/\nSesiones SQLite: http://127.0.0.1:{server.server_port}/sessions\nReproducción histórica: '+
               (f'http://127.0.0.1:{server.server_port}/replay' if replay_html is not None else 'omitida (--sin-replay)')+

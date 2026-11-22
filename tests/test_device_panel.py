@@ -188,6 +188,51 @@ class HttpTests(unittest.TestCase):
                 demo.reproduce()
         load.assert_not_called()
 
+    def test_pilot_page_separates_fit_validation_and_pending_evaluation(self):
+        import demo_ajuste_rx02 as demo
+        from rx02_presence_pilot_model import score
+
+        fitting = [dict(slot='RX02-PIL-F01-E', declared='E', lltf52='S', rssi_reference='E',
+                        rssi_dBm=-50, inference_ns=14_000)]
+        windows = [dict(slot_id=slot, condition=condition) for slot, condition in (
+            ('RX02-PIL-F04-E', 'E'), ('RX02-PIL-F04-S', 'S'),
+            ('RX02-PIL-B02-REC01-S', 'S'), ('RX02-PIL-B02-REC01-E', 'E'))]
+        record = dict(scores={method: score([dict(row, prediction=pred) for row in windows])
+                              for method, pred in (('LLTF52', 'S'), ('RSSI', 'E'))},
+                      validation_policy={'LLTF52_target_correct': 4}, LLTF52_target_met=False)
+        with (patch.object(demo, 'reproduce', return_value=(fitting, -49.502)),
+              patch.object(demo, 'stored_validation', return_value=record)):
+            page = self.request('/demo-ajuste', adjustment_html=demo.build_page()).decode()
+        b01, remainder = page.split('id="ajuste-b01"', 1)[1].split('id="validacion-b02"', 1)
+        b02, b03 = remainder.split('id="evaluacion-b03"', 1)
+        self.assertIn('RX02-PIL-F01-E', b01)
+        self.assertIn('F02 excluido', b01)
+        self.assertNotIn('50 %', b01)
+        self.assertNotIn('RX02-PIL-F01-E', b02)
+        for row in windows:
+            self.assertIn(row['slot_id'], b02)
+        for method in ('LLTF52', 'RSSI'):
+            self.assertIn(f'{method} · 50 % (2/4)', b02)
+            self.assertIn(f'Matriz de confusión · {method}', b02)
+        self.assertEqual(b02.count('falso positivo'), 2)
+        self.assertEqual(b02.count('falso negativo'), 2)
+        self.assertIn('605,295 ms', b02)
+        self.assertIn('receive_coverage:RX-02', b02)
+        self.assertIn('Pendiente', b03)
+        self.assertNotIn('<table>', b03)
+
+    def test_validation_record_can_be_absent_and_rejects_changed_bytes(self):
+        import demo_ajuste_rx02 as demo
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'validacion-interna.json'
+            with patch.object(demo.pilot, 'owned', return_value=path):
+                self.assertIsNone(demo.stored_validation())
+                self.assertIn('no disponible', demo.validation_section(None))
+                path.write_bytes(b'{"scores": {}}')
+                with self.assertRaisesRegex(ValueError, 'SHA-256 de la validación B02 distinto'):
+                    demo.stored_validation()
+
     def test_navigation_reuses_readonly_replay_without_querying_USB(self):
         replay=b'<html>REPRODUCCION OFFLINE fixture</html>'
         with patch('serial.Serial',side_effect=AssertionError('UART forbidden')):
