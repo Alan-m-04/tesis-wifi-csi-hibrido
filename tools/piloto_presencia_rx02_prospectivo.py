@@ -118,6 +118,30 @@ def check_prior_blocks(cid, receipt):
                 'Otro rol comparte arranque o instancia de montaje')
 
 
+def seal_b02_recovery(setup, statement):
+    cid = pilot.B02_REC01
+    require_new(pilot.b02_recovery_path(), VALIDATION, pilot.WORK / 'preparacion' / cid,
+                pilot.WORK / 'bundles' / cid)
+    spec = pilot.b02_recovery_spec()
+    require(pilot.local_date(datetime.now(timezone.utc)) == spec['assignment']['date'],
+            'La enmienda B02 debe sellarse el día del bloque')
+    model = pilot.read_exact(MODEL)
+    check_model_hash(model, spec['model_sha256'])
+    require(model['status'] == 'frozen' and model['edge_scope'] == spec['setup_sha256'],
+            'Se requiere el modelo congelado vinculado al montaje sellado')
+    failed, previous = (audit_bundle(pilot.owned(pilot.output(prior)), prior) for prior in (pilot.F03, pilot.F04))
+    require(all(report['evidence_type'] == 'physical_capture' and report['checks']['close']
+                and report['edge_scope'] == spec['setup_sha256'] for report in (failed, previous))
+            and not failed['admitted'] and failed['fatal'] == spec['exclusion_reason']
+            and previous['admitted'] and previous['permitted_uses']['validation']
+            and previous['predecessor'] == predecessor_link(failed), 'Se requieren F03 fallido y F04 admitido y cerrado')
+    require(host_boot() == previous['host_boot_id'], 'Cambió el arranque de B02')
+    provenance_path = pilot.owned(pilot.output(pilot.F04) / 'provenance.json')
+    identity = json.loads(provenance_path.read_text())['transport']['identities']['RX-02']
+    record = pilot.b02_recovery_record(setup, statement, predecessor_link(failed), predecessor_link(previous), identity)
+    return save(pilot.b02_recovery_path(), record)
+
+
 def prepare_f01():
     cid = pilot.F01
     require_new(pilot.f01_path(), receipt_path(cid), request_path(cid), grant_path(cid), pilot.output(cid))
@@ -153,6 +177,10 @@ def preflight(cid, setup, mount):
         amendment = pilot.read_recovery_record(setup)
         pilot.validate_recovery_context(amendment, previous, mount, now=datetime.now(timezone.utc),
                                         boot=host_boot(), monotonic_ns=time.monotonic_ns())
+    if cid == pilot.B02_REC01:
+        amendment = pilot.read_b02_recovery_record(setup)
+        pilot.validate_b02_recovery_context(amendment, previous, mount, now=datetime.now(timezone.utc),
+                                            boot=host_boot(), monotonic_ns=time.monotonic_ns())
     verify_serial_runtime()
     require(shutil.which('aplay'), 'Falta aplay para los avisos')
     boot = host_boot()
@@ -257,6 +285,8 @@ def main(argv=None):
     commands.add_parser('review')
     commands.add_parser('setup-template')
     commands.add_parser('prepare-f01')
+    seal = commands.add_parser('seal-b02-recovery')
+    seal.add_argument('--statement', required=True)
     freeze = commands.add_parser('freeze-setup')
     freeze.add_argument('--setup-file', required=True, type=Path)
     for name in ('preflight', 'request', 'authorize', 'acquire', 'audit'):
@@ -296,7 +326,9 @@ def main(argv=None):
             result = preflight(args.id, setup, args.mount_instance)
         else:
             setup = pilot.read_exact(SETUP)
-            if args.command == 'request':
+            if args.command == 'seal-b02-recovery':
+                result = seal_b02_recovery(setup, args.statement)
+            elif args.command == 'request':
                 result = create_request(args.id, setup)
             elif args.command == 'authorize':
                 result = register(args.id, setup, args.request_sha256, args.statement)

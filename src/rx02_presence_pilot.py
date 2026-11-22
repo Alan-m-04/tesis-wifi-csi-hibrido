@@ -21,6 +21,8 @@ F01 = 'RX02-PIL-F01'
 F01_MOUNT = 'B01-2026-11-21'
 F01_AUDIO_CONFIRMATION = 'Para F01 confirmo la misma salida de audio y volumen de la práctica E→S verificada.'
 REC01 = 'RX02-PIL-B01-REC01'
+B02_REC01 = 'RX02-PIL-B02-REC01'
+F03, F04 = 'RX02-PIL-F03', 'RX02-PIL-F04'
 RECOVERY_CONFIG = 'config/piloto_presencia_rx02_rec01.json'
 REC01_OPERATOR_CONFIRMATION = (
     'Confirmo los avisos S→E. En S estaré dentro, sentado y quieto hasta el tono corto final. '
@@ -34,6 +36,13 @@ PRE_CORRECTION_SOURCES = {
     'src/rx02_presence_pilot.py': 'd8735acd389c30718bca54f978e0f764e6ff285791846a0ee6f98f81b3273f8d',
     'src/rx02_presence_pilot_model.py': 'beca963baa9f8c2bbcb2972047ff3d987f377e6d7a667703aad7833aabf29d62',
     'tools/piloto_presencia_rx02_prospectivo.py': '07a156f3ba4a59d42fee0ffaede4193927f9d9eb0b18fabcb90b8bc986ac9066',
+}
+# Only the exact B01 amendment predates the B02 executor changes.
+SEALED_B01_AMENDMENT_SHA256 = '3386917b21a3d49e83b1bc12f23513ea2a5b725990a0c1d881b4a80387e21f9a'
+PRE_B02_SOURCES = {
+    'src/rx02_presence_pilot.py': '28ff0d5ca8e8243b9d5cc3c0a444a8d5293c5ebace6b534db462fb1eb9eac7c7',
+    'src/rx02_presence_pilot_model.py': '6d02f985985888a64924d02ba26e6f713d3ab4051270cbf7583f1c304e0d75d7',
+    'tools/piloto_presencia_rx02_prospectivo.py': '75c80f102fe776bf7e89c15f869075c87c798b2bdb507699ce807f9384a032d8',
 }
 ZONE = ZoneInfo('America/Guayaquil')
 SETUP_FIELDS = ('site', 'participant_code', 'geometry', 'seat_mark', 'firmware_reference', 'startup_procedure')
@@ -98,6 +107,8 @@ def assignments():
                                predecessor=ids[0] if j else None)
     if owned(recovery_path()).is_file():
         result[REC01] = recovery_spec()['assignment']
+    if owned(b02_recovery_path()).is_file():
+        result[B02_REC01] = b02_recovery_spec()['assignment']
     return result
 
 
@@ -132,11 +143,73 @@ def recovery_record(setup, statement):
 
 def read_recovery_record(setup):
     record = read_exact(recovery_path())
-    require(record == recovery_record(setup, record['user_statement']),
+    expected = recovery_record(setup, record['user_statement'])
+    if serialized_hash(record) == SEALED_B01_AMENDMENT_SHA256:
+        expected['sources'].update(PRE_B02_SOURCES)
+    require(record == expected,
             'Cambió la enmienda REC01, su aprobación o sus fuentes')
     correction = WORK / 'correcciones-operador' / 'RX02-PIL-F02.json'
     require(digest(owned(correction)) == record['spec']['operator_correction_sha256'],
             'La corrección de F02 no coincide con la exclusión fijada')
+    return record
+
+
+def b02_recovery_path():
+    return WORK / 'enmiendas' / f'{B02_REC01}.json'
+
+
+def b02_recovery_spec():
+    return dict(schema=REVISION + '-b02-amendment', connection_id=B02_REC01,
+                assignment=dict(date='2026-11-22', block='B02', role='validation', order=['S', 'E'], predecessor=F04),
+                mount_instance='B02-2026-11-22', setup_sha256=SEALED_SETUP_SHA256,
+                model_sha256='1ac2fe00a8462322a05ceee9e9b577c46c2dd3a79128c5123a73f0c436d66f4d',
+                prior_manifests={F03: '81ddf0d8836099a6fd9a31e6c8a6a5f685195f8b298e516f56848265c79ee292',
+                                 F04: '8eb9bb6817b43e6cc56250dcb5c224277905b6e53b0f5e7d8226e02462a682e9'},
+                exclusion_reason='receive_coverage:RX-02', validation_connections=[F04, B02_REC01],
+                excluded_from_validation=[F03], validation_policy=VALIDATION_POLICY,
+                minimum_inter_connection_ns=300_000_000_000, window_ns=30_000_000_000,
+                window_receive=r9.WINDOW_RECEIVE, max_attempts=1, retry_allowed=False, reopen_allowed=False)
+
+
+def b02_recovery_record(setup, statement, failed, predecessor, usb_identity):
+    validate_setup(setup)
+    spec = b02_recovery_spec()
+    require(serialized_hash(setup) == spec['setup_sha256'] and isinstance(statement, str) and statement.strip(),
+            'B02 REC01 requiere el montaje sellado y aprobación explícita')
+    for cid, link in ((F03, failed), (F04, predecessor)):
+        require(link['connection_id'] == cid and link['manifest_sha256'] == spec['prior_manifests'][cid]
+                and link['mount_instance'] == spec['mount_instance'] and link['host_boot_id']
+                and type(link['closed_ns']) is int and link['closed_ns'] >= 0,
+                'Evidencia de F03 o F04 distinta de la auditada')
+    require(failed['host_boot_id'] == predecessor['host_boot_id'] and failed['closed_ns'] < predecessor['closed_ns'],
+            'Cadena auditada de B02 distinta')
+    return dict(schema=spec['schema'] + '-approval', spec=spec, failed_connection=failed,
+                operational_predecessor=predecessor, usb_identity=usb_identity,
+                sources=source_hashes(), user_statement=statement, amendment_approved=True,
+                uart_authorization_granted=False)
+
+
+def read_b02_recovery_record(setup):
+    from rx02_presence_pilot_capture import verify_manifest
+
+    record = read_exact(b02_recovery_path())
+    require(record == b02_recovery_record(setup, record['user_statement'], record['failed_connection'],
+                                          record['operational_predecessor'], record['usb_identity']),
+            'Cambió la enmienda B02 REC01, su aprobación o sus fuentes')
+    spec = record['spec']
+    require(digest(owned(WORK / 'modelo-sellado.json')) == spec['model_sha256'], 'Cambió el modelo congelado de B02')
+    for cid, sha in spec['prior_manifests'].items():
+        bundle = owned(output(cid))
+        verify_manifest(bundle)
+        require(digest(bundle / 'manifest.json') == sha, 'Cambió el manifiesto sellado de ' + cid)
+    transport = read_exact(output(F04) / 'provenance.json')['transport']
+    close = read_exact(output(F04) / 'close-receipt.json')['closed']['RX-02']
+    receipt = transport['entry']['receipt']
+    link = record['operational_predecessor']
+    require(receipt['predecessor'] == record['failed_connection']
+            and receipt['host_boot_id'] == link['host_boot_id'] and receipt['mount_instance'] == link['mount_instance']
+            and close['confirmed'] and close['reader_stopped'] and close['at_ns'] == link['closed_ns']
+            and transport['identities']['RX-02'] == record['usb_identity'], 'Cierre o identidad sellada de F04 distintos')
     return record
 
 
@@ -247,7 +320,7 @@ def plan_for(cid, setup, receipt=None):
                         declaration_path=path, declaration_sha256=sha))
         plan['unused_receiver']['operator_confirmation'] = 'confirmed_current'
         plan['environment'].update(setup['nominal_setup'], condition=operator_statement(cid), mounting_confirmation=path)
-        if cid == REC01:
+        if cid in (REC01, B02_REC01):
             plan['amendment_sha256'] = serialized_hash(receipt['recovery_amendment'])
     return plan
 
@@ -264,6 +337,15 @@ def validate_recovery_context(record, predecessor, mount, *, now, boot, monotoni
             'REC01 requiere el sábado, el montaje B01 y el arranque del cierre auditado de F02')
     require(monotonic_ns >= predecessor['closed_ns'] + spec['minimum_inter_connection_ns'],
             'Deben transcurrir 300 s desde el cierre auditado de F02')
+
+
+def validate_b02_recovery_context(record, predecessor, mount, *, now, boot, monotonic_ns):
+    spec = record['spec']
+    require(local_date(now) == spec['assignment']['date'] and mount == spec['mount_instance']
+            and predecessor == record['operational_predecessor'] and boot == predecessor['host_boot_id'],
+            'B02 REC01 requiere el domingo, el montaje B02 y el arranque del cierre auditado de F04')
+    require(monotonic_ns >= predecessor['closed_ns'] + spec['minimum_inter_connection_ns'],
+            'Deben transcurrir 300 s desde el cierre auditado de F04')
 
 
 def validate_receipt(cid, setup, receipt, *, current=False):
@@ -301,6 +383,12 @@ def validate_receipt(cid, setup, receipt, *, current=False):
         require(receipt['recovery_amendment'] == amendment and preceding == amendment['spec']['operational_predecessor']
                 and receipt['mount_instance'] == amendment['spec']['mount_instance'],
                 'Recibo REC01 distinto de la enmienda sellada')
+    if cid == B02_REC01:
+        amendment = read_b02_recovery_record(setup)
+        require(receipt['recovery_amendment'] == amendment and preceding == amendment['operational_predecessor']
+                and receipt['mount_instance'] == amendment['spec']['mount_instance'],
+                'Recibo B02 REC01 distinto de la enmienda sellada')
+        require(identity == amendment['usb_identity'], 'Identidad USB distinta de F04')
     if current:
         require(receipt['host_boot_id'] == host_boot() and day['date'] == local_date(datetime.now(timezone.utc)),
                 'Cambió el día o el arranque del host')
@@ -315,7 +403,7 @@ def request_for(cid, setup, receipt):
                 runtime_plan_sha256=serialized_hash(plan), window_ns=plan['policy']['window_ns'],
                 window_receive=plan['window_receive'], output_new=plan['output_new'],
                 max_attempts=1, retry_allowed=False, reopen_allowed=False, operator_terminal_only=True)
-    if cid == REC01:
+    if cid in (REC01, B02_REC01):
         request['amendment_sha256'] = plan['amendment_sha256']
     return request
 
@@ -344,5 +432,6 @@ def consumption(entry):
 
 
 def operator_statement(cid):
-    addition = {F01: F01_AUDIO_CONFIRMATION, REC01: REC01_OPERATOR_CONFIRMATION}.get(cid)
+    addition = {F01: F01_AUDIO_CONFIRMATION, REC01: REC01_OPERATOR_CONFIRMATION,
+                B02_REC01: REC01_OPERATOR_CONFIRMATION}.get(cid)
     return STATEMENT + (' ' + addition if addition else '')
