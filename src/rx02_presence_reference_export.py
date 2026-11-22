@@ -24,7 +24,7 @@ def uses(purpose):
                 evaluation=purpose == 'comparison', production=False)
 
 
-def capture_plan(connection_id, scope, purpose, order, reference_sha256=None):
+def capture_plan(connection_id, scope, purpose, order, reference_sha256=None, *, block_sha256=None):
     """Offline plan contract for the future campaign; no acquisition entry point."""
     require(re.fullmatch(r'RX02-CAND-[A-Z0-9-]+', connection_id) and not candidate.RESERVED.search(connection_id),
             'Se requiere un ID nuevo RX02-CAND de la campaña candidata')
@@ -49,6 +49,9 @@ def capture_plan(connection_id, scope, purpose, order, reference_sha256=None):
                 execution_mode='physical_after_approval' if physical else 'offline_only',
                 output_new=connection_id, review_state='candidate_campaign',
                 acquisition_executor_enabled=False, authorization_granted=False)
+    if block_sha256 is not None:
+        require(candidate.is_sha256(block_sha256), 'SHA-256 del bloque preparado inválido')
+        plan['campaign_block_sha256'] = block_sha256
     return plan
 
 
@@ -56,6 +59,16 @@ def source_request(plan, plan_sha256, receipt):
     return dict(connection_id=plan['connection_id'], plan_sha256=plan_sha256,
                 receipt_sha256=serialized_hash(receipt), reference_sha256=plan['reference_sha256'],
                 permitted_uses=plan['permitted_uses'], max_attempts=1, retry_allowed=False)
+
+
+def validate_grant(plan, plan_sha256, entry):
+    receipt, request, grant = (entry[key] for key in ('receipt', 'request', 'authorization'))
+    require(receipt['physical_UART_opened'] is False and receipt['response'] == 'CONFIRMO'
+            and receipt['metadata']['driver'] == 'cdc_acm' and receipt['metadata_second'] == receipt['metadata']
+            and request == source_request(plan, plan_sha256, receipt)
+            and candidate.has_text(grant.get('user_statement'))
+            and grant == pilot.grant_for(plan['connection_id'], serialized_hash(request), grant['user_statement']),
+            'Autorización propia vinculada a la solicitud prospectiva requerida')
 
 
 def check_transport(bundle, plan, plan_sha256, transport):
@@ -71,14 +84,9 @@ def check_transport(bundle, plan, plan_sha256, transport):
             and transport['backend'] == ('UART' if physical else 'synthetic_serial_backend'),
             'Procedencia, recibo o ámbito difieren del plan candidato')
     if physical:
-        request, grant = entry['request'], entry['authorization']
-        require(receipt['physical_UART_opened'] is False and receipt['response'] == 'CONFIRMO'
-                and receipt['metadata']['driver'] == 'cdc_acm' and receipt['metadata_second'] == receipt['metadata']
-                and request == source_request(plan, plan_sha256, receipt)
-                and candidate.has_text(grant.get('user_statement'))
-                and grant == pilot.grant_for(plan['connection_id'], serialized_hash(request), grant['user_statement'])
-                and read_json(bundle / 'authorization-consumed.json') == pilot.consumption(entry),
-                'Autorización propia y consumo prospectivo requeridos')
+        validate_grant(plan, plan_sha256, entry)
+        require(read_json(bundle / 'authorization-consumed.json') == pilot.consumption(entry),
+                'Consumo prospectivo de la autorización requerido')
 
 
 def read_json(path):
@@ -106,7 +114,8 @@ def audit_source(bundle, plan_sha256, manifest_sha256, purpose, reference_sha256
             'Uso original o vínculo al sello incompatibles con la exportación')
     scope = plan['candidate_scope']
     require(plan == capture_plan(plan['connection_id'], scope, purpose,
-                                 [slot['condition'] for slot in plan['slots']], reference_sha256),
+                                 [slot['condition'] for slot in plan['slots']], reference_sha256,
+                                 block_sha256=plan.get('campaign_block_sha256')),
             'El plan original difiere del contrato de captura de la candidata')
     verify_manifest(bundle)
     provenance = read_json(bundle / 'provenance.json')
@@ -129,18 +138,27 @@ def audit_source(bundle, plan_sha256, manifest_sha256, purpose, reference_sha256
     windows, features = window_audit(machine, dict(state=state, integrity_ok=True, replay_ok=True,
                                                     exploratory_eligibility=native), raw)
     endpoint = runtime['receivers'][RX]
+    openings = [e['now_ns'] for e in machine.events if e['kind'] == 'opened']
+    previous = transport['entry']['receipt'].get('predecessor')
+    if plan.get('campaign_block_sha256') is not None:
+        require((purpose == 'reference' and previous is None) or
+                (purpose == 'comparison' and previous is not None and openings
+                 and openings[0] >= previous['closed_ns'] + plan['schedule']['inter_connection_gap_ns']),
+                'Falta el cierre previo o transcurrieron menos de 300 s antes de abrir')
     checks = dict(preamble=preamble_audit(machine, state, raw)['admitted'], identity=native['identity_ok'],
                   storage=native['storage_ok'], close=machine.selected_closed() and state['closed'][RX]['reader_stopped'],
-                  single_connection=(sum(e['kind'] == 'opened' for e in machine.events) == 1
+                  single_connection=(len(openings) == 1
                       and endpoint['open_attempts'] == endpoint['close_attempts'] == 1
                       and endpoint['is_open'] is False and runtime['startup_reader_stopped'] and runtime['retry_count'] == 0),
                   schedule=state['devrep_schedule']['administrative_ok'] and len(state['windows']) == len(plan['slots'])
                       and [w['last'] for w in state['windows']] == [False]*(len(plan['slots'])-1)+[True],
                   windows=all(w['eligible'] for w in windows), no_fatal=state['fatal'] is None)
-    require(all(checks.values()) and len(features) == len(windows), 'Bundle sin admisión nativa para ' + purpose)
+    failed = [key for key, ok in checks.items() if not ok]
+    require(not failed and len(features) == len(windows),
+            'Bundle sin admisión nativa para ' + purpose + ' (' + ', '.join(failed) + ')')
     return dict(connection_id=plan['connection_id'], scope=scope, purpose=purpose,
                 manifest_sha256=manifest_sha256, plan_sha256=plan_sha256,
-                raw_sha256=raw_hash, completed_ns=machine.now,
+                raw_sha256=raw_hash, completed_ns=machine.now, closed_ns=state['closed'][RX]['at_ns'],
                 reference_sha256=reference_sha256, checks=checks, strict_quality_ok=state['connection']['quality_ok'],
                 planned_uses=plan['permitted_uses'],
                 permitted_uses={key: machine.evidence_type == 'physical_capture' and value
