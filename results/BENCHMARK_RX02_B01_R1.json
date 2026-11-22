@@ -1,0 +1,296 @@
+{
+  "schema": "rx02-frozen-b01-offline-benchmark-1",
+  "recorded_at": "2026-11-22T23:54:03.794251+00:00",
+  "usage": "fitting_data_computational_cost",
+  "windows": [
+    {
+      "slot": "RX02-PIL-F01-E",
+      "rows": 150
+    },
+    {
+      "slot": "RX02-PIL-F01-S",
+      "rows": 150
+    },
+    {
+      "slot": "RX02-PIL-B01-REC01-S",
+      "rows": 150
+    },
+    {
+      "slot": "RX02-PIL-B01-REC01-E",
+      "rows": 150
+    }
+  ],
+  "nominal_window_seconds": 30,
+  "model_sha256": "1ac2fe00a8462322a05ceee9e9b577c46c2dd3a79128c5123a73f0c436d66f4d",
+  "feature_contract": "presence-offline-v1/LLTF52/row-mean/session-population",
+  "ruview_commit": "fefb0f918eefa7db6daef8cc83787fc7d6f74187",
+  "ruview_license": "MIT",
+  "git_head": "6bbcf69d39a0909398ba793bc1d9172f7ceabf5c",
+  "benchmark_sha256": "56c7b9a61ecd57a6054e973e33ab5553e6614ed2d6bdb0cf7f7e6ed85696217e",
+  "hardware": {
+    "cpu": "11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz",
+    "physical_cores": 4,
+    "logical_cpus": 8,
+    "cpu_affinity": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "ram_visible_bytes": 16009416704,
+    "architecture": "x86_64",
+    "kernel": "7.0.0-43-generic",
+    "os": "Ubuntu 26.04.1 LTS",
+    "python": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+    "perf_counter_resolution_s": 1e-09
+  },
+  "warmup_processes": 1,
+  "measured_processes": 10,
+  "os_cache": "warm_not_flushed",
+  "command": [
+    ".venv/bin/python",
+    "-B",
+    "tools/benchmark_presencia_b01.py",
+    "--warmups",
+    "1",
+    "--repeats",
+    "10",
+    "--output-new",
+    "results/BENCHMARK_RX02_B01_R1.json"
+  ],
+  "wall_and_cpu_unit": "ns",
+  "peak_process_rss_unit": "KiB",
+  "original_sha256": {
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B01-REC01/audio/0-establish_condition.wav": "a466db13270ed2c054d0d9812e0387939a461aa195bd1945c6507585bbc426a7",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B01-REC01/audio/1-window_finished_connection_open.wav": "e3cce4eeab2f906735116e0ea1dd6534db30a46a261910bc3b26e124b9c479c2",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B01-REC01/audio/2-establish_condition.wav": "a466db13270ed2c054d0d9812e0387939a461aa195bd1945c6507585bbc426a7",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B01-REC01/audio/3-window_finished_connection_open.wav": "e3cce4eeab2f906735116e0ea1dd6534db30a46a261910bc3b26e124b9c479c2",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B01-REC01/audio/4-selected_port_closed_confirmed.wav": "946f57137fabdedf4a057791843830fc3790b72b9df6df32d9d628ea2c00964d",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B01-REC01/authorization-consumed.json": "cd42cf2040daa6d2a21648b3cb7433288c168cb085e533d4875044e0ccb18829",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B01-REC01/checkpoint-status.json": "6180999228f591d809d39dfd00f10b999d22a9c4fba679ad4b8ed072215ef9ff",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B01-REC01/close-receipt.json": "fe6d352869cf64b12f8c9390a4e8831096cd143eabd90d3348ad024540e4c66f",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B01-REC01/events.json": "e621c96b0120aa6c24ef420da8e12438ba92e484c9365d9f9924b670469b4ef9",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B01-REC01/manifest.json": "677ce629c4f9bb7c358cccde638b527aed4a88125c6dbda4a8165792fef3f06b",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B01-REC01/operations.jsonl": "908f9f06962b658e952019caafb7f0b614050518a4ed0da8ce663517a32db7bd",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B01-REC01/persistence-policy.json": "d7e37a232e344f0f124b9cf23eb75179bf4daea56e70196e1b8e08aaba6428ca",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B01-REC01/plan.json": "31db970c5118396617ccad1356928643dc036c0b29f03f83880bd52b0715a0b4",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B01-REC01/provenance.json": "c28cf547233622b3cd7090734b5135a2d7946ca390314ba85f84d048ffaf829f",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B01-REC01/rx-02.serial.log": "7a1137481c69ee2089edcfe4b3837ed9eb4b0cfffef0e45ddcfefdc6b544565a",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B01-REC01/summary.json": "76a5afa0f7c730415582de037ee1857bd2c048f2dbdb0265daa8843c3774db98",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F01/audio/0-establish_condition.wav": "a466db13270ed2c054d0d9812e0387939a461aa195bd1945c6507585bbc426a7",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F01/audio/1-window_finished_connection_open.wav": "e3cce4eeab2f906735116e0ea1dd6534db30a46a261910bc3b26e124b9c479c2",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F01/audio/2-establish_condition.wav": "a466db13270ed2c054d0d9812e0387939a461aa195bd1945c6507585bbc426a7",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F01/audio/3-window_finished_connection_open.wav": "e3cce4eeab2f906735116e0ea1dd6534db30a46a261910bc3b26e124b9c479c2",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F01/audio/4-selected_port_closed_confirmed.wav": "946f57137fabdedf4a057791843830fc3790b72b9df6df32d9d628ea2c00964d",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F01/authorization-consumed.json": "ce4dc76ce134022312853642bee534d65524ea2e621894eaee2a36b3d4817c42",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F01/checkpoint-status.json": "68df641fd6ca430e4d53d4efaf89c03093393fabd7271b96e480774c70781e01",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F01/close-receipt.json": "0e092f9fd41b795e21793fb451d5d51ef944b71517f30bc7012a719f59d1e6f5",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F01/events.json": "32691708f03b9c211867e53d30bc53586293a69acb2bd78933c087444c27a893",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F01/manifest.json": "54c27302f00ab1fb1ca208f19c797410a75c712dcefc5d47f295266092dd9274",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F01/operations.jsonl": "9949ede26658e343c3ab841236853995dff828ffeb5bd2a193eabd41e0187148",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F01/persistence-policy.json": "c4b711dbfe6ddad4d764452e41755fc3bd416acdb6fb808927fe186aea1fcbb6",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F01/plan.json": "6f65f0404f04bb6ff3523f3000186a12d0ea43c041a2c673dddd0b705da4d493",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F01/provenance.json": "8b048c9fdc6316ef7864bcfc4be061f5d78df762b9e7992944f8271ecbc715c7",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F01/rx-02.serial.log": "2c77f978e3c08317bbfe6cb9a5d766f3e9ea0c9413ccbb2e84888cad72a5e0ee",
+    "results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F01/summary.json": "b9f6627829b4b968a6a62c2bd155ca0ca12c352d378d2e35e67f78f041258bcb",
+    "results/local/piloto-presencia-rx02-20261121/correcciones-operador/RX02-PIL-F02.json": "a8db27de5d2089d650dee9c106855f9bed24709a484a25838e8e4878bc5db336",
+    "results/local/piloto-presencia-rx02-20261121/enmiendas/RX02-PIL-B01-REC01.json": "3386917b21a3d49e83b1bc12f23513ea2a5b725990a0c1d881b4a80387e21f9a",
+    "results/local/piloto-presencia-rx02-20261121/modelo-sellado.json": "1ac2fe00a8462322a05ceee9e9b577c46c2dd3a79128c5123a73f0c436d66f4d",
+    "results/local/piloto-presencia-rx02-20261121/montaje-sellado.json": "bbf6e77bb90aab7325784e6afa76d370b89b8e0f6af34d41effe533cb34dde71"
+  },
+  "originals_verified_unchanged": true,
+  "decision_repeatability_verified": true,
+  "timing_summary_ns": {
+    "read_csi": {
+      "min": 1006482,
+      "median": 1196585.0,
+      "max": 1565489
+    },
+    "parse_csi": {
+      "min": 65849141,
+      "median": 71940873.5,
+      "max": 86090564
+    },
+    "read_and_parse_csi": {
+      "min": 66906165,
+      "median": 73079320.0,
+      "max": 87396746
+    },
+    "extract_lltf52_rssi": {
+      "min": 241722523,
+      "median": 275577714.0,
+      "max": 322245603
+    },
+    "inference": {
+      "min": 81589,
+      "median": 90688.5,
+      "max": 148203
+    },
+    "audit_and_other": {
+      "min": 3167333958,
+      "median": 3761646606.0,
+      "max": 4012400882
+    },
+    "total": {
+      "min": 3502436152,
+      "median": 4116837883.5,
+      "max": 4422191434
+    },
+    "cpu_total": {
+      "min": 3500913074,
+      "median": 4107104431.5,
+      "max": 4420690843
+    }
+  },
+  "peak_process_rss_kib": {
+    "min": 62396,
+    "median": 63474.0,
+    "max": 63708
+  },
+  "runs": [
+    {
+      "index": 1,
+      "times_ns": {
+        "read_csi": 1202411,
+        "parse_csi": 73214944,
+        "read_and_parse_csi": 74417355,
+        "extract_lltf52_rssi": 280770545,
+        "inference": 93154,
+        "audit_and_other": 3774620622,
+        "total": 4129901676,
+        "cpu_total": 4129626420
+      },
+      "peak_rss_kib": 63584
+    },
+    {
+      "index": 2,
+      "times_ns": {
+        "read_csi": 1306182,
+        "parse_csi": 86090564,
+        "read_and_parse_csi": 87396746,
+        "extract_lltf52_rssi": 322245603,
+        "inference": 148203,
+        "audit_and_other": 4012400882,
+        "total": 4422191434,
+        "cpu_total": 4420690843
+      },
+      "peak_rss_kib": 62600
+    },
+    {
+      "index": 3,
+      "times_ns": {
+        "read_csi": 1190759,
+        "parse_csi": 78994237,
+        "read_and_parse_csi": 80184996,
+        "extract_lltf52_rssi": 295957643,
+        "inference": 142066,
+        "audit_and_other": 3943932210,
+        "total": 4320216915,
+        "cpu_total": 4319050711
+      },
+      "peak_rss_kib": 62396
+    },
+    {
+      "index": 4,
+      "times_ns": {
+        "read_csi": 1048183,
+        "parse_csi": 70666803,
+        "read_and_parse_csi": 71714986,
+        "extract_lltf52_rssi": 266847970,
+        "inference": 86389,
+        "audit_and_other": 3737387370,
+        "total": 4076036715,
+        "cpu_total": 4073830470
+      },
+      "peak_rss_kib": 63580
+    },
+    {
+      "index": 5,
+      "times_ns": {
+        "read_csi": 1006482,
+        "parse_csi": 70432664,
+        "read_and_parse_csi": 71439146,
+        "extract_lltf52_rssi": 263568991,
+        "inference": 94057,
+        "audit_and_other": 3167333958,
+        "total": 3502436152,
+        "cpu_total": 3500913074
+      },
+      "peak_rss_kib": 63444
+    },
+    {
+      "index": 6,
+      "times_ns": {
+        "read_csi": 1449227,
+        "parse_csi": 70292058,
+        "read_and_parse_csi": 71741285,
+        "extract_lltf52_rssi": 270384883,
+        "inference": 95065,
+        "audit_and_other": 3768822704,
+        "total": 4111043937,
+        "cpu_total": 4094093237
+      },
+      "peak_rss_kib": 62500
+    },
+    {
+      "index": 7,
+      "times_ns": {
+        "read_csi": 1057024,
+        "parse_csi": 65849141,
+        "read_and_parse_csi": 66906165,
+        "extract_lltf52_rssi": 241722523,
+        "inference": 88223,
+        "audit_and_other": 3556669509,
+        "total": 3865386420,
+        "cpu_total": 3863013550
+      },
+      "peak_rss_kib": 63388
+    },
+    {
+      "index": 8,
+      "times_ns": {
+        "read_csi": 1565489,
+        "parse_csi": 78026787,
+        "read_and_parse_csi": 79592276,
+        "extract_lltf52_rssi": 308041466,
+        "inference": 81589,
+        "audit_and_other": 3979974622,
+        "total": 4367689953,
+        "cpu_total": 4349964139
+      },
+      "peak_rss_kib": 63552
+    },
+    {
+      "index": 9,
+      "times_ns": {
+        "read_csi": 1286935,
+        "parse_csi": 77995840,
+        "read_and_parse_csi": 79282775,
+        "extract_lltf52_rssi": 288794804,
+        "inference": 83743,
+        "audit_and_other": 3754470508,
+        "total": 4122631830,
+        "cpu_total": 4120115626
+      },
+      "peak_rss_kib": 63504
+    },
+    {
+      "index": 10,
+      "times_ns": {
+        "read_csi": 1107483,
+        "parse_csi": 69386053,
+        "read_and_parse_csi": 70493536,
+        "extract_lltf52_rssi": 253832571,
+        "inference": 85014,
+        "audit_and_other": 3570527812,
+        "total": 3894938933,
+        "cpu_total": 3894514691
+      },
+      "peak_rss_kib": 63708
+    }
+  ]
+}
