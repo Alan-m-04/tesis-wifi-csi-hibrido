@@ -1,6 +1,6 @@
 # Validación interna RX-02 · B02 · 22 de noviembre de 2026
 
-**La validación quedó completa con 2/4 aciertos LLTF52 y 2/4 RSSI.** LLTF52 incumplió el objetivo de 4/4. B02 registra tres intentos, F03 fallido y excluido por `receive_coverage:RX-02`, F04 E→S admitido y B02-REC01 S→E admitido. La inferencia usó exclusivamente las cuatro ventanas de los dos pares admitidos. [Registro íntegro de validación](local/piloto-presencia-rx02-20261121/validacion-interna.json) · [Enmienda sellada](local/piloto-presencia-rx02-20261121/enmiendas/RX02-PIL-B02-REC01.json)
+**La validación quedó completa. LLTF52 y RSSI acertaron 2/4 cada uno y ambos quedaron por debajo de 4/4.** El protocolo fija 4/4 como objetivo formal de LLTF52 y registra RSSI como referencia descriptiva. B02 registra tres intentos, F03 fallido y excluido por `receive_coverage:RX-02`, F04 E→S admitido y B02-REC01 S→E admitido. La inferencia usó exclusivamente las cuatro ventanas de los dos pares admitidos. [Registro íntegro de validación](local/piloto-presencia-rx02-20261121/validacion-interna.json) · [Enmienda sellada](local/piloto-presencia-rx02-20261121/enmiendas/RX02-PIL-B02-REC01.json)
 
 ## Admisión de B02-REC01
 
@@ -41,3 +41,5 @@ Los resultados son descriptivos para cuatro ventanas de un solo bloque. Ambos m�
 ## Preservación y reproducibilidad
 
 La CLI `validate` guardó las cuatro predicciones por método, las matrices y las métricas. Una segunda reproducción en solo lectura coincidió exactamente con el registro, cuyo SHA-256 es `9d3b13440839f31b7dd20eef1b74c3147db3fdc0afa6ee93ba66571aa80ffa5a`. Coincidieron los hashes de 60 archivos originales. El modelo conserva SHA-256 `1ac2fe00a8462322a05ceee9e9b577c46c2dd3a79128c5123a73f0c436d66f4d`. La ejecución bloqueó reajuste, acceso a dispositivos y lectura de la evaluación reservada. [Validación guardada](local/piloto-presencia-rx02-20261121/validacion-interna.json)
+
+La comparación de características y la preparación del lunes están registradas. [Diagnóstico B01/B02](DIAGNOSTICO_RX02_B01_B02.md) · [Guía de F05 y F06](../docs/OPERACION_RX02_B03_20261123.md)
