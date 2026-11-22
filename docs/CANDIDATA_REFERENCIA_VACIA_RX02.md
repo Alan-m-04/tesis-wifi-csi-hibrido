@@ -11,7 +11,7 @@ Se usan la extracción y las unidades vigentes. La referencia aporta el nivel de
 
 ## Registro y cronología de la referencia
 
-El ejecutor consume descriptores de ventanas procedentes de un auditor offline. El protocolo de captura y el exportador de descriptores deberán prepararse para la campaña nueva. El ejecutor verifica el contrato, la coherencia temporal y los hashes del sello. La admisión física y el vínculo desde los rasgos hasta el bruto deben establecerse en la auditoría que produce los descriptores.
+El exportador usa los verificadores de manifiesto, replay, cierre, identidad, cobertura y rasgos LLTF52 del piloto. Admite bundles nuevos `RX02-CAND-*` con su plan prospectivo y el manifiesto del cierre fijados por SHA-256. Los identificadores, usos y particiones propios se comprueban antes de leer el bruto. Los bundles históricos del piloto quedan fuera de esta ruta. Un descriptor sintético conserva su tipo de evidencia y tiene todos los permisos físicos en `false`. [Contrato de exportación](../src/rx02_presence_reference_export.py)
 
 Cada descriptor JSON tiene `schema: "rx02-presence-block-reference-1-audited-window"` y los campos siguientes.
 
@@ -19,30 +19,46 @@ Cada descriptor JSON tiene `schema: "rx02-presence-block-reference-1-audited-win
 | --- | --- |
 | `purpose`, `admitted`, `condition` | `reference` o `comparison`, admisión `true`, y etiqueta `E` o `S`. La referencia requiere `E`. |
 | `scope` | `block_id`, `mount_instance`, `host_boot_id`, `setup_sha256`, `receiver` (`RX-02`), `usb_serial`, `feature_contract` (`presence-offline-v1/LLTF52/row-mean/session-population`) y `evidence_type` (`physical_capture` o `synthetic_fixture`). |
-| `source` | `connection_id`, `slot_id`, y los SHA-256 `manifest_sha256`, `raw_sha256` y `audit_sha256` de la conexión, su registro bruto y su auditoría. |
+| `source` | `connection_id`, `slot_id`, `plan_sha256`, `manifest_sha256`, `raw_sha256`, `audit_sha256`, `completed_ns` del replay y usos `planned_uses` y `permitted_uses`. `audit_sha256` identifica la auditoría que el paquete de exportación conserva junto al descriptor. |
 | `t0_ns`, `t1_ns` | Límites monotónicos originales de los 30 s, en el arranque de `scope`. |
 | `features`, `rssi_mean` | `n` de filas admitidas, `mean` de amplitud LLTF52, `variance` poblacional y RSSI medio en dBm. |
 
-La referencia se sella en su mismo arranque después del fin de la ventana. Completar la auditoría y esperar la salida exitosa del sello antes de iniciar la primera ventana de comparación. El sello conserva el descriptor, su SHA-256 serializado, la marca monotónica de sellado y el SHA-256 del modelo. El comando entrega el SHA-256 del archivo de sello para anotarlo en el plan del bloque y suministrarlo después como verificación independiente. Cada ventana de comparación debe empezar después de la marca de sellado, compartir ámbito y pertenecer a una conexión y evidencia distintas de las de la referencia.
+La referencia se sella en su mismo arranque después de la última operación auditada de la conexión. Completar la exportación y esperar la salida exitosa del sello antes de iniciar la primera ventana de comparación. El sello conserva el descriptor, su SHA-256 serializado, la marca monotónica de sellado y el SHA-256 del modelo. El plan de cada conexión de comparación debe incorporar el SHA-256 exacto del sello antes de adquirir. El exportador y el comparador comprueban que cada ventana de comparación comienza después del sellado, comparte ámbito y pertenece a una conexión y evidencia distintas de las de la referencia.
 
 ## Comandos offline
 
-Desde la raíz del repositorio, sellar la referencia con el descriptor ya auditado.
+Desde la raíz del repositorio, exportar la conexión dedicada E. Proporcionar el SHA-256 del plan guardado antes de adquirir y el del manifiesto registrado al cerrar. Conservar el hash devuelto por el exportador en `sha_export_ref`.
+
+```bash
+.venv/bin/python -B tools/comparar_presencia_referencia_rx02.py export --purpose reference \
+  --source "$bundle_ref" "$sha_plan_ref" "$sha_manifest_ref" --output-new referencia-auditada.json
+```
+
+Sellar en el mismo arranque y registrar el SHA-256 devuelto en `sha_referencia` antes de cualquier ventana de comparación.
 
 ```bash
 .venv/bin/python -B tools/comparar_presencia_referencia_rx02.py seal-reference \
-  --window-file referencia-auditada.json --output-new sello-referencia.json
+  --window-file referencia-auditada.json --window-sha256 "$sha_export_ref" --output-new sello-referencia.json
 ```
 
-Para un bloque finalizado, suministrar el SHA-256 registrado al sellar. `ventanas-auditadas.json` es una lista de descriptores `comparison` con ambas condiciones. El ejecutor usa por defecto el modelo sellado del piloto, cuya ruta también puede indicarse mediante `--model-file`.
+Después de cerrar los dos pares, exportarlos en una sola operación con sus hashes y el sello. Registrar el hash devuelto en `sha_export_pares`.
+
+```bash
+.venv/bin/python -B tools/comparar_presencia_referencia_rx02.py export --purpose comparison \
+  --reference sello-referencia.json --reference-sha256 "$sha_referencia" \
+  --source "$bundle_es" "$sha_plan_es" "$sha_manifest_es" \
+  --source "$bundle_se" "$sha_plan_se" "$sha_manifest_se" --output-new ventanas-auditadas.json
+```
+
+El comparador verifica los hashes externos del sello y de la exportación y reconstruye los descriptores desde las auditorías incluidas. Usa por defecto el modelo sellado del piloto, cuya ruta también puede indicarse mediante `--model-file`.
 
 ```bash
 .venv/bin/python -B tools/comparar_presencia_referencia_rx02.py compare \
   --reference sello-referencia.json --reference-sha256 "$sha_referencia" \
-  --windows-file ventanas-auditadas.json --output-new comparacion.json
+  --windows-file ventanas-auditadas.json --windows-sha256 "$sha_export_pares" --output-new comparacion.json
 ```
 
-El informe conserva modelo, referencia, hashes de descriptores, rasgos de las ventanas, parámetros efectivos, predicciones y métricas por método, incluida la matriz de confusión con abstenciones. Las salidas usan creación exclusiva. Una referencia ausente, inválida, alterada, posterior o reutilizada bloquea la comparación con salida 2 y sin archivo de resultados. El ejecutor rechaza rutas reservadas de B03 y destinos de dispositivos.
+El informe conserva modelo, referencia, hashes de descriptores, rasgos de las ventanas, parámetros efectivos, predicciones y métricas por método, incluida la matriz de confusión con abstenciones. Las salidas usan creación exclusiva fuera de los bundles y del piloto original. Una referencia ausente, inválida, alterada, posterior o reutilizada bloquea la operación con salida 2. El ejecutor rechaza rutas reservadas de B03 y destinos de dispositivos.
 
 ## Comparación futura con datos independientes
 
@@ -51,12 +67,14 @@ El informe conserva modelo, referencia, hashes de descriptores, rasgos de las ve
 3. Ejecutar ambas reglas sobre los mismos rasgos de cada ventana admitida y reportar por bloque cobertura, sensibilidad, especificidad, falsos positivos y falsos negativos. Excluir la referencia de los denominadores. Registrar los bloques con referencia ausente o inválida y contar las ventanas de comparación elegibles de esos bloques como abstenciones de la candidata al resumir cobertura. Conservar las salidas del modelo congelado sobre esas mismas ventanas cuando corresponda al protocolo de comparación.
 4. Evaluar en los bloques nuevos la utilidad del recentrado y el efecto residual de la varianza. Cualquier cambio posterior de la receta requiere otra versión y datos independientes de los usados para decidirlo.
 
+Antes de la campaña física queda pendiente integrar en un ejecutor autorizado el contrato `capture_plan`, su recibo de USB, `source_request`, el permiso nuevo por conexión y su consumo. La agenda debe admitir una conexión de referencia de un solo slot E y las dos conexiones contrabalanceadas. Se deben sellar los planes prospectivos y registrar sus hashes fuera de los bundles. El exportador, el sello y el comparador son entradas offline. Las pruebas de PTY usan una agenda de fixture y no constituyen una prueba física de esa integración.
+
 ## Pruebas y alcance actual
 
-Pasaron 32 pruebas offline, incluidas seis específicas con valores inventados. Comprueban identidad exacta con la referencia base, traslación de media y RSSI, conservación de la rama de varianza, rechazo por ausencia, datos inválidos, integridad, cronología monotónica, solapamiento de fuentes y preservación de archivos por la CLI. Una prueba adicional de la CLI con el archivo congelado real y ventanas sintéticas confirmó la identidad exacta de parámetros y resultados al usar la referencia base. La ejecución no consultó B03, midió dispositivos ni tomó nuevas capturas.
+Pasaron 25 pruebas offline. Incluyen el recorrido exportación → sello → comparación con journals nativos de PTY propio e I/Q inventado en una referencia E y pares E→S y S→E. Verifican el rechazo de bruto alterado, paquete alterado, plan histórico, hash de sello incorrecto, cambio de uso y sellado tardío. Son comprobaciones de software. El modelo original conservó su SHA-256 y la evaluación B03 quedó fuera del recorrido.
 
 ```bash
 PYTHONPATH=src:tools:tests .venv/bin/python -B -m unittest -v \
-  test_rx02_presence_reference_candidate test_presence_offline.SyntheticHeadTests \
+  test_rx02_presence_reference_export test_rx02_presence_reference_candidate \
   test_presence_synthetic_pipeline test_rx02_presence_pilot
 ```

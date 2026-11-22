@@ -2,7 +2,6 @@
 from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 from io import StringIO
-import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -126,25 +125,15 @@ class ReferenceCandidateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'B03'):
             self.compare(sealed, windows)
 
-    def test_cli_seals_then_compares_and_preserves_inputs(self):
+    def test_cli_requires_native_export_package(self):
         with TemporaryDirectory(prefix='rx02-candidate-') as tmp, redirect_stderr(StringIO()), redirect_stdout(StringIO()):
             root = Path(tmp)
             reference_window = root/'ref.json'
-            targets, frozen = root/'windows.json', root/'model.json'
-            seal, report = root/'sealed.json', root/'report.json'
-            for path, data in ((reference_window, self.empty), (targets, self.windows), (frozen, self.model)):
-                write_new(path, data)
-            before = {p: digest(p) for p in (reference_window, targets, frozen)}
-            with (patch.object(cli, 'host_boot', return_value=SCOPE['host_boot_id']),
-                  patch.object(cli.time, 'monotonic_ns', return_value=SEALED_NS)):
-                self.assertEqual(cli.main(['seal-reference', '--window-file', str(reference_window),
-                                           '--output-new', str(seal)]), 0)
-            argv = ['compare', '--model-file', str(frozen), '--reference', str(seal),
-                    '--reference-sha256', digest(seal), '--windows-file', str(targets)]
-            self.assertEqual(cli.main([*argv, '--output-new', str(report)]), 0)
-            self.assertEqual(json.loads(report.read_bytes())['reference_sha256'], digest(seal))
-            self.assertEqual(cli.main([*argv, '--output-new', str(frozen)]), 2)
-            self.assertEqual(before, {p: digest(p) for p in before})
+            write_new(reference_window, self.empty)
+            self.assertEqual(cli.main(['seal-reference', '--window-file', str(reference_window),
+                                       '--window-sha256', digest(reference_window),
+                                       '--output-new', str(root/'rejected.json')]), 2)
             self.assertEqual(cli.main(['seal-reference', '--window-file', str(root/'B03'/'secret.json'),
+                                       '--window-sha256', '0'*64,
                                        '--output-new', str(root/'rejected.json')]), 2)
             self.assertFalse((root/'rejected.json').exists())

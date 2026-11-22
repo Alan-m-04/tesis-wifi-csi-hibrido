@@ -71,12 +71,14 @@ def seal_reference(window, *, host_boot_id, sealed_ns):
     require(host_boot_id == window['scope']['host_boot_id'], 'El sello requiere el arranque de la referencia')
     require(type(sealed_ns) is int and sealed_ns >= window['t1_ns'],
             'La referencia debe estar terminada antes de sellar')
+    completed_ns = window['source'].get('completed_ns', window['t1_ns'])
+    require(type(completed_ns) is int and window['t1_ns'] <= completed_ns <= sealed_ns,
+            'La evidencia de la referencia debe estar finalizada antes de sellar')
     return dict(schema=REFERENCE_SCHEMA, candidate=CANDIDATE, model_sha256=MODEL_SHA256,
                 sealed_ns=sealed_ns, window_sha256=serialized_hash(window), window=window)
 
 
-def compare(model, reference, reference_sha256, windows):
-    """Return paired frozen/candidate scores for audited windows and one prior seal."""
+def verify_reference(reference, reference_sha256):
     require(isinstance(reference, dict) and reference.get('schema') == REFERENCE_SCHEMA,
             'Falta una referencia vacía sellada')
     require(is_sha256(reference_sha256) and serialized_hash(reference) == reference_sha256,
@@ -86,6 +88,23 @@ def compare(model, reference, reference_sha256, windows):
     require(reference == seal_reference(empty, host_boot_id=empty['scope']['host_boot_id'],
                                          sealed_ns=reference.get('sealed_ns')),
             'El contenido de la referencia difiere del sello')
+    return empty
+
+
+def verify_comparison_window(window, reference):
+    validate_window(window, purpose='comparison')
+    empty = reference['window']
+    require(all(window['scope'][key] == empty['scope'][key] for key in SCOPE_FIELDS),
+            'La ventana y la referencia requieren el mismo bloque, montaje, receptor y arranque')
+    require(all(window['source'][key] != empty['source'][key] for key in ('connection_id', 'slot_id', *SOURCE_HASHES)),
+            'La referencia debe proceder de una conexión y evidencia independientes')
+    require(reference['sealed_ns'] < window['t0_ns'],
+            'La referencia debe estar sellada antes de comenzar cada ventana evaluada')
+
+
+def compare(model, reference, reference_sha256, windows):
+    """Return paired frozen/candidate scores for audited windows and one prior seal."""
+    empty = verify_reference(reference, reference_sha256)
     require(serialized_hash(model) == MODEL_SHA256 and model['status'] == 'frozen'
             and model['feature_contract'] == CONTRACT and model['edge_scope'] == empty['scope']['setup_sha256'],
             'Modelo congelado o montaje incompatible con la referencia')
@@ -93,14 +112,8 @@ def compare(model, reference, reference_sha256, windows):
 
     rows, targets, slots = [], [], set()
     for window in windows:
-        validate_window(window, purpose='comparison')
-        require(all(window['scope'][key] == empty['scope'][key] for key in SCOPE_FIELDS),
-                'La ventana y la referencia requieren el mismo bloque, montaje, receptor y arranque')
+        verify_comparison_window(window, reference)
         source = window['source']
-        require(all(source[key] != empty['source'][key] for key in ('connection_id', 'slot_id', *SOURCE_HASHES)),
-                'La referencia debe proceder de una conexión y evidencia independientes')
-        require(reference['sealed_ns'] < window['t0_ns'],
-                'La referencia debe estar sellada antes de comenzar cada ventana evaluada')
         require(source['slot_id'] not in slots, 'Ventana de comparación duplicada')
         slots.add(source['slot_id'])
         rows.append(dict(slot_id=source['slot_id'], connection_id=source['connection_id'],
