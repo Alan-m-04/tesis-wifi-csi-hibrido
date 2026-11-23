@@ -1,5 +1,5 @@
 """Single-producer, replay-only RX-02 operation for the localhost panel."""
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 from datetime import datetime, timezone
 from itertools import count
 import json
@@ -33,18 +33,19 @@ def journal_path(path):
 
 
 class ContinuousReplay:
-    def __init__(self, journal, source=events, *, result_seconds=RESULT_SECONDS):
+    def __init__(self, journal, source=events, *, result_seconds=RESULT_SECONDS, metadata=RUN_METADATA, repeat=True):
         self.journal = journal
         self.source = source
         self.result_seconds = result_seconds
+        self.metadata, self.repeat = metadata, repeat
         self.stop = Event()
         self.changed = Condition()
         self.generation = 0
-        self.status = dict(RUN_METADATA, state='starting')
+        self.status = dict(metadata, state='starting')
         self.exit_code = 0
 
     def publish(self, status, *, durable=True):
-        status = dict(status, **RUN_METADATA, utc=datetime.now(timezone.utc).isoformat(),
+        status = dict(status, **self.metadata, utc=datetime.now(timezone.utc).isoformat(),
                       host_ns=monotonic_ns())
         if durable:
             self.journal.write(json.dumps(status, ensure_ascii=False, allow_nan=False) + '\n')
@@ -60,7 +61,7 @@ class ContinuousReplay:
             raise Interrupted
 
     def window_status(self):
-        keys = ('cycle', 'connection', 'number', 't0', 't1', 'expected', 'received',
+        keys = ('cycle', 'connection', 'number', 't0', 't1', 'expected', 'minimum', 'received',
                 'start_host_ns', 'last_returned_ns')
         return {key: self.status[key] for key in keys if key in self.status}
 
@@ -71,8 +72,9 @@ class ContinuousReplay:
                    and len(identity) == 2 and all(self.status[k] == v for k, v in identity.items()))
         data = self.window_status() if matches else dict(identity, cycle=cycle)
         if kind == 'receiving':
+            data.update({key: event[key] for key in ('expected', 'minimum') if key in event})
             self.publish(dict(data, state='receiving', t0=event['t0'], t1=event['t1'],
-                              expected=event['expected'], received=0, start_host_ns=monotonic_ns()))
+                              received=0, start_host_ns=monotonic_ns()))
         elif kind == 'row':
             if not matches:
                 raise ValueError('Fila sin ventana activa')
@@ -82,44 +84,64 @@ class ContinuousReplay:
             data.update(received=event['received'], quality=event['quality'])
             if matches:
                 data['elapsed_ns'] = monotonic_ns() - data['start_host_ns']
-            if (kind == 'decision' and matches and event['received'] == data['expected']
-                    and event['quality']['admitted'] is True):
+            quality = event['quality']
+            if self.repeat:
+                usable = event['received'] == data.get('expected') and quality.get('admitted') is True
+            else:
+                usable = ('minimum' in data and event['received'] >= data['minimum']
+                          and quality.get('signal_ok') is True and quality.get('experimental_admission') is False)
+            if kind == 'decision' and matches and usable:
                 self.publish(dict(data, state='valid', slot=event['slot'], prediction=event['prediction'],
                                   valid_for_ms=round(self.result_seconds * 1000)))
             elif kind in ('no_decision', 'decision'):
-                quality = data['quality']
                 reason = 'result_not_admitted' if kind == 'decision' else quality['reason']
-                data['quality'] = dict(quality, reason=reason, admitted=False)
+                data['quality'] = self.failed_quality(reason, **{k: v for k, v in quality.items() if k != 'reason'})
                 self.publish(dict(data, state='no_decision'))
             else:
                 raise ValueError('Resultado sin ventana completa')
-            self.wait(self.result_seconds)
-            if self.status['state'] == 'valid':
-                self.publish(dict(state='starting', cycle=cycle), durable=False)
+            if self.repeat:
+                self.wait(self.result_seconds)
+                if self.status['state'] == 'valid':
+                    self.publish(dict(state='starting', cycle=cycle), durable=False)
 
     def run(self):
         reason = 'stop_requested'
+        failure = None
         try:
             self.publish(dict(state='starting'))
             for cycle in count(1):
                 self.wait(0)
                 seen = False
-                for event in self.source(wait=self.wait):
-                    self.wait(0)
-                    self.advance(event, cycle)
-                    seen = True
-                if self.status['state'] == 'receiving' or not seen:
+                with closing(self.source(wait=self.wait)) as source:
+                    for event in source:
+                        self.wait(0)
+                        self.advance(event, cycle)
+                        seen = True
+                incomplete = self.status['state'] == 'receiving' or not seen
+                if incomplete:
                     self.abstain('stream_incomplete')
+                if not self.repeat:
+                    if self.status['state'] == 'no_decision':
+                        self.exit_code = 2
+                        reason = 'source_suspended'
+                        # Close has already completed. Keep the loss visible before the HTTP stop.
+                        self.wait(self.result_seconds)
+                    else:
+                        reason = 'source_finished'
+                    break
+                if incomplete:
                     self.wait(self.result_seconds)
         except Interrupted:
             pass
         except Exception as exc:
             reason = 'service_error:' + type(exc).__name__
+            if not self.repeat and self.status['state'] != 'no_decision':
+                failure = 'acquisition_error'
             self.exit_code = 1
         finally:
             try:
-                if self.status['state'] == 'receiving':
-                    self.abstain('interrupted')
+                if self.status['state'] == 'receiving' or failure:
+                    self.abstain(failure or 'interrupted')
                 self.publish(dict(state='stopped', reason=reason))
             except OSError:
                 self.exit_code = 1
@@ -129,7 +151,11 @@ class ContinuousReplay:
         data = self.window_status() if self.status['state'] == 'receiving' else {}
         if 'start_host_ns' in data:
             data['elapsed_ns'] = monotonic_ns() - data['start_host_ns']
-        self.publish(dict(data, state='no_decision', quality=dict(reason=reason, admitted=False)))
+        self.publish(dict(data, state='no_decision', quality=self.failed_quality(reason)))
+
+    def failed_quality(self, reason, **quality):
+        fields = dict(admitted=False) if self.repeat else dict(signal_ok=False, experimental_admission=False)
+        return dict(quality, reason=reason, **fields)
 
     def updates(self):
         seen = -1
@@ -142,19 +168,21 @@ class ContinuousReplay:
                 return
 
 
-def run_panel(make_server, port, output):
+def run_panel(make_server, port, output, *, source=events, metadata=RUN_METADATA, repeat=True):
     previous = {}
     try:
         with ExitStack() as resources:
-            server = resources.enter_context(make_server(port, continuous=(build_page(), lambda: replay.updates())))
+            path = '/continuo-ajuste' if repeat else '/continuo-uart'
+            server = resources.enter_context(make_server(port,
+                continuous=(build_page(physical=not repeat), lambda: replay.updates()), continuous_path=path))
             output.parent.mkdir(parents=True, exist_ok=True)
             journal = resources.enter_context(output.open('x', encoding='utf-8'))
-            replay = ContinuousReplay(journal)
+            replay = ContinuousReplay(journal, source, metadata=metadata, repeat=repeat)
             server.timeout = 0.25
             server.daemon_threads = False
             worker = Thread(target=replay.run, name='rx02-replay')
             previous = {sig: signal.signal(sig, lambda *_: replay.stop.set()) for sig in (signal.SIGINT, signal.SIGTERM)}
-            print(f'Operación continua RX-02: http://127.0.0.1:{server.server_port}/continuo-ajuste',
+            print(f'Operación continua RX-02: http://127.0.0.1:{server.server_port}{path}',
                   f'PID {os.getpid()} · Registro {output}', sep='\n', flush=True)
             worker.start()
             try:
@@ -166,28 +194,32 @@ def run_panel(make_server, port, output):
     finally:
         for sig, handler in previous.items():
             signal.signal(sig, handler)
-    if replay.exit_code:
+    if replay.exit_code == 1:
         print('Operación detenida por un fallo: ' + replay.status['reason'], file=sys.stderr)
     return replay.exit_code
 
 
-def build_page():
-    return """<!doctype html>
+def build_page(*, physical=False):
+    path = 'continuo-uart' if physical else 'continuo-ajuste'
+    banner = 'ADQUISICIÓN UART · ENSAYO TÉCNICO' if physical else 'REPRODUCCIÓN DE DATOS DE AJUSTE'
+    description = ('Calidad de señal RX-02. Admisión experimental no aplicada.' if physical
+                   else 'F01 y B01-REC01 en bucle')
+    return f"""<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Operación continua RX-02 · reproducción</title>
+<title>Operación continua RX-02</title>
 <link rel="stylesheet" href="/panel.css">
 <script type="module" src="/continuo-ajuste.mjs"></script>
 </head>
-<body>
+<body data-endpoint="/api/{path}">
 <main>
   <h1>Piloto de presencia RX-02</h1>
   <section class="card pilot-block" aria-labelledby="titulo-continuo">
     <h2 id="titulo-continuo">Operación continua</h2>
-    <p class="notice"><strong>REPRODUCCIÓN DE DATOS DE AJUSTE</strong></p>
-    <p>F01 y B01-REC01 en bucle</p>
+    <p class="notice"><strong>{banner}</strong></p>
+    <p>{description}</p>
     <p id="status" class="state" role="status">iniciando</p>
     <p id="ventana" hidden></p>
     <p id="cobertura" hidden></p>

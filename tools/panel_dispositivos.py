@@ -23,7 +23,7 @@ def no_serial_open(event,args):
 
 
 def handler(collect=snapshot,replay_html=None,session_collect=read_sessions,*,adjustment_html=None,
-            adjustment_replay=None,continuous=None):
+            adjustment_replay=None,continuous=None,continuous_path='/continuo-ajuste'):
     class PanelHandler(BaseHTTPRequestHandler):
         timeout = 3 if continuous is not None else None
 
@@ -48,13 +48,13 @@ def handler(collect=snapshot,replay_html=None,session_collect=read_sessions,*,ad
             replay=self.path=='/replay'
             if continuous is not None:
                 page,updates=continuous
-                if self.path in ('/', '/continuo-ajuste'):
+                if self.path in ('/', continuous_path):
                     data=page;kind='text/html'
                 elif self.path=='/continuo-ajuste.mjs':
                     data=(ROOT/'src/operacion_continua_rx02.mjs').read_bytes();kind='text/javascript'
                 elif self.path=='/panel.css':
                     data=(ROOT/'src/device_panel.css').read_bytes();kind='text/css'
-                elif self.path=='/api/continuo-ajuste':
+                elif self.path=='/api'+continuous_path:
                     self.stream_adjustment(updates);return
                 else:self.send_error(404);return
             elif adjustment_replay is not None:
@@ -110,10 +110,10 @@ def handler(collect=snapshot,replay_html=None,session_collect=read_sessions,*,ad
 
 
 def make_server(port,collect=snapshot,replay_html=None,database_path=DEFAULT_DATABASE,*,adjustment_html=None,
-                adjustment_replay=None,continuous=None):
+                adjustment_replay=None,continuous=None,continuous_path='/continuo-ajuste'):
     return ThreadingHTTPServer(('127.0.0.1',port),handler(
         collect,replay_html,lambda:read_sessions(database_path),adjustment_html=adjustment_html,
-        adjustment_replay=adjustment_replay,continuous=continuous))
+        adjustment_replay=adjustment_replay,continuous=continuous,continuous_path=continuous_path))
 
 
 def main(argv=None):

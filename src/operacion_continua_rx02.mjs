@@ -12,13 +12,24 @@ const reasons = {evidence_missing: 'Faltan datos de origen.',
   stream_incomplete: 'El flujo terminó con datos insuficientes.',
   interrupted: 'La ventana se interrumpió antes de completarse.',
   stop_requested: 'Parada solicitada.',
+  source_finished: 'Ensayo técnico finalizado.',
+  source_suspended: 'Ensayo técnico suspendido por pérdida o calidad de señal.',
+  acquisition_error: 'La adquisición se interrumpió por un error.',
+  availability_lost: 'Se perdió la recepción CSI.',
+  availability_gap: 'Se detectó un hueco en la recepción CSI.',
+  initial_availability_timeout: 'No se confirmó el arranque y la recepción inicial.',
+  receive_coverage: 'La cobertura de recepción es insuficiente.',
+  io_error: 'El lector UART informó un error.',
+  reader_ended: 'El lector UART dejó de recibir datos.',
+  storage_error: 'Falló el almacenamiento de la adquisición.',
+  membership_mismatch: 'Las filas difieren de la ventana sellada.',
   journal_unavailable: 'El registro dejó de estar disponible.',
   disconnected: 'El tablero perdió la conexión con el servicio.',
   expired: 'Esperando una nueva ventana.'};
 
 export function attachContinuous(doc, connect, timers = globalThis) {
   const element = (id) => doc.getElementById(id);
-  const stream = connect('/api/continuo-ajuste');
+  const stream = connect(doc.body?.dataset.endpoint ?? '/api/continuo-ajuste');
   let expiry;
 
   function show(id, value) {
@@ -31,11 +42,12 @@ export function attachContinuous(doc, connect, timers = globalThis) {
     timers.clearTimeout(expiry);
     element('status').textContent = labels[event.state] ?? labels.no_decision;
     show('ventana', event.connection ? `Ciclo ${event.cycle} · ${event.connection} · Ventana ${event.number}` : '');
-    show('cobertura', Number.isInteger(event.received) ?
-      `${event.received}${event.expected === undefined ? '' : `/${event.expected}`} filas CSI` : '');
+    const count = event.minimum ? `${event.received} filas CSI (mínimo ${event.minimum})` :
+      `${event.received}${event.expected === undefined ? '' : `/${event.expected}`} filas CSI`;
+    show('cobertura', Number.isInteger(event.received) ? count : '');
     show('prediccion', '');
     const code = event.quality?.reason ?? event.reason;
-    show('motivo', code ? reasons[code] ?? 'Fallo del servicio.' : '');
+    show('motivo', code ? reasons[code] ?? reasons[code.split(':')[0]] ?? code : '');
 
     if (event.state === 'valid' && event.prediction) {
       const pred = event.prediction;

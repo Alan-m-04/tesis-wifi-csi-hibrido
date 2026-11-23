@@ -59,3 +59,15 @@ send('valid', decision);
 send('stopped', {reason: 'stop_requested'});
 unpredicted('detenido');
 assert(stream.closed);
+
+attachContinuous({body: {dataset: {endpoint: '/api/continuo-uart'}},
+  getElementById: (id) => elements[id]}, (route) => {
+  assert.equal(route, '/api/continuo-uart');
+  return stream;
+}, timers);
+send('receiving', {received: 130, minimum: 120});
+assert.match(elements.cobertura.textContent, /130 filas CSI.*mínimo 120/);
+send('valid', decision);
+send('no_decision', {quality: {reason: 'availability_lost:RX-02', signal_ok: false}});
+unpredicted('sin decisión');
+assert.match(elements.motivo.textContent, /Se perdió la recepción CSI/);
