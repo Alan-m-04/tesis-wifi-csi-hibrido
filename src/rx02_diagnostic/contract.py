@@ -21,6 +21,7 @@ VIEW_CONNECTION = 'RX02-DIAG-VISOR-240S-R1'
 VIEW_IDENTITY_REVISION = 'rx02-live-identity-2'
 CONTINUITY_CONNECTION = 'RX02-DIAG-CONT-180S-R1'
 CONTINUITY_DURATION_NS = 180_000_000_000
+CONTINUITY_POLICY = 'observe_csi_gaps_after_startup'
 RECEIVERS = {'RX-02': '5C93200689'}
 PORTS = {'RX-02': '/dev/serial/by-id/usb-1a86_USB_Single_Serial_5C93200689-if00'}
 UNUSED_RX = dict(receiver='RX-01', action='leave_connected_fixed_uart_unopened',
@@ -40,7 +41,8 @@ def validate_plan(plan, *, allow_physical=False, execution=False):
     connection = plan.get('connection_id')
     live = plan.get('live_view')
     historical = connection == HISTORICAL_CONNECTION and live is None
-    continuity = connection == CONTINUITY_CONNECTION and live is None
+    continuity = (connection == CONTINUITY_CONNECTION and live is None
+                  and plan.get('continuity_policy') == CONTINUITY_POLICY)
     viewer = (connection == VIEW_CONNECTION and isinstance(live, dict) and
               live.get('attempt_id') == VIEW_CONNECTION and live.get('identity_revision') == VIEW_IDENTITY_REVISION and
               plan.get('authorization_granted') is False and plan.get('review_state') == 'prepared_not_authorized')
@@ -55,6 +57,8 @@ def validate_plan(plan, *, allow_physical=False, execution=False):
             operator_confirmation=plan.get('unused_receiver',{}).get('operator_confirmation')) or
         plan['unused_receiver']['operator_confirmation'] not in ('PENDIENTE','confirmed_current')):
         raise ValueError('Diagnostic identity, no slots, fixed duration, exclusion and RX-01 disposition required')
+    if not continuity and 'continuity_policy' in plan:
+        raise ValueError('Gap observation is exclusive to the 180 s diagnostic')
     if execution:
         from controlled_capture import ENVIRONMENT_FIELDS
         if plan['execution_mode'] != 'physical_after_approval' or plan['unused_receiver']['operator_confirmation'] != 'confirmed_current':
@@ -106,6 +110,15 @@ class Rx02Presence(ExploratoryPresenceV4):
         if 'receiver' in data and data['receiver'] not in RECEIVERS:
             raise ValueError('Only the selected RX-02 may participate; no fallback')
         return super().apply(op, now_ns, **data)
+
+    def fail(self, reason, *, start=None, end=None, connection=True):
+        # Keep the original strict parser, startup gate and I/O stops. After
+        # startup these CSI transitions are observations in this diagnostic.
+        if (self.plan.get('continuity_policy') == CONTINUITY_POLICY and self.initial_available is not None
+                and reason in ('availability_lost:RX-02', 'availability_gap:RX-02', 'callback_gap:RX-02',
+                               'local_clock_discontinuity:RX-02', 'queue_drop_change:RX-02')):
+            return
+        return super().fail(reason, start=start, end=end, connection=connection)
 
     def validate_request(self, slot_id, last=False):
         window = super().validate_request(slot_id, last)

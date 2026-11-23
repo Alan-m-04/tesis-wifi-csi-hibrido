@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prepare a bounded RX-02 diagnostic; UART requires an explicit single grant."""
 import argparse
+from collections import Counter
 import hashlib
 import json
 from pathlib import Path
@@ -23,6 +24,67 @@ PLAN=PREPARATION/'plan.local.json'
 PREFLIGHT=PREPARATION/'preflight.json'
 CONTINUITY_PREFLIGHT = ROOT / 'results/local/preparacion-rx02-diag-cont-180s-r1/preflight.json'
 CONTINUITY_OUTPUT = ROOT / 'results/local/diagnostico-rx02-cont-180s-r1'
+
+
+def read_activity(records):
+    counts = Counter(record['op'] for record in records)
+    return dict(ticks=counts['tick'], chunks_with_bytes=counts['chunk'],
+                bytes_read=sum(record['data']['size'] for record in records if record['op'] == 'chunk'),
+                storage_checks=counts['storage_check'])
+
+
+def continuity_report(plan, state, events, operations, closing, receipt, endpoint):
+    """Describe CSI in original clock domains after manifest and replay verification."""
+    chunks = [record for record in operations if record['op'] == 'chunk']
+    rows = []
+    previous = None
+    for event in events:
+        if event['kind'] != 'line' or event['evidence']['kind'] != 'row':
+            continue
+        line = event['evidence']
+        row = dict(line=line['line_1based'], id=line['id'], rx_timestamp_us=line['local_timestamp'],
+                   queue_drops=line['queue_drops'], host_returned_ns=int(line['returned_ns']),
+                   host_processed_ns=event['now_ns'],
+                   first_chunk_seq=chunks[line['first_read_index']]['seq'],
+                   lf_chunk_seq=chunks[line['last_read_index']]['seq'],
+                   continuity_error=line['continuity_error'])
+        if previous is not None:
+            row.update(host_delta_ns=row['host_returned_ns'] - previous['host_returned_ns'],
+                       rx_delta_mod32_us=(row['rx_timestamp_us'] - previous['rx_timestamp_us']) % 2**32,
+                       id_delta=row['id'] - previous['id'],
+                       queue_drops_delta=row['queue_drops'] - previous['queue_drops'])
+        rows.append(row)
+        previous = row
+
+    threshold = plan['policy']['freshness_ns']
+    start = state['initial_available_ns']
+    end = closing[0]['now_ns'] if len(closing) == 1 else None
+    gaps = []
+    if start is not None and end is not None:
+        observed_rows = [row for row in rows if row['host_returned_ns'] <= end]
+        for left, right in zip(observed_rows, observed_rows[1:]):
+            if right['host_returned_ns'] < start or right['host_delta_ns'] <= threshold:
+                continue
+            activity = read_activity(operations[left['lf_chunk_seq'] + 1:right['lf_chunk_seq'] + 1])
+            gaps.append(dict(last_row_line=left['line'], resumed_row_line=right['line'],
+                             start_ns=left['host_returned_ns'], end_ns=right['host_returned_ns'],
+                             duration_ns=right['host_delta_ns'], resumed=True, read_activity=activity))
+        if observed_rows:
+            last = observed_rows[-1]
+            silence = end - last['host_returned_ns']
+            if silence > threshold:
+                activity = read_activity(operations[last['lf_chunk_seq'] + 1:closing[0]['seq']])
+                gaps.append(dict(last_row_line=last['line'], resumed_row_line=None,
+                                 start_ns=last['host_returned_ns'], end_ns=end, duration_ns=silence,
+                                 resumed=False, read_activity=activity))
+
+    return dict(observation_start_ns=start, observation_end_ns=end, gap_threshold_ns=threshold,
+                valid_rows=len(rows), rows_with_continuity_error=sum(bool(r['continuity_error']) for r in rows),
+                rows=rows, gaps=gaps, read_activity=read_activity(operations),
+                stop_operations=[r for r in operations if r['op'] in ('io_error', 'reader_ended', 'storage_error',
+                                                                     'interrupt', 'closing', 'closed')],
+                fatal=state['fatal'], close=dict(receipt=receipt, endpoint=endpoint),
+                experimental_admission=False)
 
 
 def diagnostic_report(directory):
@@ -51,6 +113,8 @@ def diagnostic_report(directory):
         diagnostic_ok=bool(sustained and closed and checks['identity_ok'] and checks['storage_ok']),
         quality_is_separate=True,no_campaign_replacement=True,windows_requested=False,
         permitted_uses=dict(calibration=False,training=False,production=False))
+    if p['connection_id'] == CONTINUITY_CONNECTION:
+        report['continuity'] = continuity_report(p, report['state'], events, operations, closing, receipt, endpoint)
     return report
 
 

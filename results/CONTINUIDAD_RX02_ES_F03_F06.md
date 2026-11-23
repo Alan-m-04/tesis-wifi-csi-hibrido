@@ -29,8 +29,8 @@ Pasaron 52 pruebas offline. El CLI de ES y SE completó ambos órdenes con PTY p
 ## Alcance para revisión de RX02-DIAG-CONT-180S-R1
 
 - **Una apertura de RX-02 durante 180 s nominales desde `opened`**, a 115200 baudios, USB directo por serie `5C93200689`. El plazo cubre el instante del fallo de ES, aproximadamente 151 s después de abrir. TX-01 alimentada por cargador y RX-01 desconectada. Mantener la geometría confirmada, el equipo y los cables fijos y al operador inmóvil en una posición declarada durante toda la escucha.
-- **Cero ventanas E/S, etiquetas, movimientos, reintentos y reaperturas.** La ruta es `diagnostic_only`, fuera de la campaña y de los modelos. Se conservan el requisito de READY y disponibilidad inicial en 10 s, la frescura de 1 s, la política de arranque, el parser estricto y los límites vigentes de persistencia y cierre. Un fallo termina el intento por la ruta nativa de cierre.
-- **Evidencia.** Bruto completo, journal con marcas de retorno y decisión, métricas de servicio, manifiesto, checkpoint y recibo de cierre. Después de una ejecución autorizada, esos registros permiten cotejar huecos entre LF, reloj RX, IDs, contadores, agrupación y actividad del bucle como en la tabla. Una sola escucha describe ese intervalo bajo las condiciones declaradas.
+- **Cero ventanas E/S, etiquetas, movimientos, reintentos y reaperturas.** La ruta es `diagnostic_only`, fuera de la campaña y de los modelos. Se conserva el requisito de READY y disponibilidad inicial en 10 s. Después del arranque, 1 s es el umbral descriptivo de los huecos en este diagnóstico. Se sigue leyendo tras superar ese umbral. Los saltos observados de ID, reloj o contador quedan anotados en las filas. Se mantienen el parser estricto, la parada por reinicio, desconexión o error de lectura y los límites de persistencia y cierre. El piloto conserva su watchdog y todos sus límites.
+- **Evidencia.** Bruto completo, journal con marcas de retorno y decisión, métricas de servicio, manifiesto, checkpoint y recibo de cierre. El auditor añade `continuity` con el recuento y detalle de filas válidas de perfil, ID, reloj RX y `queue_drops`, intervalos entre filas, huecos y reanudaciones, actividad de lectura y comprobante de cierre. Un hueco terminal se informa hasta el inicio del cierre, con la reanudación vacía. El contador de `tick` acredita actividad del bucle. Los bloques `chunk` acreditan lecturas con bytes. `experimental_admission=false` conserva el alcance diagnóstico, incluso si se completan los 180 s. Un fallo de persistencia puede dejar un bundle parcial conservado y sin manifiesto final.
 - **Preparación.** El plan se validó offline y el destino exclusivo es `results/local/diagnostico-rx02-cont-180s-r1`. La declaración actual del montaje, el preflight USB y una autorización nueva ligada al plan definitivo quedan pendientes. El UART permanece cerrado. [Plan de revisión](../config/diagnostico_continuidad_rx02_180s.review.json) · [Ruta existente de checkpoints](../tools/diagnostico_checkpoints_rx02.py)
 
 Para mostrar el alcance y el SHA-256 del plan de revisión desde la raíz del repositorio:
@@ -39,3 +39,13 @@ Para mostrar el alcance y el SHA-256 del plan de revisión desde la raíz del re
 .venv/bin/python -B tools/diagnostico_checkpoints_rx02.py \
   --plan config/diagnostico_continuidad_rx02_180s.review.json
 ```
+
+El preflight usa la copia local `results/local/preparacion-rx02-diag-cont-180s-r1/plan.local.json`. Completar las declaraciones actuales y registrar la desconexión de RX-01 en esa copia. El permiso queda pendiente. Desde la raíz del repositorio, ejecutar la consulta de metadatos:
+
+```bash
+.venv/bin/python -B tools/diagnostico_checkpoints_rx02.py \
+  --plan results/local/preparacion-rx02-diag-cont-180s-r1/plan.local.json \
+  --preflight-only
+```
+
+El preflight registra la identidad de RX-02 y el arranque del host en `preflight.json`. La consulta conserva el UART cerrado. Pasaron 54 pruebas offline. La prueba con PTY completó 180 s de reloj sintético con reanudaciones después de huecos de 2,2 s y 12,2 s, y un hueco terminal de 3,2 s. También se verificaron las paradas por desconexión, error de lectura y fallo de sincronización a disco. El preflight real y la adquisición quedan pendientes. [Pruebas](../tests/test_rx02_diagnostic.py)

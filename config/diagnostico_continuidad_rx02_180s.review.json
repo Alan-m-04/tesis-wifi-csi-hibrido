@@ -67,5 +67,6 @@
   "selection_revision": "rx02-continuity-selection-1",
   "future_partition": "diagnostic_only",
   "duration_ns": 180000000000,
+  "continuity_policy": "observe_csi_gaps_after_startup",
   "persistence_revision": "rx02-raw-sync-control-checkpoint-2"
 }
