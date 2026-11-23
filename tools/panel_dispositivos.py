@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Serve separate current-metadata and historical-replay pages on localhost."""
 import argparse
+from functools import partial
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -22,8 +23,10 @@ def no_serial_open(event,args):
 
 
 def handler(collect=snapshot,replay_html=None,session_collect=read_sessions,*,adjustment_html=None,
-            adjustment_replay=None):
+            adjustment_replay=None,continuous=None):
     class PanelHandler(BaseHTTPRequestHandler):
+        timeout = 3 if continuous is not None else None
+
         def stream_adjustment(self, events):
             self.send_response(200)
             self.send_header('Content-Type','text/event-stream; charset=utf-8')
@@ -35,7 +38,7 @@ def handler(collect=snapshot,replay_html=None,session_collect=read_sessions,*,ad
                     data=json.dumps(event,ensure_ascii=False,allow_nan=False)
                     self.wfile.write(f'data: {data}\n\n'.encode())
                 self.wfile.write(b'event: done\ndata: {}\n\n')
-            except (BrokenPipeError,ConnectionResetError):
+            except (BrokenPipeError,ConnectionResetError,TimeoutError):
                 return
 
         def do_GET(self):
@@ -43,7 +46,18 @@ def handler(collect=snapshot,replay_html=None,session_collect=read_sessions,*,ad
             if host not in (f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}'):
                 self.send_error(403,'Solo localhost');return
             replay=self.path=='/replay'
-            if adjustment_replay is not None:
+            if continuous is not None:
+                page,updates=continuous
+                if self.path in ('/', '/continuo-ajuste'):
+                    data=page;kind='text/html'
+                elif self.path=='/continuo-ajuste.mjs':
+                    data=(ROOT/'src/operacion_continua_rx02.mjs').read_bytes();kind='text/javascript'
+                elif self.path=='/panel.css':
+                    data=(ROOT/'src/device_panel.css').read_bytes();kind='text/css'
+                elif self.path=='/api/continuo-ajuste':
+                    self.stream_adjustment(updates);return
+                else:self.send_error(404);return
+            elif adjustment_replay is not None:
                 page,events=adjustment_replay
                 if self.path in ('/', '/reproduccion-ajuste'):
                     data=page;kind='text/html'
@@ -96,10 +110,10 @@ def handler(collect=snapshot,replay_html=None,session_collect=read_sessions,*,ad
 
 
 def make_server(port,collect=snapshot,replay_html=None,database_path=DEFAULT_DATABASE,*,adjustment_html=None,
-                adjustment_replay=None):
+                adjustment_replay=None,continuous=None):
     return ThreadingHTTPServer(('127.0.0.1',port),handler(
         collect,replay_html,lambda:read_sessions(database_path),adjustment_html=adjustment_html,
-        adjustment_replay=adjustment_replay))
+        adjustment_replay=adjustment_replay,continuous=continuous))
 
 
 def main(argv=None):
@@ -109,16 +123,26 @@ def main(argv=None):
     mode.add_argument('--snapshot',action='store_true',help='JSON de consulta única, sin servidor')
     mode.add_argument('--demo-ajuste',action='store_true',help='Mostrar el ajuste B01 y la validación B02 guardada')
     mode.add_argument('--replay-ajuste',action='store_true',help='Reproducir las ventanas de ajuste B01 a su ritmo original')
+    mode.add_argument('--continuo-ajuste',action='store_true',help='Reproducir B01 en bucle con registro local')
+    ap.add_argument('--registro',type=Path,help='JSONL nuevo para --continuo-ajuste')
     ap.add_argument('--database',type=Path,default=DEFAULT_DATABASE,help='SQLite derivado; solo lectura, nunca crea/importa')
     ap.add_argument('--sin-replay',action='store_true',help='Omitir la preparación C01/C03; consultar /sessions sin leer esos bundles')
     args=ap.parse_args(argv)
     if not 0<=args.port<=65535:ap.error('El puerto debe estar entre 0 y 65535')
+    if args.continuo_ajuste != (args.registro is not None):
+        ap.error('--registro es obligatorio y exclusivo de --continuo-ajuste')
     sys.addaudithook(no_serial_open)
     if args.snapshot:
         print(json.dumps(snapshot(),ensure_ascii=False,indent=2));return 0
     sys.addaudithook(replay_guard)
     try:
-        if args.replay_ajuste:
+        if args.continuo_ajuste:
+            from operacion_continua_rx02 import journal_path, run_panel
+            from replay_ajuste_rx02 import replay_guard as adjustment_guard
+            output=journal_path(args.registro)
+            sys.addaudithook(partial(adjustment_guard,output=output))
+            return run_panel(make_server,args.port,output)
+        elif args.replay_ajuste:
             from replay_ajuste_rx02 import build_page, events, replay_guard as adjustment_guard
             sys.addaudithook(adjustment_guard)
             server=make_server(args.port,adjustment_replay=(build_page(),events))

@@ -68,30 +68,24 @@ class ReplayTests(unittest.TestCase):
         _, batch = load_role('train', setup)
         reference = predict(model, batch)
         clock, started = Clock(), 0
-        play_window = replay.play_window
-
-        def with_clock(*args, **options):
-            return play_window(*args, **options, clock=lambda: clock.now, wait=clock.wait)
-
         final = []
-        with patch.object(replay, 'play_window', with_clock):
-            for event in replay.events():
-                if event['state'] == 'receiving':
-                    t0, started = int(event['t0']), clock.now
-                    self.assertEqual(int(event['t1']) - t0, replay.WINDOW_NS)
-                    self.assertEqual(event['expected'], 150)
-                    received = 0
-                elif event['state'] == 'row':
-                    received += 1
-                    self.assertEqual(event['received'], received)
-                    self.assertEqual(clock.now - started, int(event['returned_ns']) - t0)
-                else:
-                    self.assertEqual(event['state'], 'decision')
-                    self.assertEqual(received, 150)
-                    self.assertEqual(clock.now - started, replay.WINDOW_NS)
-                    final.append(event)
-                    continue
-                self.assertFalse({'prediction', 'declared', 'features'} & event.keys())
+        for event in replay.events(clock=lambda: clock.now, wait=clock.wait):
+            if event['state'] == 'receiving':
+                t0, started = int(event['t0']), clock.now
+                self.assertEqual(int(event['t1']) - t0, replay.WINDOW_NS)
+                self.assertEqual(event['expected'], 150)
+                received = 0
+            elif event['state'] == 'row':
+                received += 1
+                self.assertEqual(event['received'], received)
+                self.assertEqual(clock.now - started, int(event['returned_ns']) - t0)
+            else:
+                self.assertEqual(event['state'], 'decision')
+                self.assertEqual(received, 150)
+                self.assertEqual(clock.now - started, replay.WINDOW_NS)
+                final.append(event)
+                continue
+            self.assertFalse({'prediction', 'declared', 'features'} & event.keys())
         self.assertEqual(clock.now, 4 * replay.WINDOW_NS)
         for index, (live, full) in enumerate(zip(final, batch, strict=True)):
             self.assertEqual(live['slot'], full['slot_id'])

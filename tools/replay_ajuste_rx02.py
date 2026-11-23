@@ -19,7 +19,7 @@ WINDOW_NS = 30_000_000_000
 EVIDENCE_ERRORS = (OSError, ValueError, KeyError, TypeError, StopIteration)
 
 
-def replay_guard(event, args):
+def replay_guard(event, args, *, output=None):
     if event not in ('open', 'os.scandir', 'os.listdir') or not isinstance(args[0], (str, bytes, os.PathLike)):
         return
     path = Path(os.path.abspath(os.fsdecode(args[0]))).resolve()
@@ -27,6 +27,10 @@ def replay_guard(event, args):
         raise PermissionError('La reproducción de ajuste no abre dispositivos')
     work = pilot.ROOT / pilot.WORK
     if path.is_relative_to(pilot.ROOT / 'results/local'):
+        if path == output and event == 'open':
+            return
+        if event == 'open' and args[2] & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC):
+            raise PermissionError('La evidencia de ajuste es de solo lectura')
         allowed = {work / path for path in ('modelo-sellado.json', 'montaje-sellado.json',
                    f'enmiendas/{pilot.REC01}.json', 'correcciones-operador/RX02-PIL-F02.json')}
         if path not in allowed and not any(path.is_relative_to(work / 'bundles' / cid) for cid, _ in SLOTS):
@@ -78,11 +82,12 @@ def at(deadline, clock, wait):
 
 
 def play_window(raw, profile, evidence, offsets, refs, identity, predict, *,
-                admitted, model_intact, clock=monotonic_ns, wait=sleep):
+                admitted, model_intact, quality=None, clock=monotonic_ns, wait=sleep):
     window = evidence['state']['windows'][0]
     sid = window['id']
     frames = []
-    failed = False
+    invalid_rows = 0
+    quality = dict(quality or {}, source_admitted=admitted)
     started = clock()
     yield dict(identity, state='receiving', t0=str(window['T0_ns']), t1=str(window['T1_ns']),
                expected=len(refs))
@@ -91,22 +96,31 @@ def play_window(raw, profile, evidence, offsets, refs, identity, predict, *,
         try:
             frames.append(frame_from_reference(raw, ref, profile)[0])
         except EVIDENCE_ERRORS:
-            failed = True
+            invalid_rows += 1
         yield dict(identity, state='row', returned_ns=str(ref['returned_ns']), received=len(frames))
     at(started + WINDOW_NS, clock, wait)
-    if admitted and not failed and model_intact():
+    if not admitted:
+        reason = 'window_not_admitted'
+    elif invalid_rows:
+        reason = 'invalid_rows'
+    elif not model_intact():
+        reason = 'model_integrity'
+    else:
         extracted = extract_eligible_window(evidence, sid, frames)
         if extracted['feature_status'] == 'evaluable':
             features = extracted['features']
             rssi = fmean(int(frame['original_fields']['rssi']) for frame in frames)
             decision = predict(features, rssi)
             yield dict(identity, state='decision', slot=sid, features=features, received=len(frames),
-                       prediction=decision, declared=window['condition'])
+                       prediction=decision, declared=window['condition'], quality=dict(quality, admitted=True))
             return
-    yield dict(identity, state='no_decision', received=len(frames))
+        reason = 'features_not_evaluable'
+        quality['feature_reasons'] = extracted.get('reasons', [])
+    yield dict(identity, state='no_decision', received=len(frames),
+               quality=dict(quality, reason=reason, invalid_rows=invalid_rows, admitted=False))
 
 
-def events():
+def events(*, clock=monotonic_ns, wait=sleep):
     try:
         path, model, _ = frozen_model()
         classifier = frozen_classifier(model)
@@ -115,10 +129,12 @@ def events():
                       'Ventanas de ajuste distintas del modelo congelado')
         sources = {source['connection_id']: source for source in model['source_bundles']}
         pilot.require(set(sources) == {cid for cid, _ in SLOTS}, 'Conexiones de ajuste distintas')
-    except EVIDENCE_ERRORS:
+    except EVIDENCE_ERRORS as exc:
+        reason = 'evidence_missing' if isinstance(exc, FileNotFoundError) else 'model_or_evidence_invalid'
         for cid, order in SLOTS:
             for number in range(1, len(order) + 1):
-                yield dict(connection=cid, number=number, state='no_decision', received=0)
+                yield dict(connection=cid, number=number, state='no_decision', received=0,
+                           quality=dict(reason=reason))
         return
 
     def predict(features, rssi):
@@ -130,19 +146,23 @@ def events():
     for cid, order in SLOTS:
         try:
             raw, state, report = load_connection(cid, sources[cid], model)
-        except EVIDENCE_ERRORS:
-            report = None
+        except EVIDENCE_ERRORS as exc:
+            reason = 'evidence_missing' if isinstance(exc, FileNotFoundError) else 'evidence_invalid'
+            for number in range(1, len(order) + 1):
+                yield dict(connection=cid, number=number, state='no_decision', received=0,
+                           quality=dict(reason=reason))
+            continue
         for number, condition in enumerate(order, 1):
             identity = dict(connection=cid, number=number)
             try:
-                pilot.require(report is not None, 'Conexión sin evidencia íntegra')
                 result, evidence, offsets, refs = window_evidence(state, report, f'{cid}-{condition}')
                 admitted = (report['admitted'] and report['permitted_uses']['training']
                             and report['permitted_uses']['calibration'] and result['eligible'])
                 yield from play_window(raw, profile, evidence, offsets, refs, identity, predict,
-                                       admitted=admitted, model_intact=model_intact)
+                                       admitted=admitted, model_intact=model_intact, clock=clock, wait=wait,
+                                       quality={key: result[key] for key in ('reasons', 'bins_5s', 'max_gap_ns')})
             except EVIDENCE_ERRORS:
-                yield dict(identity, state='no_decision', received=0)
+                yield dict(identity, state='no_decision', received=0, quality=dict(reason='evidence_invalid'))
 
 
 def build_page():
