@@ -142,6 +142,19 @@ def seal_b02_recovery(setup, statement):
     return save(pilot.b02_recovery_path(), record)
 
 
+def seal_b03_recovery(setup, statement):
+    cid = pilot.B03_REC01
+    require_new(pilot.b03_recovery_path(), EVALUATION_STARTED, EVALUATION,
+                pilot.WORK / 'preparacion' / cid, pilot.WORK / 'bundles' / cid)
+    for prior in (pilot.F05, pilot.F06):
+        replayed = audit_bundle(pilot.owned(pilot.output(prior)), prior)
+        archived = pilot.read_exact(pilot.WORK / 'auditorias' / (prior + '.json'))
+        require(replayed == archived, 'El replay difiere de la auditoría de ' + prior)
+    record = pilot.b03_recovery_record(setup, statement, moment=datetime.now(timezone.utc),
+                                       boot=host_boot(), monotonic_ns=time.monotonic_ns())
+    return save(pilot.b03_recovery_path(), record)
+
+
 def prepare_f01():
     cid = pilot.F01
     require_new(pilot.f01_path(), receipt_path(cid), request_path(cid), grant_path(cid), pilot.output(cid))
@@ -181,6 +194,11 @@ def preflight(cid, setup, mount):
         amendment = pilot.read_b02_recovery_record(setup)
         pilot.validate_b02_recovery_context(amendment, previous, mount, now=datetime.now(timezone.utc),
                                             boot=host_boot(), monotonic_ns=time.monotonic_ns())
+    if cid == pilot.B03_REC01:
+        amendment = pilot.read_b03_recovery_record(setup)
+        require(previous == amendment['operational_predecessor'], 'Cambió el predecesor auditado de B03 REC01')
+        pilot.validate_b03_recovery_context(amendment, mount, now=datetime.now(timezone.utc),
+                                            boot=host_boot(), monotonic_ns=time.monotonic_ns())
     verify_serial_runtime()
     require(shutil.which('aplay'), 'Falta aplay para los avisos')
     boot = host_boot()
@@ -197,6 +215,8 @@ def preflight(cid, setup, mount):
         receipt['f01_preparation'] = prepared
     if amendment is not None:
         receipt['recovery_amendment'] = amendment
+    if cid == pilot.B03_REC01:
+        receipt['recorded_monotonic_ns'] = time.monotonic_ns()
     pilot.validate_receipt(cid, setup, receipt, current=True)
     check_prior_blocks(cid, receipt)
     require(shutil.disk_usage(ROOT).free >= STORAGE['initial_free_bytes'], 'Espacio inicial insuficiente')
@@ -252,13 +272,17 @@ def check_model_hash(record, expected):
     require(pilot.serialized_hash(record) == expected, 'El SHA-256 del modelo sellado no coincide')
 
 
-def open_reserve(model, validated):
-    ids = [cid for cid, row in pilot.assignments().items() if row['role'] == 'evaluation']
+def open_reserve(model, validated, setup):
+    amendment = pilot.read_b03_recovery_record(setup) if pilot.B03_REC01 in pilot.assignments() else None
+    ids = amendment['spec']['evaluation_connections'] if amendment else [pilot.F05, pilot.F06]
     require(all(pilot.owned(pilot.output(cid) / 'manifest.json').is_file() for cid in ids),
             'Faltan ambos bundles finalizados de la evaluación')
-    save(EVALUATION_STARTED, dict(schema=pilot.REVISION + '-reserve-opened',
+    record = dict(schema=pilot.REVISION + '-reserve-opened',
         model_sha256=pilot.serialized_hash(model), validation_sha256=pilot.serialized_hash(validated),
-        connections=ids))
+        connections=ids)
+    if amendment:
+        record['amendment_sha256'] = pilot.serialized_hash(amendment)
+    save(EVALUATION_STARTED, record)
 
 
 def model_stage(command, setup, expected=None):
@@ -275,7 +299,7 @@ def model_stage(command, setup, expected=None):
         return dict(save(VALIDATION, record), validation=record), 0
     require_new(EVALUATION_STARTED)
     validated = pilot.read_exact(VALIDATION)
-    record = evaluate(model, validated, setup, open_reserve=lambda: open_reserve(model, validated))
+    record = evaluate(model, validated, setup, open_reserve=lambda: open_reserve(model, validated, setup))
     return dict(save(EVALUATION, record), evaluation=record), 0
 
 
@@ -285,8 +309,8 @@ def main(argv=None):
     commands.add_parser('review')
     commands.add_parser('setup-template')
     commands.add_parser('prepare-f01')
-    seal = commands.add_parser('seal-b02-recovery')
-    seal.add_argument('--statement', required=True)
+    for name in ('seal-b02-recovery', 'seal-b03-recovery'):
+        commands.add_parser(name).add_argument('--statement', required=True)
     freeze = commands.add_parser('freeze-setup')
     freeze.add_argument('--setup-file', required=True, type=Path)
     for name in ('preflight', 'request', 'authorize', 'acquire', 'audit'):
@@ -328,6 +352,8 @@ def main(argv=None):
             setup = pilot.read_exact(SETUP)
             if args.command == 'seal-b02-recovery':
                 result = seal_b02_recovery(setup, args.statement)
+            elif args.command == 'seal-b03-recovery':
+                result = seal_b03_recovery(setup, args.statement)
             elif args.command == 'request':
                 result = create_request(args.id, setup)
             elif args.command == 'authorize':

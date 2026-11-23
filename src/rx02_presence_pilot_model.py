@@ -6,23 +6,19 @@ from statistics import fmean
 from ruview_presence_port import Anchor, CONTRACT, PresenceSpecialistPort, RUVIEW_COMMIT
 from rx02_presence_pilot_capture import audit_bundle
 import rx02_presence_pilot as pilot
-from rx02_presence_pilot import require, serialized_hash
+from rx02_presence_pilot import predecessor_link, require, serialized_hash
 
 
-def predecessor_link(report):
-    return {key: report[key] for key in
-            ('connection_id', 'manifest_sha256', 'closed_ns', 'host_boot_id', 'mount_instance')}
-
-
-def load_role(role, setup, *, disjoint_from=()):
+def load_role(role, setup, *, disjoint_from=(), include_features=True):
     """An explicit allowlist: bundles in a later role are never discovered here."""
     pilot.validate_setup(setup)
     scope = serialized_hash(setup)
     assignments = pilot.assignments()
-    selected = [cid for cid, item in assignments.items()
-                if item['role'] == role and cid not in (pilot.REC01, pilot.B02_REC01)]
+    selected = [cid for cid, item in assignments.items() if item['role'] == role and
+                cid not in (pilot.REC01, pilot.B02_REC01, pilot.B03_REC01)]
     amendment = None
     validation_amendment = None
+    evaluation_amendment = None
     if role == 'train' and scope == pilot.SEALED_SETUP_SHA256:
         require(pilot.REC01 in assignments and
                 pilot.owned(pilot.output(pilot.REC01) / 'manifest.json').is_file(), (
@@ -33,11 +29,14 @@ def load_role(role, setup, *, disjoint_from=()):
     if role == 'validation' and pilot.B02_REC01 in assignments:
         validation_amendment = pilot.read_b02_recovery_record(setup)
         selected = validation_amendment['spec']['validation_connections']
+    if role == 'evaluation' and pilot.B03_REC01 in assignments:
+        evaluation_amendment = pilot.read_b03_recovery_record(setup)
+        selected = evaluation_amendment['spec']['evaluation_connections']
     reports, records = [], []
     allowed = 'training' if role == 'train' else role
     for cid in selected:
         assignment = assignments[cid]
-        report = audit_bundle(pilot.owned(pilot.output(cid)), cid, include_features=True)
+        report = audit_bundle(pilot.owned(pilot.output(cid)), cid, include_features=include_features)
         require(report['evidence_type'] == 'physical_capture' and report['edge_scope'] == scope
                 and report['admitted'] and report['permitted_uses'][allowed]
                 and (role != 'train' or report['permitted_uses']['calibration']),
@@ -48,7 +47,11 @@ def load_role(role, setup, *, disjoint_from=()):
                         and source['mount_instance'] != x['mount_instance'] for x in disjoint_from),
                 'Bloques con arranque o montaje compartido')
         if reports:
-            expected = amendment['operational_predecessor'] if cid == pilot.REC01 else reports[-1]
+            expected = reports[-1]
+            if cid == pilot.REC01:
+                expected = amendment['operational_predecessor']
+            if cid == pilot.B03_REC01:
+                expected = evaluation_amendment['operational_predecessor']
             require(report['predecessor'] == expected
                     and source['host_boot_id'] == reports[-1]['host_boot_id']
                     and source['mount_instance'] == reports[-1]['mount_instance'], 'Cadena del día distinta')
@@ -57,11 +60,14 @@ def load_role(role, setup, *, disjoint_from=()):
             require(report['predecessor'] == expected, 'Predecesor inesperado')
             if validation_amendment:
                 require(source == validation_amendment['operational_predecessor'], 'F04 difiere de la evidencia sellada')
+            if evaluation_amendment:
+                require(source == evaluation_amendment['first_connection'], 'F05 difiere de la evidencia sellada')
         reports.append(source)
-        rows = report['features']
-        require([row['condition'] for row in rows] == assignment['order'], 'Falta el par completo en el orden fijado')
-        records.extend(dict(row, connection_id=cid) for row in rows)
-    require(len(reports) == 2 and len(records) == 4, 'Se requieren dos pares completos del día')
+        if include_features:
+            rows = report['features']
+            require([row['condition'] for row in rows] == assignment['order'], 'Falta el par completo en el orden fijado')
+            records.extend(dict(row, connection_id=cid) for row in rows)
+    require(len(reports) == 2 and (not include_features or len(records) == 4), 'Se requieren dos pares completos del día')
     return reports, records
 
 
@@ -149,14 +155,28 @@ def validation(model, setup):
 
 
 def evaluate(model, validated, setup, *, open_reserve):
-    require(model.get('status') == 'frozen' and validated == validation(model, setup),
-            'Evaluación reservada: se requiere el registro íntegro de validación del modelo sellado')
+    message = 'Evaluación reservada: se requiere el registro íntegro de validación del modelo sellado'
+    require(model.get('status') == 'frozen', message)
+    disjoint = model['source_bundles'] + validated['source_bundles']
+    amendment = pilot.read_b03_recovery_record(setup) if pilot.B03_REC01 in pilot.assignments() else None
+    if amendment:
+        require(serialized_hash(validated) == amendment['spec']['validation_sha256']
+                and serialized_hash(model) == amendment['spec']['model_sha256'],
+                'Modelo o validación distintos de la enmienda B03')
+        load_role('evaluation', setup, disjoint_from=disjoint, include_features=False)
+    require(validated == validation(model, setup), message)
     open_reserve()
-    sources, rows = load_role('evaluation', setup,
-                              disjoint_from=model['source_bundles'] + validated['source_bundles'])
-    return dict(schema=pilot.REVISION + '-evaluation', evidence_type='physical_capture',
+    sources, rows = load_role('evaluation', setup, disjoint_from=disjoint)
+    record = dict(schema=pilot.REVISION + '-evaluation', evidence_type='physical_capture',
                 model_sha256=serialized_hash(model), validation_sha256=serialized_hash(validated),
                 validation_target_met=validated['LLTF52_target_met'],
                 evaluation_blocks=1, evaluation_connections=2, source_bundles=sources,
                 scope='piloto de factibilidad en un único recinto y participante',
                 scores=predict(model, rows))
+    if amendment:
+        record.update(amendment_sha256=serialized_hash(amendment),
+                      attempts=[dict(connection_id=cid, admitted=cid != pilot.F06)
+                                for cid in (pilot.F05, pilot.F06, pilot.B03_REC01)],
+                      excluded_connection=dict(**amendment['operational_predecessor'],
+                                               reason=amendment['spec']['exclusion_reason']))
+    return record

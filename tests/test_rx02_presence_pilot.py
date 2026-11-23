@@ -47,6 +47,7 @@ class PilotEntry(fixture.OperatorFixture, unittest.TestCase):
         self.enterContext(patch.object(cli, 'require_terminal'))
         self.enterContext(patch.object(cli, 'datetime', Calendar))
         self.enterContext(patch.object(pilot, 'datetime', Calendar))
+        self.enterContext(patch.object(capture, 'datetime', Calendar))
         self.enterContext(patch('builtins.input', return_value='CONFIRMO'))
         self.enterContext(patch.object(pilot, 'verified_f01_practice',
             return_value=dict(order=['E', 'S'], operator_reported_audible_outside=True)))
@@ -92,7 +93,7 @@ class PilotEntry(fixture.OperatorFixture, unittest.TestCase):
 
             with (patch.object(r9_cli, 'operate', operator_ui),
                   patch.object(fixture, 'fixture_row', side_effect=toy_row)):
-                self.operate(session, mode=mode)
+                self.operate(session, mode=mode, condition='S' if cid == pilot.F06 else 'E')
 
         with ExitStack() as stack:
             for module in (cli, pilot):
@@ -108,6 +109,8 @@ class PilotEntry(fixture.OperatorFixture, unittest.TestCase):
             mount = pilot.F01_MOUNT if block == 'B01' else 'mount-' + block
             if block == 'B02':
                 mount = pilot.b02_recovery_spec()['mount_instance']
+            if block == 'B03':
+                mount = pilot.b03_recovery_spec()['mount_instance']
             cli.preflight(cid, self.setup, mount)
             with self.assertRaises(FileNotFoundError):
                 cli.acquire(cid, self.setup)
@@ -369,6 +372,102 @@ class PilotEntry(fixture.OperatorFixture, unittest.TestCase):
                        dict(monotonic_ns=300_000_000_399)):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 pilot.validate_b02_recovery_context(**dict(eligibility, **change))
+
+    def test_b03_supplement_binds_failed_f06_and_keeps_reserve_closed_until_admitted(self):
+        cid = pilot.B03_REC01
+        self.assertNotIn(cid, pilot.assignments())
+        first = self.simulate(pilot.F05)
+        rig = self.rig
+        failed = self.simulate(pilot.F06, mode='malformed_in', rig=rig)
+        self.assertTrue(first['admitted'])
+        self.assertFalse(failed['admitted'])
+        self.assertTrue(failed['checks']['close'])
+        frozen = dict(status='frozen', edge_scope=pilot.serialized_hash(self.setup),
+                      source_bundles=[dict(host_boot_id='boot-B01', mount_instance=pilot.F01_MOUNT)])
+        validated = dict(source_bundles=[dict(host_boot_id='boot-B02', mount_instance='mount-B02')],
+                         LLTF52_target_met=False)
+        model_path = self.root / 'modelo-sellado.json'
+        validation_path = self.root / 'validacion-interna.json'
+        cli.save(model_path, frozen)
+        cli.save(validation_path, validated)
+        spec = pilot.b03_recovery_spec()
+        spec.update(setup_sha256=frozen['edge_scope'], model_sha256=pilot.serialized_hash(frozen),
+                    validation_sha256=pilot.serialized_hash(validated), exclusion_reason=failed['fatal'],
+                    failed_gap_ns=failed['windows'][0]['max_gap_ns'],
+                    prior_manifests={r['connection_id']: r['manifest_sha256'] for r in (first, failed)},
+                    prior_audits={r['connection_id']: pilot.serialized_hash(r) for r in (first, failed)})
+        for report in (first, failed):
+            cli.save(self.root / 'auditorias' / (report['connection_id'] + '.json'), report)
+        earliest = failed['closed_ns'] + spec['minimum_inter_connection_ns']
+        mount = spec['mount_instance']
+
+        with (patch.object(pilot, 'b03_recovery_spec', return_value=spec),
+              patch.object(cli, 'MODEL', model_path), patch.object(cli, 'VALIDATION', validation_path),
+              patch.object(cli, 'host_boot', return_value='boot-B03'),
+              patch.object(pilot, 'host_boot', return_value='boot-B03'),
+              patch.object(model, 'validation', return_value=validated) as validate,
+              patch.object(model, 'predict', return_value={'fixture': True}) as predict):
+            with patch.object(cli.time, 'monotonic_ns', return_value=earliest - 1):
+                with self.assertRaisesRegex(ValueError, '300 s'):
+                    cli.seal_b03_recovery(self.setup, 'Aprobación sintética')
+            with patch.object(cli.time, 'monotonic_ns', return_value=earliest):
+                self.assertEqual(cli.main(['seal-b03-recovery', '--statement', 'Aprobación sintética']), 0)
+            amendment = pilot.read_b03_recovery_record(self.setup)
+            self.assertFalse(amendment['uart_authorization_granted'])
+            self.assertEqual(amendment['operational_predecessor'], pilot.predecessor_link(failed))
+            self.assertEqual(amendment['spec']['max_attempts'], 1)
+            self.assertEqual(pilot.assignments()[cid]['order'], ['S', 'E'])
+            with self.assertRaisesRegex(ValueError, 'evidencia previa'):
+                cli.seal_b03_recovery(self.setup, 'Aprobación duplicada')
+            with self.assertRaises(FileNotFoundError):
+                cli.model_stage('evaluate', self.setup, spec['model_sha256'])
+            validate.assert_not_called()
+            predict.assert_not_called()
+            self.assertFalse(cli.EVALUATION_STARTED.exists())
+            valid_context = dict(now=Calendar.instant, boot='boot-B03', monotonic_ns=earliest)
+            for change in (dict(now=datetime.fromisoformat('2026-11-24T05:00:00+00:00')),
+                           dict(boot='otro'), dict(monotonic_ns=earliest - 1)):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    pilot.validate_b03_recovery_context(amendment, mount, **dict(valid_context, **change))
+            with patch.object(cli.time, 'monotonic_ns', return_value=earliest):
+                with patch.object(cli, 'metadata_snapshot') as metadata:
+                    with self.assertRaisesRegex(ValueError, 'mismo día, montaje y arranque'):
+                        cli.preflight(cid, self.setup, 'otro montaje')
+                    metadata.assert_not_called()
+                with patch.object(cli, 'metadata_snapshot', return_value=dict(
+                        driver='cdc_acm', identity=dict(rig.identity, node_fingerprint=[0, 0, 0]))):
+                    with self.assertRaisesRegex(ValueError, 'Metadatos USB distintos'):
+                        cli.preflight(cid, self.setup, mount)
+            self.assertFalse(pilot.owned(cli.receipt_path(cid)).exists())
+            report = self.simulate(cid, rig=rig)
+            self.assertTrue(report['admitted'], report)
+            self.assertEqual(report['predecessor'], pilot.predecessor_link(failed))
+            request = pilot.read_exact(cli.request_path(cid))
+            self.assertEqual(request['amendment_sha256'], pilot.serialized_hash(amendment))
+            self.assertFalse(request['retry_allowed'] or request['reopen_allowed'])
+            with self.assertRaisesRegex(ValueError, 'evidencia previa'):
+                cli.acquire(cid, self.setup)
+
+            def reject_supplement(directory, connection_id, **options):
+                result = capture.audit_bundle(directory, connection_id, **options)
+                return dict(result, admitted=False) if connection_id == cid else result
+
+            with patch.object(model, 'audit_bundle', side_effect=reject_supplement):
+                with self.assertRaisesRegex(ValueError, 'sin admisión'):
+                    cli.model_stage('evaluate', self.setup, spec['model_sha256'])
+            self.assertFalse(cli.EVALUATION_STARTED.exists())
+            predict.assert_not_called()
+            record, code = cli.model_stage('evaluate', self.setup, spec['model_sha256'])
+            self.assertEqual(code, 0)
+            evaluated = record['evaluation']
+            self.assertEqual([a['admitted'] for a in evaluated['attempts']], [True, False, True])
+            self.assertEqual(evaluated['excluded_connection']['connection_id'], pilot.F06)
+            self.assertEqual([r['connection_id'] for r in predict.call_args.args[1]], [pilot.F05, pilot.F05, cid, cid])
+            self.assertEqual(pilot.read_exact(cli.EVALUATION_STARTED)['connections'], [pilot.F05, cid])
+            self.assertEqual(digest(model_path), spec['model_sha256'])
+            with patch.object(pilot, 'source_hashes', return_value={}):
+                with self.assertRaisesRegex(ValueError, 'fuentes'):
+                    pilot.read_b03_recovery_record(self.setup)
 
     def test_f01_preflight_prompts_for_actual_setup_and_binds_practice(self):
         Calendar.instant = datetime.fromisoformat('2026-11-21T18:00:00+00:00')

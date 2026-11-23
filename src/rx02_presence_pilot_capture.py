@@ -1,4 +1,5 @@
 """New pilot entry and admission audit on the frozen R9 acquisition primitives."""
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -152,6 +153,10 @@ class PilotSession(r9.DevrepSessionR9):
             self.guard.check()
             self.command('tick')
             require(not self.machine.fatal, 'Plazo vencido antes de abrir')
+            if physical and plan['connection_id'] == pilot.B03_REC01:
+                receipt = entry['receipt']
+                pilot.validate_b03_recovery_context(receipt['recovery_amendment'], receipt['mount_instance'],
+                    now=datetime.now(timezone.utc), boot=pilot.host_boot(), monotonic_ns=self.clock())
             endpoint.open()
             st = os.fstat(endpoint.serial.fileno())
             self.command('opened', receiver=RX, serial_configuration=endpoint.details(),
@@ -168,6 +173,8 @@ def validate_open_time(receipt, plan, now_ns):
     if previous is not None:
         require(now_ns >= previous['closed_ns'] + plan['schedule']['inter_connection_gap_ns'],
                 'Deben transcurrir 300 s desde el cierre anterior del mismo bloque')
+    if plan['connection_id'] == pilot.B03_REC01:
+        require(now_ns >= receipt['recorded_monotonic_ns'], 'Apertura anterior al preflight B03 REC01')
 
 
 def verify_manifest(root):
