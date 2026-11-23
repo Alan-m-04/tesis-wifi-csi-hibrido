@@ -21,14 +21,40 @@ def no_serial_open(event,args):
             raise PermissionError('El panel solo consulta metadatos; abrir UART está prohibido')
 
 
-def handler(collect=snapshot,replay_html=None,session_collect=read_sessions,*,adjustment_html=None):
+def handler(collect=snapshot,replay_html=None,session_collect=read_sessions,*,adjustment_html=None,
+            adjustment_replay=None):
     class PanelHandler(BaseHTTPRequestHandler):
+        def stream_adjustment(self, events):
+            self.send_response(200)
+            self.send_header('Content-Type','text/event-stream; charset=utf-8')
+            self.send_header('Cache-Control','no-store')
+            self.send_header('X-Content-Type-Options','nosniff')
+            self.end_headers()
+            try:
+                for event in events():
+                    data=json.dumps(event,ensure_ascii=False,allow_nan=False)
+                    self.wfile.write(f'data: {data}\n\n'.encode())
+                self.wfile.write(b'event: done\ndata: {}\n\n')
+            except (BrokenPipeError,ConnectionResetError):
+                return
+
         def do_GET(self):
             host=self.headers.get('Host','')
             if host not in (f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}'):
                 self.send_error(403,'Solo localhost');return
             replay=self.path=='/replay'
-            if adjustment_html is not None:
+            if adjustment_replay is not None:
+                page,events=adjustment_replay
+                if self.path in ('/', '/reproduccion-ajuste'):
+                    data=page;kind='text/html'
+                elif self.path=='/reproduccion-ajuste.mjs':
+                    data=(ROOT/'src/replay_ajuste_rx02.mjs').read_bytes();kind='text/javascript'
+                elif self.path=='/panel.css':
+                    data=(ROOT/'src/device_panel.css').read_bytes();kind='text/css'
+                elif self.path=='/api/reproduccion-ajuste':
+                    self.stream_adjustment(events);return
+                else:self.send_error(404);return
+            elif adjustment_html is not None:
                 if self.path in ('/', '/demo-ajuste'):
                     data=adjustment_html;kind='text/html'
                 elif self.path=='/panel.css':
@@ -69,9 +95,11 @@ def handler(collect=snapshot,replay_html=None,session_collect=read_sessions,*,ad
     return PanelHandler
 
 
-def make_server(port,collect=snapshot,replay_html=None,database_path=DEFAULT_DATABASE,*,adjustment_html=None):
+def make_server(port,collect=snapshot,replay_html=None,database_path=DEFAULT_DATABASE,*,adjustment_html=None,
+                adjustment_replay=None):
     return ThreadingHTTPServer(('127.0.0.1',port),handler(
-        collect,replay_html,lambda:read_sessions(database_path),adjustment_html=adjustment_html))
+        collect,replay_html,lambda:read_sessions(database_path),adjustment_html=adjustment_html,
+        adjustment_replay=adjustment_replay))
 
 
 def main(argv=None):
@@ -80,6 +108,7 @@ def main(argv=None):
     mode=ap.add_mutually_exclusive_group()
     mode.add_argument('--snapshot',action='store_true',help='JSON de consulta única, sin servidor')
     mode.add_argument('--demo-ajuste',action='store_true',help='Mostrar el ajuste B01 y la validación B02 guardada')
+    mode.add_argument('--replay-ajuste',action='store_true',help='Reproducir las ventanas de ajuste B01 a su ritmo original')
     ap.add_argument('--database',type=Path,default=DEFAULT_DATABASE,help='SQLite derivado; solo lectura, nunca crea/importa')
     ap.add_argument('--sin-replay',action='store_true',help='Omitir la preparación C01/C03; consultar /sessions sin leer esos bundles')
     args=ap.parse_args(argv)
@@ -89,7 +118,11 @@ def main(argv=None):
         print(json.dumps(snapshot(),ensure_ascii=False,indent=2));return 0
     sys.addaudithook(replay_guard)
     try:
-        if args.demo_ajuste:
+        if args.replay_ajuste:
+            from replay_ajuste_rx02 import build_page, events, replay_guard as adjustment_guard
+            sys.addaudithook(adjustment_guard)
+            server=make_server(args.port,adjustment_replay=(build_page(),events))
+        elif args.demo_ajuste:
             from demo_ajuste_rx02 import build_page
             server=make_server(args.port,adjustment_html=build_page())
         else:
@@ -97,7 +130,9 @@ def main(argv=None):
             server=make_server(args.port,replay_html=replay_html,database_path=args.database)
     except (OSError,ValueError) as exc:
         print('No se pudo iniciar el servidor localhost: '+str(exc),file=sys.stderr);return 1
-    if args.demo_ajuste:
+    if args.replay_ajuste:
+        print(f'Reproducción de datos de ajuste: http://127.0.0.1:{server.server_port}/reproduccion-ajuste',flush=True)
+    elif args.demo_ajuste:
         print(f'Piloto de presencia RX-02: http://127.0.0.1:{server.server_port}/demo-ajuste',flush=True)
     else:
         print(f'Panel de metadatos: http://127.0.0.1:{server.server_port}/\nSesiones SQLite: http://127.0.0.1:{server.server_port}/sessions\nReproducción histórica: '+

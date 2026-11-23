@@ -15,7 +15,7 @@ VALIDATION_SHA256 = '9d3b13440839f31b7dd20eef1b74c3147db3fdc0afa6ee93ba66571aa80
 CONDITIONS = {'E': 'Vacío (E)', 'S': 'Sentado (S)', 'abstain': 'Abstención'}
 
 
-def reproduce():
+def frozen_model():
     path = pilot.owned(pilot.WORK / 'modelo-sellado.json')
     model_bytes = path.read_bytes()
     pilot.require(sha256(model_bytes).hexdigest() == MODEL_SHA256, 'SHA-256 inicial del modelo distinto')
@@ -27,27 +27,35 @@ def reproduce():
     ids = [pilot.F01, pilot.REC01]
     pilot.require(pilot.read_recovery_record(setup)['spec']['fitting_connections'] == ids,
                   'La reproducción admite únicamente F01 y REC01')
+    return path, model, setup
+
+
+def frozen_classifier(model):
+    params = model['parameters'].copy()
+    if params['threshold'] is None:
+        params['threshold'] = math.inf
+    return PresenceSpecialistPort(**params)
+
+
+def predict_window(classifier, reference, features, rssi):
+    started = perf_counter_ns()
+    decision = classifier.infer(features['mean'], features['variance'])
+    elapsed = perf_counter_ns() - started
+    offset = (rssi - reference['threshold']) * reference['occupied_direction']
+    return dict(lltf52='S' if decision['value'] else 'E', rssi_dBm=rssi, inference_ns=elapsed,
+                rssi_reference='S' if offset > 0 else 'E' if offset < 0 else 'abstain')
+
+
+def reproduce():
+    path, model, setup = frozen_model()
     sources, windows = load_role('train', setup)
     pilot.require(sources == model['source_bundles']
                   and {w['slot_id'] for w in windows} == set(model['training_slots']),
                   'Las ventanas auditadas difieren del modelo sellado')
-    params = model['parameters'].copy()
-    if params['threshold'] is None:
-        params['threshold'] = math.inf
-    classifier = PresenceSpecialistPort(**params)
+    classifier = frozen_classifier(model)
     reference = model['rssi']
-    rows = []
-    for window in windows:
-        mean, variance = (window['features'][key] for key in ('mean', 'variance'))
-        started = perf_counter_ns()
-        decision = classifier.infer(mean, variance)
-        elapsed = perf_counter_ns() - started
-        rssi = window['rssi_mean']
-        offset = (rssi - reference['threshold']) * reference['occupied_direction']
-        rows.append(dict(slot=window['slot_id'], declared=window['condition'],
-                         lltf52='S' if decision['value'] else 'E', rssi_dBm=rssi,
-                         rssi_reference='S' if offset > 0 else 'E' if offset < 0 else 'abstain',
-                         inference_ns=elapsed))
+    rows = [dict(slot=w['slot_id'], declared=w['condition'],
+                 **predict_window(classifier, reference, w['features'], w['rssi_mean'])) for w in windows]
     pilot.require(digest(path) == MODEL_SHA256, 'SHA-256 del modelo distinto después de la inferencia')
     return rows, reference['threshold']
 
