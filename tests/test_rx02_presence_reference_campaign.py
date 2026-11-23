@@ -134,16 +134,16 @@ class CandidateCampaignTests(fixture.OperatorFixture, unittest.TestCase):
               patch.object(acquisition, 'operate', side_effect=conduct)):
             return self.block.acquire(stage, test_backend=backend)
 
-    def run_ref_cli_in_pty(self, *, declare):
-        self.prepare()
-        backend = self.use_rig()
-        with patch.object(campaign, 'metadata_snapshot', side_effect=self.metadata):
-            self.authorize('REF')
+    def run_cli_in_pty(self, stage, *, declare, start=0, lose_availability=False):
+        backend = self.use_rig(start=start)
+        with (patch.object(campaign, 'metadata_snapshot', side_effect=self.metadata),
+              patch.object(campaign.time, 'monotonic_ns', side_effect=self.rig.clock)):
+            self.authorize(stage)
 
-        slot = self.block.cid('REF') + '-E'
-        order = f'declare {slot} yes'.encode()
+        orders = [f'declare {self.block.cid(stage)}-{condition} yes'.encode()
+                  for condition in campaign.STAGES[stage][1]]
         transcript = bytearray()
-        submitted = False
+        submitted = set()
         steps = 0
         acquire, operate = campaign.Campaign.acquire, acquisition.operate
 
@@ -156,15 +156,18 @@ class CandidateCampaignTests(fixture.OperatorFixture, unittest.TestCase):
 
         def drive(session):
             def pause(_):
-                nonlocal submitted, steps
+                nonlocal steps
                 steps += 1
-                self.assertLess(steps, 1200)
+                self.assertLess(steps, 2200)
                 read_terminal()
-                if declare and not submitted and order in transcript:
-                    os.write(master, order + b'\r')
-                    submitted = True
+                if declare:
+                    for order in orders:
+                        if order not in submitted and order in transcript:
+                            os.write(master, order + b'\r')
+                            submitted.add(order)
                 self.rig.clock.advance(200_000_000)
-                if not session.read_loop_stopped and not session.machine.close_requested:
+                silence = lose_availability and orders[0] in transcript
+                if not silence and not session.read_loop_stopped and not session.machine.close_requested:
                     ident = self.rig.ident
                     self.rig.pair.fixture_write(fixture.fixture_row(ident, 100_000 + ident * 200_000))
                     self.rig.ident += 1
@@ -184,15 +187,18 @@ class CandidateCampaignTests(fixture.OperatorFixture, unittest.TestCase):
                   patch.object(acquisition, 'verify_serial_runtime', return_value=SimpleNamespace(__version__='3.5')),
                   patch.object(acquisition, 'operate', side_effect=drive),
                   patch.object(campaign, 'require_terminal', side_effect=require_terminal),
+                  patch.object(campaign.time, 'monotonic_ns', side_effect=self.rig.clock),
                   patch.object(campaign.Campaign, 'acquire', autospec=True,
                                side_effect=lambda block, stage: acquire(block, stage, test_backend=backend))):
-                status = cli.main(['--block', self.block.block_id, 'acquire', 'REF'])
+                status = cli.main(['--block', self.block.block_id, 'acquire', stage])
             read_terminal()
-        self.assertEqual(submitted, declare)
-        return status, transcript.decode('utf-8')
+        text = transcript.decode('utf-8')
+        self.assertEqual(submitted, set(orders) if declare else set(), terminal_screen(text))
+        return status, text
 
     def test_ref_cli_pty_preserves_instructions_and_saved_confirmation(self):
-        status, transcript = self.run_ref_cli_in_pty(declare=True)
+        self.prepare()
+        status, transcript = self.run_cli_in_pty('REF', declare=True)
         screen = terminal_screen(transcript)
         slot = self.block.cid('REF') + '-E'
         self.assertEqual(status, 0, screen)
@@ -229,7 +235,8 @@ class CandidateCampaignTests(fixture.OperatorFixture, unittest.TestCase):
         self.assertEqual(len(machine.windows), 1)
 
     def test_ref_cli_pty_reports_timeout_after_close(self):
-        status, transcript = self.run_ref_cli_in_pty(declare=False)
+        self.prepare()
+        status, transcript = self.run_cli_in_pty('REF', declare=False)
         screen = terminal_screen(transcript)
         self.assertEqual(status, 2, screen)
         self.assertIn('CIERRE FÍSICO COMPROBADO. Regresa al recinto y declara.', transcript)
@@ -252,6 +259,53 @@ class CandidateCampaignTests(fixture.OperatorFixture, unittest.TestCase):
         records = [json.loads(line) for line in (bundle / 'operations.jsonl').read_bytes().splitlines()]
         self.assertEqual(sum(r['op'] == 'request' for r in records), 1)
         self.assertFalse(any(r['op'] == 'declare' for r in records))
+
+    def prepare_through_ref(self):
+        self.prepare()
+        backend = self.use_rig()
+        with (patch.object(campaign, 'metadata_snapshot', side_effect=self.metadata),
+              patch.object(campaign.time, 'monotonic_ns', side_effect=self.rig.clock)):
+            self.authorize('REF')
+            reference = self.perform('REF', backend)
+            self.block.finalize_reference()
+        return reference['closed_ns'] + 300_000_000_000
+
+    def test_comparison_cli_pty_preserves_both_prompts_and_declarations(self):
+        start = self.prepare_through_ref()
+        for stage in ('ES', 'SE'):
+            status, transcript = self.run_cli_in_pty(stage, declare=True, start=start)
+            screen = terminal_screen(transcript)
+            self.assertEqual(status, 0, screen)
+            self.assertEqual(screen.count('CIERRE FÍSICO COMPROBADO.'), 1)
+            self.assertEqual(screen.count('Tiempo disponible al habilitar la declaración:'), 2)
+            self.assertIn('Tiempo restante para declarar:', transcript)
+            for condition in campaign.STAGES[stage][1]:
+                slot = f'{self.block.cid(stage)}-{condition}'
+                self.assertEqual(screen.count(f'declare {slot} yes'), 1)
+                self.assertIn(f'DECLARACIÓN GUARDADA: {slot}', screen)
+            reader = campaign.read_exact(self.block.bundle(stage) / 'close-receipt.json')
+            self.assertTrue(reader['selected_confirmed'] and reader['read_loop_stopped'])
+            start = reader['closed']['RX-02']['at_ns'] + 300_000_000_000
+
+    def test_comparison_cli_pty_preserves_prompt_on_availability_loss(self):
+        start = self.prepare_through_ref()
+        status, transcript = self.run_cli_in_pty('ES', declare=False, start=start, lose_availability=True)
+        screen = terminal_screen(transcript)
+        slot = self.block.cid('ES') + '-E'
+        self.assertEqual(status, 2, screen)
+        self.assertIn(f'declare {slot} yes', screen)
+        self.assertIn('ADQUISICIÓN DETENIDA', screen)
+        self.assertNotIn('PLAZO VENCIDO', screen)
+        self.assertNotIn('DECLARACIÓN GUARDADA', screen)
+        self.assertNotIn('CIERRE FÍSICO COMPROBADO.', screen)
+        bundle = self.block.bundle('ES')
+        state = campaign.read_exact(bundle / 'summary.json')['state']
+        self.assertEqual(state['fatal'], 'availability_lost:RX-02')
+        self.assertEqual(state['devrep_schedule']['failures'], [])
+        self.assertEqual(state['windows'][0]['label']['status'], 'pending')
+        self.assertEqual(len(state['windows']), 1)
+        receipt = campaign.read_exact(bundle / 'close-receipt.json')
+        self.assertTrue(receipt['selected_confirmed'] and receipt['read_loop_stopped'])
 
     def test_complete_block_has_one_reference_and_identical_comparison_membership(self):
         self.prepare()

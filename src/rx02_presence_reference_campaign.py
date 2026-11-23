@@ -31,11 +31,17 @@ LEGACY_SOURCES = {  # 6bbcf69, accepted only for offline replay of existing bloc
     'src/rx02_presence_reference_candidate.py': 'b8930a5b20c093f0a85312746163f892865ad7e47c00bf8a3633de87991f08ed',
     'tools/ejecutar_presencia_referencia_rx02.py': '40fb8d102247709bcee26b4a42c3b092d856486b68a631580f32e7894b9bedc5',
 }
+REFERENCE_PROMPT_SOURCES = {  # 842d52f, accepted only for offline replay.
+    **LEGACY_SOURCES,
+    'src/rx02_presence_reference_campaign.py': 'ff49ad8d3d8c1b7edfbb924d4866316f3c94ed403377191a9037efe2095ded8d',
+    'src/rx02_presence_reference_acquisition.py': '0a90b7a7d7505b6c73616fe3b0dc58dfbcc1f4458967e48468137e311fdd701e',
+    'src/rx02_presence_reference_export.py': '2b177d19a1d604170ffc9f9dceda7be822faf10d14477d898fdc748a392e080c',
+    'src/rx02_presence_reference_agenda.py': 'de4a8b87d69072fb91440c507013db411c0257264e130ec3fb1aaaba1706cf54',
+}
 
 
 def sources():
-    names = (*LEGACY_SOURCES, 'src/rx02_presence_reference_agenda.py')
-    return {name: digest(pilot.ROOT / name) for name in names}
+    return {name: digest(pilot.ROOT / name) for name in REFERENCE_PROMPT_SOURCES}
 
 
 def read_exact(path):
@@ -124,7 +130,8 @@ class Campaign:
     def block(self, *, current=False):
         block = read_exact(self.path('block.json'))
         scope = block['scope']
-        sources_match = block['sources'] == sources() or (not current and block['sources'] == LEGACY_SOURCES)
+        sources_match = block['sources'] == sources() or (
+            not current and block['sources'] in (LEGACY_SOURCES, REFERENCE_PROMPT_SOURCES))
         require(block['schema'] == SCHEMA and block['original_evaluation_closed'] is True
                 and candidate.has_text(block['original_close_statement']) and scope['block_id'] == self.block_id
                 and block['model_sha256'] == candidate.MODEL_SHA256

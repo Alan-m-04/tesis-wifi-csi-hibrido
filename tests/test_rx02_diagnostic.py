@@ -9,7 +9,8 @@ import unittest
 from unittest.mock import patch
 
 from test_presence_rx02 import Rig,boot,fixture_row
-from rx02_diagnostic.contract import validate_plan
+from presence_v4_journal import digest
+from rx02_diagnostic.contract import CONTINUITY_CONNECTION, CONTINUITY_DURATION_NS, validate_plan
 from rx02_diagnostic.checkpoint import CheckpointRx02Session,audit_checkpoint_rx02
 from presence_rx02 import validate_plan as historical_validate
 import sys
@@ -29,6 +30,11 @@ def current_plan():
     p['environment']={k:'Synthetic declared condition' for k in p['environment']}
     p['unused_receiver']['operator_confirmation']='confirmed_current'
     return p
+
+
+def continuity_plan(p):
+    return dict(p, connection_id=CONTINUITY_CONNECTION, partition_group=CONTINUITY_CONNECTION,
+                duration_ns=CONTINUITY_DURATION_NS)
 
 
 class DiagnosticTests(unittest.TestCase):
@@ -85,6 +91,51 @@ class DiagnosticTests(unittest.TestCase):
         p['environment']['occupancy']='changed'
         self.assertNotEqual(h,cli.condition_hash(p))
 
+    def test_continuity_review_is_offline_with_separate_identity_and_fixed_duration(self):
+        path = ROOT/'config/diagnostico_continuidad_rx02_180s.review.json'
+        with (patch.object(cli, 'preflight_rx02', side_effect=AssertionError('No metadata')),
+              patch.object(cli, 'ContinuitySession', side_effect=AssertionError('No UART')),
+              contextlib.redirect_stdout(io.StringIO()) as out):
+            self.assertEqual(cli.main(['--plan', str(path)]), 0)
+        report = json.loads(out.getvalue())
+        p = report['plan']
+        self.assertEqual(report['output_new'], str(cli.CONTINUITY_OUTPUT))
+        self.assertFalse(report['authorization_granted'] or report['physical_UART_opened'])
+        self.assertEqual(p['connection_id'], CONTINUITY_CONNECTION)
+        self.assertEqual(p['duration_ns'], CONTINUITY_DURATION_NS)
+        self.assertEqual(p['slots'], [])
+        for change in (dict(duration_ns=240_000_000_000), dict(live_view={}), dict(partition_group='ES')):
+            with self.assertRaises(ValueError):
+                validate_plan(dict(p, **change))
+
+    def test_continuity_preflight_binds_usb_and_boot_without_opening(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'plan.json'
+            receipt = Path(tmp)/'preflight.json'
+            output = Path(tmp)/'new-bundle'
+            identities = {'RX-02': {'serial': 'fixture'}}
+            metadata = {'identity': identities['RX-02'], 'devnum': '4'}
+            p = continuity_plan(current_plan())
+            path.write_text(json.dumps(p))
+            with (patch.object(cli, 'CONTINUITY_PREFLIGHT', receipt),
+                  patch.object(cli, 'CONTINUITY_OUTPUT', output),
+                  patch.object(cli, 'preflight_rx02', return_value=identities),
+                  patch.object(cli, 'metadata_snapshot', return_value=metadata),
+                  patch.object(cli, 'host_boot', return_value='boot-1') as boot,
+                  patch.object(cli, 'ContinuitySession', side_effect=AssertionError('No UART')),
+                  contextlib.redirect_stdout(io.StringIO())):
+                self.assertEqual(cli.main(['--plan', str(path), '--preflight-only']), 0)
+                saved = json.loads(receipt.read_text())
+                self.assertEqual(saved['continuity_metadata'], dict(host_boot_id='boot-1', usb=metadata))
+                p.update(authorization_granted=True, review_state='authorized_single_attempt')
+                path.write_text(json.dumps(p))
+                boot.return_value = 'boot-2'
+                with self.assertRaisesRegex(ValueError, 'Host boot or USB metadata changed'):
+                    cli.main(['--plan', str(path), '--execute-after-approval',
+                              '--authorization-reference', CONTINUITY_CONNECTION + ':' + digest(path),
+                              '--output-new', str(output)])
+                self.assertFalse(output.exists())
+
     def test_sustained_synthetic_connection_checkpoint_replay_and_close(self):
         rig=Rig();self.addCleanup(rig.dispose)
         rig.pair.fixture_write(boot('RX-02'))
@@ -122,7 +173,7 @@ class DiagnosticTests(unittest.TestCase):
     def test_original_watchdog_still_suspends_and_closes(self):
         rig=Rig();self.addCleanup(rig.dispose)
         rig.pair.fixture_write(boot('RX-02'))
-        with CheckpointRx02Session(rig.output,plan(),test_backend=rig.backend,clock=rig.clock) as s:
+        with CheckpointRx02Session(rig.output,continuity_plan(plan()),test_backend=rig.backend,clock=rig.clock) as s:
             s.step()
             for ident in range(4):
                 rig.clock.advance(200_000_000)

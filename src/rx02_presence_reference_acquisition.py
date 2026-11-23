@@ -129,39 +129,46 @@ class CandidateCoordinator(Coordinator):
              all(w['label']['status'] != 'pending' for w in machine.windows)))
 
 
-class ReferenceConsole(PilotConsole):
+class CandidateConsole(PilotConsole):
     """Keep actionable notices in terminal history and redraw only the live status."""
 
     def __init__(self, console, session, keyboard):
         super().__init__(console, session, keyboard)
-        self.declaration_announced = False
+        self.declarations_announced = set()
 
     def update(self, _):
         machine = self.session.machine
         if machine.fatal or not machine.windows:
             return super().update('')
-        window, = machine.windows
+        index = len(machine.windows) - 1
+        window = machine.windows[index]
         cue = declaration_signal(machine, window)
         if cue is None or cue['software_playback_ok'] is not True or window['label']['status'] != 'pending':
             return super().update('')
 
-        due = machine.initial_available + machine.plan['schedule']['label_due_offsets_ns'][0]
+        due = machine.initial_available + machine.plan['schedule']['label_due_offsets_ns'][index]
         remaining = max(0, due - self.session.clock()) // SECOND
-        if not self.declaration_announced:
-            slot = window['id']
-            self.message('CIERRE FÍSICO COMPROBADO. Regresa al recinto y declara.\n'
+        slot = window['id']
+        if slot not in self.declarations_announced:
+            action = ('Regresa al recinto y declara.' if window['condition'] == 'E'
+                      else 'Puedes dejar la postura y declarar.')
+            if window['last']:
+                action = 'CIERRE FÍSICO COMPROBADO. ' + action
+            self.message(f'{action}\n'
                          f'Tiempo disponible al habilitar la declaración: {remaining} s\n'
                          f'Orden completa si se cumplió: declare {slot} yes\n'
                          f'Orden completa ante duda: declare {slot} uncertain MOTIVO')
-            self.declaration_announced = True
+            self.declarations_announced.add(slot)
         self.base.update(f'{PROMPT_TEXT}\nTiempo restante para declarar: {remaining} s\n'
                          f'> {self.keyboard.text[-512:]}')
 
     def finish(self):
         machine = self.session.machine
-        if any(failure['reason'] in ('missing_declaration_by_deadline', 'late_declaration')
-               for failure in machine.admin_failures):
-            self.message(f"PLAZO VENCIDO. No quedó guardada la declaración de {machine.plan['slots'][0]['id']}.")
+        for failure in machine.admin_failures:
+            if failure['reason'] in ('missing_declaration_by_deadline', 'late_declaration'):
+                for window, offset in zip(machine.windows, machine.plan['schedule']['label_due_offsets_ns']):
+                    if window['label']['status'] == 'pending' and failure['at_ns'] > machine.initial_available + offset:
+                        self.message(f"PLAZO VENCIDO. No quedó guardada la declaración de {window['id']}.")
         if machine.fatal:
             self.message('ADQUISICIÓN DETENIDA. Conserva la evidencia sin relanzar.')
         self.base.update('')
@@ -179,8 +186,7 @@ def operate(session, commands=None, console=None, *, pause=time.sleep):
                 console = PromptConsole(sys.stdout.fileno())
                 cleanup.callback(console.close)
             feedback = FeedbackInput(commands, session, console)
-            reference = session.machine.plan['schedule_revision'] == REFERENCE_SCHEDULE_REVISION
-            display = (ReferenceConsole if reference else PilotConsole)(console, session, commands)
+            display = CandidateConsole(console, session, commands)
             display.message('Solicitudes automáticas. Escribe solo declare ID yes, declare ID uncertain MOTIVO o abort.')
             while not coordinator.done:
                 coordinator.poll()
@@ -200,11 +206,7 @@ def operate(session, commands=None, console=None, *, pause=time.sleep):
                 if feedback.eof:
                     coordinator.stop('operator_EOF; labels unconfirmed')
                 pause(.005)
-            if reference:
-                display.finish()
-            else:
-                display.update('')
-                display.drain()
+            display.finish()
         except KeyboardInterrupt:
             coordinator.stop('operator_keyboard_interrupt')
         except (OSError, ValueError) as exc:

@@ -10,12 +10,34 @@ import subprocess
 import sys
 from pathlib import Path
 from presence_v4_journal import V4Journal, digest, write_new
-from rx02_diagnostic.contract import RECEIVERS, ELIGIBILITY, HISTORICAL_CONNECTION, VIEW_CONNECTION, Rx02Presence
+from rx02_diagnostic.contract import (
+    CONTINUITY_CONNECTION, ELIGIBILITY, HISTORICAL_CONNECTION, RECEIVERS, VIEW_CONNECTION, Rx02Presence,
+)
 
 
-# These are the exact sources before the viewer acquired its own connection ID.
-_HISTORICAL_SOURCE_COMMIT = '74f8ff28905fbc7e04c71f1adfdea9b9ff211357'
-_VERSIONED_SOURCES = {'src/rx02_diagnostic/contract.py', 'src/rx02_diagnostic/journal.py'}
+# Archived source sets for diagnostic bundles written before the 180 s route.
+_BEFORE_VIEWER = '74f8ff28905fbc7e04c71f1adfdea9b9ff211357'
+_BEFORE_CONTINUITY = '842d52f88dc61c46f31723b9f5455652e3af7475'
+_ARCHIVED_SOURCE_COMMITS = {
+    HISTORICAL_CONNECTION: (_BEFORE_VIEWER, _BEFORE_CONTINUITY),
+    VIEW_CONNECTION: (_BEFORE_CONTINUITY,),
+}
+_VERSIONED_SOURCES = {'src/rx02_diagnostic/contract.py', 'src/rx02_diagnostic/journal.py',
+                      'tools/diagnostico_checkpoints_rx02.py'}
+
+
+def _matches_archived_sources(source_root, entries, commit):
+    for entry in entries:
+        try:
+            source = subprocess.check_output(
+                ['git', '-C', str(source_root), 'show', f"{commit}:{entry['path']}"],
+                stderr=subprocess.PIPE,
+            )
+        except (OSError, subprocess.CalledProcessError) as exc:
+            raise ValueError('Archived diagnostic sources are unavailable') from exc
+        if entry['bytes'] != len(source) or entry['sha256'] != hashlib.sha256(source).hexdigest():
+            return False
+    return True
 
 
 def verify_sources(source_root, entries, connection):
@@ -26,21 +48,12 @@ def verify_sources(source_root, entries, connection):
             mismatches.add(entry['path'])
     if not mismatches:
         return
-    if connection != HISTORICAL_CONNECTION or not mismatches <= _VERSIONED_SOURCES:
-        raise ValueError('Singleton source provenance differs: ' + ', '.join(sorted(mismatches)))
-    for entry in entries:
-        if entry['path'] not in _VERSIONED_SOURCES:
-            continue
-        # Match the whole archived pair. A mixed source revision is invalid.
-        try:
-            source = subprocess.check_output(
-                ['git', '-C', str(source_root), 'show', f"{_HISTORICAL_SOURCE_COMMIT}:{entry['path']}"],
-                stderr=subprocess.PIPE,
-            )
-        except (OSError, subprocess.CalledProcessError) as exc:
-            raise ValueError('Archived diagnostic sources are unavailable') from exc
-        if entry['bytes'] != len(source) or entry['sha256'] != hashlib.sha256(source).hexdigest():
-            raise ValueError('Archived diagnostic source differs: ' + entry['path'])
+    if mismatches <= _VERSIONED_SOURCES:
+        versioned = [entry for entry in entries if entry['path'] in _VERSIONED_SOURCES]
+        if any(_matches_archived_sources(source_root, versioned, commit)
+               for commit in _ARCHIVED_SOURCE_COMMITS.get(connection, ())):
+            return
+    raise ValueError('Singleton source provenance differs: ' + ', '.join(sorted(mismatches)))
 
 class Rx02Journal(V4Journal):
     def __init__(self, output, plan, *, allow_physical=False, evidence_type=None, extra_provenance=None,
@@ -160,9 +173,9 @@ def audit_rx02(directory):
         from presence_v4_uart import check_authorization
         reference = provenance.get('transport', {}).get('authorization_reference')
         check_authorization(reference)
-        if plan['connection_id'] == VIEW_CONNECTION:
+        if plan['connection_id'] in (VIEW_CONNECTION, CONTINUITY_CONNECTION):
             prefix, separator, sha = reference.partition(':')
-            if prefix != VIEW_CONNECTION or not separator or len(sha) != 64 or any(c not in '0123456789abcdef' for c in sha):
+            if prefix != plan['connection_id'] or not separator or len(sha) != 64 or any(c not in '0123456789abcdef' for c in sha):
                 raise ValueError('Authorization reference belongs to another diagnostic connection')
         authorization = json.loads((root/'authorization-consumed.json').read_text())
         if (authorization.get('reference') != reference or authorization.get('consumed') is not True or

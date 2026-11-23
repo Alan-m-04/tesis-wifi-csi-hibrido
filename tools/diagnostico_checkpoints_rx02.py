@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare a separate 240 s diagnostic; UART requires an explicit single grant."""
+"""Prepare a bounded RX-02 diagnostic; UART requires an explicit single grant."""
 import argparse
 import hashlib
 import json
@@ -10,16 +10,19 @@ import time
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
-from rx02_diagnostic.contract import validate_plan
+from rx02_diagnostic.contract import CONTINUITY_CONNECTION, validate_plan
 from rx02_diagnostic.uart import preflight_rx02
 from rx02_diagnostic.checkpoint import CheckpointRx02Session,audit_checkpoint_rx02
+from rx02_link_diagnostic_r2 import host_boot, metadata_snapshot
 from presence_rx02 import certify_rx02
-from presence_v4_journal import digest,write_new
+from presence_v4_journal import write_new
 
 PREPARATION=ROOT/'results/local/preparacion-rx02-diagnostico-checkpoints-r1'
 OUTPUT=ROOT/'results/local/diagnostico-checkpoints-rx02-r1'
 PLAN=PREPARATION/'plan.local.json'
 PREFLIGHT=PREPARATION/'preflight.json'
+CONTINUITY_PREFLIGHT = ROOT / 'results/local/preparacion-rx02-diag-cont-180s-r1/preflight.json'
+CONTINUITY_OUTPUT = ROOT / 'results/local/diagnostico-rx02-cont-180s-r1'
 
 
 def diagnostic_report(directory):
@@ -86,6 +89,27 @@ def condition_hash(plan):
     return hashlib.sha256(json.dumps(content,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 
 
+def continuity_metadata(identities):
+    boot = host_boot()
+    first = metadata_snapshot()
+    if first['identity'] != identities['RX-02'] or metadata_snapshot() != first or host_boot() != boot:
+        raise ValueError('USB metadata or host boot changed while checking continuity preflight')
+    return dict(host_boot_id=boot, usb=first)
+
+
+class ContinuitySession(CheckpointRx02Session):
+    def __init__(self, output, plan, *, metadata, authorization_reference):
+        self.approved_metadata = metadata
+        super().__init__(output, plan, authorization_reference=authorization_reference)
+
+    def command(self, op, **data):
+        if op == 'begin':
+            identities = {rx: endpoint.expected for rx, endpoint in self.endpoints.items()}
+            if continuity_metadata(identities) != self.approved_metadata:
+                raise ValueError('Host boot or USB metadata changed before UART opening')
+        return super().command(op, **data)
+
+
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--plan',type=Path,default=PLAN)
@@ -100,33 +124,48 @@ def main(argv=None):
         report=diagnostic_report(args.audit)
         print(json.dumps(report,ensure_ascii=False,indent=2))
         return int(not report['diagnostic']['diagnostic_ok'])
-    p=validate_plan(json.loads(args.plan.read_text()),allow_physical=True)
+    plan_bytes = args.plan.read_bytes()
+    plan_sha256 = hashlib.sha256(plan_bytes).hexdigest()
+    p=validate_plan(json.loads(plan_bytes),allow_physical=True)
+    continuity = p['connection_id'] == CONTINUITY_CONNECTION
+    output, preflight_path = (CONTINUITY_OUTPUT, CONTINUITY_PREFLIGHT) if continuity else (OUTPUT, PREFLIGHT)
     if not args.preflight_only and not args.execute_after_approval:
         print(json.dumps(dict(state='PREPARED_NOT_AUTHORIZED',physical_UART_opened=False,
-            authorization_granted=False,plan_sha256=digest(args.plan),output_new=str(OUTPUT),plan=p),indent=2))
+            authorization_granted=False,plan_sha256=plan_sha256,output_new=str(output),plan=p),indent=2))
         return 0
     validate_plan(p,allow_physical=True,execution=True)
     if args.preflight_only:
-        if PREFLIGHT.exists():
+        if preflight_path.exists():
             raise ValueError('Preflight evidence already exists; preserve it for review')
         report=dict(state='PREFLIGHT_METADATA_ONLY',physical_UART_opened=False,
-            plan_sha256=digest(args.plan),conditions_sha256=condition_hash(p),identities=preflight_rx02(p))
-        write_new(PREFLIGHT,report)
+            plan_sha256=plan_sha256,conditions_sha256=condition_hash(p),identities=preflight_rx02(p))
+        if continuity:
+            report['continuity_metadata'] = continuity_metadata(report['identities'])
+            preflight_path.parent.mkdir(parents=True, exist_ok=True)
+        write_new(preflight_path,report)
         print(json.dumps(report,indent=2))
         return 0
     if (p.get('authorization_granted') is not True or p.get('review_state')!='authorized_single_attempt' or
-        args.authorization_reference!='RX02-DIAG-CP-R1:'+digest(args.plan)):
+        args.authorization_reference!=p['connection_id']+':'+plan_sha256):
         raise ValueError('New explicit grant bound to this exact diagnostic plan required')
-    if args.output_new is None or args.output_new.resolve()!=OUTPUT or OUTPUT.exists():
+    if args.output_new is None or args.output_new.resolve()!=output or output.exists():
         raise ValueError('Only the fixed, still nonexistent diagnostic output is permitted; no retry')
-    preflight=json.loads(PREFLIGHT.read_text())
+    preflight=json.loads(preflight_path.read_text())
     # Grant fields may change after metadata preflight; identities are checked again now and by the session.
     if (preflight.get('state')!='PREFLIGHT_METADATA_ONLY' or preflight.get('physical_UART_opened') is not False or
         preflight.get('conditions_sha256')!=condition_hash(p) or preflight['identities']!=preflight_rx02(p)):
         raise ValueError('Preflight metadata changed; no UART opened')
-    with CheckpointRx02Session(OUTPUT,p,authorization_reference=args.authorization_reference) as session:
+    session_args = dict(authorization_reference=args.authorization_reference)
+    session_type = CheckpointRx02Session
+    if continuity:
+        metadata = preflight.get('continuity_metadata')
+        if metadata != continuity_metadata(preflight['identities']):
+            raise ValueError('Host boot or USB metadata changed; no UART opened')
+        session_type = ContinuitySession
+        session_args['metadata'] = metadata
+    with session_type(output,p,**session_args) as session:
         serve(session)
-    report=diagnostic_report(OUTPUT)
+    report=diagnostic_report(output)
     print(json.dumps(report,ensure_ascii=False,indent=2))
     return int(not report['diagnostic']['diagnostic_ok'])
 
