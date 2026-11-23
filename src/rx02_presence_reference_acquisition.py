@@ -1,24 +1,48 @@
 """Candidate-specific entry into the existing RX-02 reader and journal."""
 from contextlib import ExitStack
 import os
+from pathlib import Path
 import shutil
 import sys
 import threading
 import time
 
 from devrep_keyboard_prompt_v2 import KeyboardInput, PromptConsole, declaration_confirmation
+from devrep_operation_view import PROMPT_TEXT, SECOND
 from devrep_operator_interface_v2 import FeedbackInput
 from ejecutar_devrep_r8_n01 import require_terminal
 from piloto_presencia_rx02_prospectivo import PilotConsole
 from presence_v4_audio import RecordingNotifier
-from presence_v4_journal import write_new
+from presence_v4_journal import digest, write_new
 from presence_v4_uart import STORAGE, StorageGuard, UartEndpoint, audited_serial_type, revalidate, verify_serial_runtime
 from rx02_c03.uart import Rx02LaptopNotifier
 from rx02_devrep.coordinator import Coordinator
 import rx02_presence_pilot as pilot
 from rx02_presence_pilot import require
-from rx02_presence_pilot_capture import PilotCheckpointJournal, PilotJournal, PilotSession
+from rx02_presence_pilot_capture import (PilotCheckpointJournal, PilotJournal, PilotSession,
+                                         declaration_signal, provenance_for)
+from rx02_presence_reference_agenda import REFERENCE_SCHEDULE_REVISION, capture_presence
 from rx02_presence_reference_export import RX, validate_grant
+
+
+class CandidateJournal(PilotJournal):
+    def __init__(self, output, plan, transport, clock, *, physical):
+        self.machine = capture_presence(plan, physical=physical)
+        self.root = Path(output)
+        self.root.mkdir(parents=True, exist_ok=False)
+        self.raw, self.ops, self.seq = {}, None, 0
+        self.decision_clock = clock
+        self.last_command_applied = False
+        try:
+            plan_path = self.root / 'plan.json'
+            write_new(plan_path, plan)
+            provenance = provenance_for(plan, self.machine, transport['entry']['setup'], digest(plan_path))
+            write_new(self.root / 'provenance.json', dict(provenance, transport=transport))
+            self.raw[RX] = (self.root / 'rx-02.serial.log').open('xb')
+            self.ops = (self.root / 'operations.jsonl').open('x', encoding='utf-8')
+        except BaseException:
+            self.close_files()
+            raise
 
 
 class CandidateSession(PilotSession):
@@ -28,6 +52,8 @@ class CandidateSession(PilotSession):
         physical = test_backend is None
         require(plan['candidate_scope']['evidence_type'] == ('physical_capture' if physical else 'synthetic_fixture'),
                 'Transporte y tipo de evidencia incompatibles')
+        require(plan['candidate_purpose'] != 'reference' or plan['schedule_revision'] == REFERENCE_SCHEDULE_REVISION,
+                'La adquisición REF requiere la agenda prospectiva de una sola ventana')
         validate_grant(plan, plan_sha256, entry)
         if physical:
             require_terminal()
@@ -49,7 +75,7 @@ class CandidateSession(PilotSession):
                          initial_free_bytes_observed=initial_free, storage_policy=STORAGE, entry=entry,
                          pyserial_version=serial.__version__, electrical_behavior_verified=False,
                          installed_firmware_attested=False)
-        journal = PilotJournal(output, plan, transport, self.clock, physical=physical)
+        journal = CandidateJournal(output, plan, transport, self.clock, physical=physical)
         self.machine = journal.machine
         try:
             write_new(output / 'authorization-consumed.json', pilot.consumption(entry))
@@ -103,6 +129,45 @@ class CandidateCoordinator(Coordinator):
              all(w['label']['status'] != 'pending' for w in machine.windows)))
 
 
+class ReferenceConsole(PilotConsole):
+    """Keep actionable notices in terminal history and redraw only the live status."""
+
+    def __init__(self, console, session, keyboard):
+        super().__init__(console, session, keyboard)
+        self.declaration_announced = False
+
+    def update(self, _):
+        machine = self.session.machine
+        if machine.fatal or not machine.windows:
+            return super().update('')
+        window, = machine.windows
+        cue = declaration_signal(machine, window)
+        if cue is None or cue['software_playback_ok'] is not True or window['label']['status'] != 'pending':
+            return super().update('')
+
+        due = machine.initial_available + machine.plan['schedule']['label_due_offsets_ns'][0]
+        remaining = max(0, due - self.session.clock()) // SECOND
+        if not self.declaration_announced:
+            slot = window['id']
+            self.message('CIERRE FÍSICO COMPROBADO. Regresa al recinto y declara.\n'
+                         f'Tiempo disponible al habilitar la declaración: {remaining} s\n'
+                         f'Orden completa si se cumplió: declare {slot} yes\n'
+                         f'Orden completa ante duda: declare {slot} uncertain MOTIVO')
+            self.declaration_announced = True
+        self.base.update(f'{PROMPT_TEXT}\nTiempo restante para declarar: {remaining} s\n'
+                         f'> {self.keyboard.text[-512:]}')
+
+    def finish(self):
+        machine = self.session.machine
+        if any(failure['reason'] in ('missing_declaration_by_deadline', 'late_declaration')
+               for failure in machine.admin_failures):
+            self.message(f"PLAZO VENCIDO. No quedó guardada la declaración de {machine.plan['slots'][0]['id']}.")
+        if machine.fatal:
+            self.message('ADQUISICIÓN DETENIDA. Conserva la evidencia sin relanzar.')
+        self.base.update('')
+        self.drain()
+
+
 def operate(session, commands=None, console=None, *, pause=time.sleep):
     coordinator = CandidateCoordinator(session)
     with ExitStack() as cleanup:
@@ -114,7 +179,8 @@ def operate(session, commands=None, console=None, *, pause=time.sleep):
                 console = PromptConsole(sys.stdout.fileno())
                 cleanup.callback(console.close)
             feedback = FeedbackInput(commands, session, console)
-            display = PilotConsole(console, session, commands)
+            reference = session.machine.plan['schedule_revision'] == REFERENCE_SCHEDULE_REVISION
+            display = (ReferenceConsole if reference else PilotConsole)(console, session, commands)
             display.message('Solicitudes automáticas. Escribe solo declare ID yes, declare ID uncertain MOTIVO o abort.')
             while not coordinator.done:
                 coordinator.poll()
@@ -134,8 +200,11 @@ def operate(session, commands=None, console=None, *, pause=time.sleep):
                 if feedback.eof:
                     coordinator.stop('operator_EOF; labels unconfirmed')
                 pause(.005)
-            display.update('')
-            display.drain()
+            if reference:
+                display.finish()
+            else:
+                display.update('')
+                display.drain()
         except KeyboardInterrupt:
             coordinator.stop('operator_keyboard_interrupt')
         except (OSError, ValueError) as exc:

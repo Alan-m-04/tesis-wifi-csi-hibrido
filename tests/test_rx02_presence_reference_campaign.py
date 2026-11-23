@@ -1,25 +1,57 @@
 """Exercise the candidate executor on owned PTYs, with invented CSI and clocks."""
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
 import csv
 from datetime import datetime, timezone
+import fcntl
 from io import StringIO
 import json
+import os
 from pathlib import Path
+import pty
+import re
+import struct
+import sys
 from tempfile import TemporaryDirectory
+import termios
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from capture_csi import FIELDS
+from ejecutar_devrep_r8_n01 import require_terminal
 import ejecutar_presencia_referencia_rx02 as cli
 from presence_v4_journal import digest, write_new
 import rx02_presence_pilot as pilot
+from rx02_presence_pilot_capture import replay
 import rx02_presence_reference_acquisition as acquisition
+from rx02_presence_reference_agenda import REFERENCE_SCHEDULE_REVISION, capture_presence
 import rx02_presence_reference_campaign as campaign
 import rx02_presence_reference_candidate as candidate
 import test_devrep_r9_n01 as fixture
 from test_devrep_keyboard_prompt import MemoryConsole
 from test_presence_rx02 import PREFIX, Rig, boot
+
+
+def terminal_screen(transcript):
+    """Render the cursor and erase operations used by PromptConsole."""
+    lines = ['']
+    row = column = 0
+    for token in re.findall(r'\x1b\[1A|\x1b\[2K|[\r\n]|[^\x1b\r\n]+', transcript):
+        if token == '\x1b[1A':
+            row -= 1
+        elif token == '\x1b[2K':
+            lines[row] = ''
+        elif token == '\r':
+            column = 0
+        elif token == '\n':
+            row += 1
+            if row == len(lines):
+                lines.append('')
+        else:
+            line = lines[row].ljust(column)
+            lines[row] = line[:column] + token + line[column + len(token):]
+            column += len(token)
+    return '\n'.join(lines)
 
 
 class FixtureDate(datetime):
@@ -101,6 +133,125 @@ class CandidateCampaignTests(fixture.OperatorFixture, unittest.TestCase):
                     Serial=self.rig.backend['serial_type'], __version__='3.5')),
               patch.object(acquisition, 'operate', side_effect=conduct)):
             return self.block.acquire(stage, test_backend=backend)
+
+    def run_ref_cli_in_pty(self, *, declare):
+        self.prepare()
+        backend = self.use_rig()
+        with patch.object(campaign, 'metadata_snapshot', side_effect=self.metadata):
+            self.authorize('REF')
+
+        slot = self.block.cid('REF') + '-E'
+        order = f'declare {slot} yes'.encode()
+        transcript = bytearray()
+        submitted = False
+        steps = 0
+        acquire, operate = campaign.Campaign.acquire, acquisition.operate
+
+        def read_terminal():
+            while True:
+                try:
+                    transcript.extend(os.read(master, 8192))
+                except BlockingIOError:
+                    return
+
+        def drive(session):
+            def pause(_):
+                nonlocal submitted, steps
+                steps += 1
+                self.assertLess(steps, 1200)
+                read_terminal()
+                if declare and not submitted and order in transcript:
+                    os.write(master, order + b'\r')
+                    submitted = True
+                self.rig.clock.advance(200_000_000)
+                if not session.read_loop_stopped and not session.machine.close_requested:
+                    ident = self.rig.ident
+                    self.rig.pair.fixture_write(fixture.fixture_row(ident, 100_000 + ident * 200_000))
+                    self.rig.ident += 1
+
+            operate(session, pause=pause)
+
+        master, slave = pty.openpty()
+        with ExitStack() as cleanup:
+            cleanup.callback(os.close, slave)
+            cleanup.callback(os.close, master)
+            os.set_blocking(master, False)
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 40, 132, 0, 0))
+            stdin = cleanup.enter_context(os.fdopen(os.dup(slave), 'r', encoding='utf-8'))
+            output = cleanup.enter_context(os.fdopen(os.dup(slave), 'w', encoding='utf-8', buffering=1))
+            with (patch.object(sys, 'stdin', stdin), redirect_stdout(output), redirect_stderr(output),
+                  patch.object(campaign, 'metadata_snapshot', side_effect=self.metadata),
+                  patch.object(acquisition, 'verify_serial_runtime', return_value=SimpleNamespace(__version__='3.5')),
+                  patch.object(acquisition, 'operate', side_effect=drive),
+                  patch.object(campaign, 'require_terminal', side_effect=require_terminal),
+                  patch.object(campaign.Campaign, 'acquire', autospec=True,
+                               side_effect=lambda block, stage: acquire(block, stage, test_backend=backend))):
+                status = cli.main(['--block', self.block.block_id, 'acquire', 'REF'])
+            read_terminal()
+        self.assertEqual(submitted, declare)
+        return status, transcript.decode('utf-8')
+
+    def test_ref_cli_pty_preserves_instructions_and_saved_confirmation(self):
+        status, transcript = self.run_ref_cli_in_pty(declare=True)
+        screen = terminal_screen(transcript)
+        slot = self.block.cid('REF') + '-E'
+        self.assertEqual(status, 0, screen)
+        self.assertIn('CIERRE FÍSICO COMPROBADO. Regresa al recinto y declara.', screen)
+        self.assertIn(f'declare {slot} yes', screen)
+        self.assertRegex(screen, r'Tiempo disponible al habilitar la declaración: \d+ s')
+        self.assertRegex(transcript, r'Tiempo restante para declarar: \d+ s')
+        self.assertIn(f'DECLARACIÓN GUARDADA: {slot}', screen)
+        self.assertIn('fsync confirmado', screen)
+
+        bundle = self.block.bundle('REF')
+        plan = campaign.read_exact(bundle / 'plan.json')
+        self.assertEqual(plan['schedule_revision'], REFERENCE_SCHEDULE_REVISION)
+        for field in ('request_offsets_ns', 'T0_ranges_ns', 'label_due_offsets_ns'):
+            self.assertEqual(len(plan['schedule'][field]), 1)
+        ops = (bundle / 'operations.jsonl').read_bytes()
+        records = [json.loads(line) for line in ops.splitlines()]
+        self.assertEqual([r['data'] for r in records if r['op'] == 'request'], [dict(slot_id=slot, last=True)])
+        closed, = [r for r in records if r['op'] == 'closed']
+        declared, = [r for r in records if r['op'] == 'declare']
+        self.assertLess(closed['seq'], declared['seq'])
+        checkpoint = campaign.read_exact(bundle / 'checkpoint-status.json')
+        self.assertGreaterEqual(checkpoint['last_durable_seq'], declared['seq'])
+
+        machine = capture_presence(plan, physical=False)
+        replay(machine, (bundle / 'rx-02.serial.log').read_bytes(), ops)
+        self.assertLess(declared['now_ns'], machine.initial_available + plan['schedule']['label_due_offsets_ns'][0])
+        # Advance past the former second request and close deadlines on the replayed reducer.
+        machine.apply('tick', machine.initial_available + 430_000_000_000)
+        schedule = machine.summary()['devrep_schedule']
+        self.assertTrue(schedule['administrative_ok'] and schedule['complete'])
+        self.assertIsNone(machine.fatal)
+        self.assertEqual(schedule['failures'], [])
+        self.assertEqual(len(machine.windows), 1)
+
+    def test_ref_cli_pty_reports_timeout_after_close(self):
+        status, transcript = self.run_ref_cli_in_pty(declare=False)
+        screen = terminal_screen(transcript)
+        self.assertEqual(status, 2, screen)
+        self.assertIn('CIERRE FÍSICO COMPROBADO. Regresa al recinto y declara.', transcript)
+        self.assertIn('CIERRE FÍSICO COMPROBADO. Regresa al recinto y declara.', screen)
+        self.assertIn(f'declare {self.block.cid("REF")}-E yes', screen)
+        self.assertIn('PLAZO VENCIDO', screen)
+        self.assertNotIn('DECLARACIÓN GUARDADA', screen)
+
+        bundle = self.block.bundle('REF')
+        state = campaign.read_exact(bundle / 'summary.json')['state']
+        closed = campaign.read_exact(bundle / 'close-receipt.json')
+        self.assertTrue(closed['selected_confirmed'] and closed['read_loop_stopped'])
+        schedule = state['devrep_schedule']
+        failure, = schedule['failures']
+        self.assertEqual(failure['reason'], 'missing_declaration_by_deadline')
+        self.assertGreater(failure['at_ns'], state['closed']['RX-02']['at_ns'])
+        self.assertGreater(failure['at_ns'], schedule['anchor_ns'] + 210_000_000_000)
+        self.assertFalse(schedule['complete'])
+        self.assertEqual(state['windows'][0]['label']['status'], 'pending')
+        records = [json.loads(line) for line in (bundle / 'operations.jsonl').read_bytes().splitlines()]
+        self.assertEqual(sum(r['op'] == 'request' for r in records), 1)
+        self.assertFalse(any(r['op'] == 'declare' for r in records))
 
     def test_complete_block_has_one_reference_and_identical_comparison_membership(self):
         self.prepare()

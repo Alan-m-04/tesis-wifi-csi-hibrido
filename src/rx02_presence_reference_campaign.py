@@ -14,6 +14,7 @@ from rx02_link_diagnostic_r2 import host_boot, metadata_snapshot
 import rx02_presence_pilot as pilot
 from rx02_presence_pilot import require, serialized_hash
 import rx02_presence_reference_acquisition as acquisition
+from rx02_presence_reference_agenda import REFERENCE_SCHEDULE_REVISION
 import rx02_presence_reference_candidate as candidate
 import rx02_presence_reference_export as exporter
 
@@ -23,12 +24,17 @@ ORIGINAL = pilot.ROOT / pilot.WORK
 STAGES = {'REF': ('reference', ['E']), 'ES': ('comparison', ['E', 'S']), 'SE': ('comparison', ['S', 'E'])}
 PREDECESSOR = {'ES': 'REF', 'SE': 'ES'}
 SCHEMA = candidate.CANDIDATE + '-block'
+LEGACY_SOURCES = {  # 6bbcf69, accepted only for offline replay of existing blocks.
+    'src/rx02_presence_reference_campaign.py': 'dbe66196361d91a3ff135b6358327e72e57b3f86f65231e6202c28d077363350',
+    'src/rx02_presence_reference_acquisition.py': '9676fa312b5c30a5c135fb08e0d9e5435e63b37f08c9e14312d17047d2fe23bd',
+    'src/rx02_presence_reference_export.py': '4811105c4c6e4353d0e3eb7c550ec338d8a67d714b338d7993b728f577e2ee75',
+    'src/rx02_presence_reference_candidate.py': 'b8930a5b20c093f0a85312746163f892865ad7e47c00bf8a3633de87991f08ed',
+    'tools/ejecutar_presencia_referencia_rx02.py': '40fb8d102247709bcee26b4a42c3b092d856486b68a631580f32e7894b9bedc5',
+}
 
 
 def sources():
-    names = ('src/rx02_presence_reference_campaign.py', 'src/rx02_presence_reference_acquisition.py',
-             'src/rx02_presence_reference_export.py', 'src/rx02_presence_reference_candidate.py',
-             'tools/ejecutar_presencia_referencia_rx02.py')
+    names = (*LEGACY_SOURCES, 'src/rx02_presence_reference_agenda.py')
     return {name: digest(pilot.ROOT / name) for name in names}
 
 
@@ -118,10 +124,11 @@ class Campaign:
     def block(self, *, current=False):
         block = read_exact(self.path('block.json'))
         scope = block['scope']
+        sources_match = block['sources'] == sources() or (not current and block['sources'] == LEGACY_SOURCES)
         require(block['schema'] == SCHEMA and block['original_evaluation_closed'] is True
                 and candidate.has_text(block['original_close_statement']) and scope['block_id'] == self.block_id
                 and block['model_sha256'] == candidate.MODEL_SHA256
-                and scope['setup_sha256'] == serialized_hash(block['setup']) and block['sources'] == sources(),
+                and scope['setup_sha256'] == serialized_hash(block['setup']) and sources_match,
                 'Bloque candidato, cierre previo o fuentes inválidos')
         pilot.validate_setup(block['setup'])
         if current:
@@ -132,8 +139,13 @@ class Campaign:
     def source(self, stage):
         finished = read_exact(self.prep(stage, 'finalizacion.json'))
         plan_path = self.prep(stage, 'plan.json')
+        block = self.block()
+        plan = read_exact(plan_path)
+        if stage == 'REF':
+            require((plan['schedule_revision'] == REFERENCE_SCHEDULE_REVISION) == (block['sources'] != LEGACY_SOURCES),
+                    'La revisión de agenda REF difiere del bloque preparado')
         require(finished['connection_id'] == self.cid(stage) and finished['plan_sha256'] == digest(plan_path)
-                and read_exact(plan_path).get('campaign_block_sha256') == serialized_hash(self.block()),
+                and plan.get('campaign_block_sha256') == serialized_hash(block),
                 'Plan o finalización distintos del registro de adquisición')
         return self.bundle(stage), finished['plan_sha256'], finished['manifest_sha256']
 

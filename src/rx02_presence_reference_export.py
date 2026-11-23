@@ -9,8 +9,9 @@ from presence_v4_journal import digest
 from rx02_checkpoint_journal import policy_metadata
 import rx02_presence_pilot as pilot
 from rx02_presence_pilot import require, serialized_hash
-from rx02_presence_pilot_capture import (PilotPresence, preamble_audit, provenance_for, replay,
+from rx02_presence_pilot_capture import (preamble_audit, provenance_for, replay,
                                          verify_manifest, verify_tail, window_audit)
+from rx02_presence_reference_agenda import REFERENCE_SCHEDULE_REVISION, capture_presence, reference_schedule
 import rx02_presence_reference_candidate as candidate
 
 
@@ -24,7 +25,8 @@ def uses(purpose):
                 evaluation=purpose == 'comparison', production=False)
 
 
-def capture_plan(connection_id, scope, purpose, order, reference_sha256=None, *, block_sha256=None):
+def capture_plan(connection_id, scope, purpose, order, reference_sha256=None, *, block_sha256=None,
+                 legacy_reference=False):
     """Offline plan contract for the future campaign; no acquisition entry point."""
     require(re.fullmatch(r'RX02-CAND-[A-Z0-9-]+', connection_id) and not candidate.RESERVED.search(connection_id),
             'Se requiere un ID nuevo RX02-CAND de la campaña candidata')
@@ -49,6 +51,8 @@ def capture_plan(connection_id, scope, purpose, order, reference_sha256=None, *,
                 execution_mode='physical_after_approval' if physical else 'offline_only',
                 output_new=connection_id, review_state='candidate_campaign',
                 acquisition_executor_enabled=False, authorization_granted=False)
+    if purpose == 'reference' and not legacy_reference:
+        plan.update(schedule_revision=REFERENCE_SCHEDULE_REVISION, schedule=reference_schedule(plan['schedule']))
     if block_sha256 is not None:
         require(candidate.is_sha256(block_sha256), 'SHA-256 del bloque preparado inválido')
         plan['campaign_block_sha256'] = block_sha256
@@ -113,15 +117,17 @@ def audit_source(bundle, plan_sha256, manifest_sha256, purpose, reference_sha256
     require(plan.get('candidate_purpose') == purpose and plan.get('reference_sha256') == reference_sha256,
             'Uso original o vínculo al sello incompatibles con la exportación')
     scope = plan['candidate_scope']
+    revised_reference = plan['schedule_revision'] == REFERENCE_SCHEDULE_REVISION
     require(plan == capture_plan(plan['connection_id'], scope, purpose,
                                  [slot['condition'] for slot in plan['slots']], reference_sha256,
-                                 block_sha256=plan.get('campaign_block_sha256')),
+                                 block_sha256=plan.get('campaign_block_sha256'),
+                                 legacy_reference=not revised_reference),
             'El plan original difiere del contrato de captura de la candidata')
     verify_manifest(bundle)
     provenance = read_json(bundle / 'provenance.json')
     transport = provenance['transport']
     check_transport(bundle, plan, plan_sha256, transport)
-    machine = PilotPresence(plan, physical=scope['evidence_type'] == 'physical_capture')
+    machine = capture_presence(plan, physical=scope['evidence_type'] == 'physical_capture')
     require(provenance == dict(provenance_for(plan, machine, transport['entry']['setup'], plan_sha256),
                                transport=transport)
             and read_json(bundle / 'persistence-policy.json') == policy_metadata(plan_sha256),
@@ -145,12 +151,14 @@ def audit_source(bundle, plan_sha256, manifest_sha256, purpose, reference_sha256
                 (purpose == 'comparison' and previous is not None and openings
                  and openings[0] >= previous['closed_ns'] + plan['schedule']['inter_connection_gap_ns']),
                 'Falta el cierre previo o transcurrieron menos de 300 s antes de abrir')
+    schedule = state['devrep_schedule']
     checks = dict(preamble=preamble_audit(machine, state, raw)['admitted'], identity=native['identity_ok'],
                   storage=native['storage_ok'], close=machine.selected_closed() and state['closed'][RX]['reader_stopped'],
                   single_connection=(len(openings) == 1
                       and endpoint['open_attempts'] == endpoint['close_attempts'] == 1
                       and endpoint['is_open'] is False and runtime['startup_reader_stopped'] and runtime['retry_count'] == 0),
-                  schedule=state['devrep_schedule']['administrative_ok'] and len(state['windows']) == len(plan['slots'])
+                  schedule=schedule['administrative_ok'] and (not revised_reference or schedule['complete'])
+                      and len(state['windows']) == len(plan['slots'])
                       and [w['last'] for w in state['windows']] == [False]*(len(plan['slots'])-1)+[True],
                   windows=all(w['eligible'] for w in windows), no_fatal=state['fatal'] is None)
     failed = [key for key, ok in checks.items() if not ok]

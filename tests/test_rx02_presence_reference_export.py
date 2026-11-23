@@ -70,7 +70,9 @@ class NativeExportTests(fixture.OperatorFixture, unittest.TestCase):
         rig = self.rig
         rig.clock.advance(start_ns)
         cid = f'RX02-CAND-SYNTH-{suffix}'
-        plan = exporter.capture_plan(cid, self.scope, purpose, order, reference_sha)
+        # The historical fixture uses the pilot reducer. Campaign tests exercise the revised REF reducer.
+        plan = exporter.capture_plan(cid, self.scope, purpose, order, reference_sha,
+                                     legacy_reference=purpose == 'reference')
         bundle = self.root/cid
         receipt = dict(host_boot_id=self.scope['host_boot_id'], mount_instance=self.scope['mount_instance'],
                        plan_sha256=pilot.serialized_hash(plan), metadata=dict(identity=rig.identity))
