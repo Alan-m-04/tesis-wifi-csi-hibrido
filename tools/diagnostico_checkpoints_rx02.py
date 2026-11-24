@@ -11,7 +11,7 @@ import time
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
-from rx02_diagnostic.contract import CONTINUITY_CONNECTION, validate_plan
+from rx02_diagnostic.contract import CONTINUITY_CONNECTION, RF_CSI_CONNECTION, validate_plan
 from rx02_diagnostic.uart import preflight_rx02
 from rx02_diagnostic.checkpoint import CheckpointRx02Session,audit_checkpoint_rx02
 from rx02_link_diagnostic_r2 import host_boot, metadata_snapshot
@@ -113,7 +113,7 @@ def diagnostic_report(directory):
         diagnostic_ok=bool(sustained and closed and checks['identity_ok'] and checks['storage_ok']),
         quality_is_separate=True,no_campaign_replacement=True,windows_requested=False,
         permitted_uses=dict(calibration=False,training=False,production=False))
-    if p['connection_id'] == CONTINUITY_CONNECTION:
+    if p['connection_id'] in (CONTINUITY_CONNECTION, RF_CSI_CONNECTION):
         report['continuity'] = continuity_report(p, report['state'], events, operations, closing, receipt, endpoint)
     return report
 
@@ -191,6 +191,8 @@ def main(argv=None):
     plan_bytes = args.plan.read_bytes()
     plan_sha256 = hashlib.sha256(plan_bytes).hexdigest()
     p=validate_plan(json.loads(plan_bytes),allow_physical=True)
+    if p['connection_id'] == RF_CSI_CONNECTION:
+        raise ValueError('RF/CSI acquisition requires the coordinated runner')
     continuity = p['connection_id'] == CONTINUITY_CONNECTION
     output, preflight_path = (CONTINUITY_OUTPUT, CONTINUITY_PREFLIGHT) if continuity else (OUTPUT, PREFLIGHT)
     if not args.preflight_only and not args.execute_after_approval:

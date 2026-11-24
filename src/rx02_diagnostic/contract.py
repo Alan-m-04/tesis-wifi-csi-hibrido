@@ -20,6 +20,7 @@ HISTORICAL_CONNECTION = 'RX02-DIAG-CP-R1'
 VIEW_CONNECTION = 'RX02-DIAG-VISOR-240S-R1'
 VIEW_IDENTITY_REVISION = 'rx02-live-identity-2'
 CONTINUITY_CONNECTION = 'RX02-DIAG-CONT-180S-R1'
+RF_CSI_CONNECTION = 'RX02-DIAG-RF-CSI-180S-R1'
 CONTINUITY_DURATION_NS = 180_000_000_000
 CONTINUITY_POLICY = 'observe_csi_gaps_after_startup'
 RECEIVERS = {'RX-02': '5C93200689'}
@@ -41,7 +42,7 @@ def validate_plan(plan, *, allow_physical=False, execution=False):
     connection = plan.get('connection_id')
     live = plan.get('live_view')
     historical = connection == HISTORICAL_CONNECTION and live is None
-    continuity = (connection == CONTINUITY_CONNECTION and live is None
+    continuity = (connection in (CONTINUITY_CONNECTION, RF_CSI_CONNECTION) and live is None
                   and plan.get('continuity_policy') == CONTINUITY_POLICY)
     viewer = (connection == VIEW_CONNECTION and isinstance(live, dict) and
               live.get('attempt_id') == VIEW_CONNECTION and live.get('identity_revision') == VIEW_IDENTITY_REVISION and

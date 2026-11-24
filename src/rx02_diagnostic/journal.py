@@ -11,16 +11,19 @@ import sys
 from pathlib import Path
 from presence_v4_journal import V4Journal, digest, write_new
 from rx02_diagnostic.contract import (
-    CONTINUITY_CONNECTION, ELIGIBILITY, HISTORICAL_CONNECTION, RECEIVERS, VIEW_CONNECTION, Rx02Presence,
+    CONTINUITY_CONNECTION, ELIGIBILITY, HISTORICAL_CONNECTION, RECEIVERS, RF_CSI_CONNECTION, VIEW_CONNECTION,
+    Rx02Presence,
 )
 
 
 # Archived source sets for diagnostic bundles written before the 180 s route.
 _BEFORE_VIEWER = '74f8ff28905fbc7e04c71f1adfdea9b9ff211357'
 _BEFORE_CONTINUITY = '842d52f88dc61c46f31723b9f5455652e3af7475'
+_BEFORE_RF_CSI = 'fded96b77b0b536e46091feff48646924d53282f'
 _ARCHIVED_SOURCE_COMMITS = {
     HISTORICAL_CONNECTION: (_BEFORE_VIEWER, _BEFORE_CONTINUITY),
     VIEW_CONNECTION: (_BEFORE_CONTINUITY,),
+    CONTINUITY_CONNECTION: (_BEFORE_RF_CSI,),
 }
 _VERSIONED_SOURCES = {'src/rx02_diagnostic/contract.py', 'src/rx02_diagnostic/journal.py',
                       'tools/diagnostico_checkpoints_rx02.py'}
@@ -173,7 +176,7 @@ def audit_rx02(directory):
         from presence_v4_uart import check_authorization
         reference = provenance.get('transport', {}).get('authorization_reference')
         check_authorization(reference)
-        if plan['connection_id'] in (VIEW_CONNECTION, CONTINUITY_CONNECTION):
+        if plan['connection_id'] in (VIEW_CONNECTION, CONTINUITY_CONNECTION, RF_CSI_CONNECTION):
             prefix, separator, sha = reference.partition(':')
             if prefix != plan['connection_id'] or not separator or len(sha) != 64 or any(c not in '0123456789abcdef' for c in sha):
                 raise ValueError('Authorization reference belongs to another diagnostic connection')
