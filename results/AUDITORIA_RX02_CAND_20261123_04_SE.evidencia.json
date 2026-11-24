@@ -1,0 +1,1217 @@
+{
+  "block": "20261123-04",
+  "preserved_files_sha256": {
+    "results/local/campana-presencia-rx02-candidata/20261123-04/block.json": "29a31d74ef42e6b802b5365c14a1584a2c1ec88cb6fc88d3b719efe2d3cfb7fa",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-ES/audio/0-establish_condition.wav": "a466db13270ed2c054d0d9812e0387939a461aa195bd1945c6507585bbc426a7",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-ES/audio/1-window_finished_connection_open.wav": "e3cce4eeab2f906735116e0ea1dd6534db30a46a261910bc3b26e124b9c479c2",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-ES/audio/2-establish_condition.wav": "a466db13270ed2c054d0d9812e0387939a461aa195bd1945c6507585bbc426a7",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-ES/audio/3-window_finished_connection_open.wav": "e3cce4eeab2f906735116e0ea1dd6534db30a46a261910bc3b26e124b9c479c2",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-ES/audio/4-selected_port_closed_confirmed.wav": "946f57137fabdedf4a057791843830fc3790b72b9df6df32d9d628ea2c00964d",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-ES/authorization-consumed.json": "42558d839f1e525478c1c6eef16669621b60ae87539e29a3e4d53dcbb31c0d6c",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-ES/checkpoint-status.json": "a5ff7cc538719ce9f20a265956c481365aa318220cf0a32b3600b0e7b85df2da",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-ES/close-receipt.json": "d2880c7da109d48694726ae2af61ea75b8f9a7df815d8242f4ed0c7c2c633fbd",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-ES/events.json": "b1f92beb3672a4b49062ac19bb148ed194f25ae8f735aba6d2ec598a44b53353",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-ES/manifest.json": "ac454ba0b1626662c6e682cff9ac4ae9ef485efdbd519b1783c2757726ce5975",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-ES/operations.jsonl": "057717925e81689e60915424503d01cb822cb1f768dd528f4b013d151ff89d9f",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-ES/persistence-policy.json": "70cb76f4b02cfea6d3ea097fefcb28c412fcc9a868d3482cd8651c8b59ae4373",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-ES/plan.json": "45c7bb92f16e04f1011b034d7f44c6e8882f6ff1b533ab85ed305926fe0434a3",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-ES/provenance.json": "2c85a6ab70fc87aa233de66e199d12a04ae67803f786b3fabc4ff24583e30278",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-ES/rx-02.serial.log": "5f7793541e613957fe39f2d7840ae1168415a28e9af0223d8449d126f6396270",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-ES/summary.json": "d6d00acd4ab883625277c367a8f2610a3b30758ab0df69578fed17f463b03968",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-REF/audio/0-establish_condition.wav": "a466db13270ed2c054d0d9812e0387939a461aa195bd1945c6507585bbc426a7",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-REF/audio/1-window_finished_connection_open.wav": "e3cce4eeab2f906735116e0ea1dd6534db30a46a261910bc3b26e124b9c479c2",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-REF/audio/2-selected_port_closed_confirmed.wav": "946f57137fabdedf4a057791843830fc3790b72b9df6df32d9d628ea2c00964d",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-REF/authorization-consumed.json": "bc49e9ecfd7eaf38fa4cf2856e810a7f79c8c135ee23c4ffdc52264c2297a267",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-REF/checkpoint-status.json": "24ebf0cd9d6b983021533561dc7d5e965ec8678af789f3e6d4d2d211372c872f",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-REF/close-receipt.json": "9768b619e1e7a3639d46b69084a641b496ade932f86479169ada7d9b96415bd7",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-REF/events.json": "eaa632af6d96e22d7eb6a5bb3bbded3348e30c067b4b5f3f3cf8316378f356a7",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-REF/manifest.json": "8e80c9f017476b881352c5abb7a1e286a34f659358635d0ade85d9b2a622802c",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-REF/operations.jsonl": "98f6e322d0dcd7bbf9cfb48d1989a8ff9578787aca3e5f3aac5f6f1151bcc23a",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-REF/persistence-policy.json": "59eaf10e4cbe71048526549534d203cd10f4267ae1558379937f20ba3e4d9d97",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-REF/plan.json": "b9e0e2da421f83c41810f85622b422832c477d465dbb0914599a14987d0a421c",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-REF/provenance.json": "5798cd14cae0dc4e9459a6aac7af6c1a81d3b44235684aae67d451c027db1672",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-REF/rx-02.serial.log": "72931477eee9772bdfedceaf03165f0af0d0ed4d6eaeaa78a1c46803c1081b78",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-REF/summary.json": "6c6cc365ef09c33306017ae6ee40a44ff6fc34ac4bf01b31f9d03dc6a01d1f80",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-SE/audio/0-establish_condition.wav": "a466db13270ed2c054d0d9812e0387939a461aa195bd1945c6507585bbc426a7",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-SE/audio/1-failure.wav": "d394f5d61a23f29df7ec760c745b47107aa66a2ed1564670ecb675d8e51362d7",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-SE/audio/2-selected_port_closed_confirmed.wav": "946f57137fabdedf4a057791843830fc3790b72b9df6df32d9d628ea2c00964d",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-SE/authorization-consumed.json": "0b7aa5f72c0104f2ee979b2fd509e3e2c2dbd223de8fb91dd2e56a3f2446096c",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-SE/checkpoint-status.json": "e500986ceadcf09601019dc788b2fc94fecf06a3401002f35de1aa371325e361",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-SE/close-receipt.json": "2f5b76bf04e5c21f96ad04a3bc0eab1e3edc3bd89858babdb56a93798a1b0bd9",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-SE/events.json": "6dba0f0904171568c2bea67428cccadc1e8b999cbed42d1e721977a7431ab70b",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-SE/manifest.json": "a49bde25283eda338f74e4dc95c2e0386bf0fcbb0ce277338fb523da36895785",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-SE/operations.jsonl": "fba41336dddab129d1f628155c61d87d1d2097d73f67ce5a570dae161f7a23a6",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-SE/persistence-policy.json": "6ac0af450cdc442b97ab440901fc059836402e9a399b560fda7967617ff350b5",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-SE/plan.json": "4ce45d6a3617337e21572727f1be4de3b2ca0ade969a13f79ccb74bfe8a7a644",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-SE/provenance.json": "efef0787bcfa2725d088f4a8afdafdda81f078c7296a8a729fe291691d152bcf",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-SE/rx-02.serial.log": "ca2df5a52629ddd41b95fe9b00198ae5a809d4cf603290ce7e1c909e998c9f0d",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-SE/summary.json": "6e91f37c19ad44273746e42ab6f9b5689132d524290cd822c2e987f6b05c723d",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/preparacion/RX02-CAND-20261123-04-ES/authorization.json": "7c9ce6fecfe772db0bf0fa36c1381964ddc4b1edaaae7bab858e7cd8bf6f727e",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/preparacion/RX02-CAND-20261123-04-ES/finalizacion.json": "e9c1107b3331a1b04173fcdcffb9500bb2d498f03c8af7151fb62277b49da45a",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/preparacion/RX02-CAND-20261123-04-ES/plan.json": "45c7bb92f16e04f1011b034d7f44c6e8882f6ff1b533ab85ed305926fe0434a3",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/preparacion/RX02-CAND-20261123-04-ES/preflight.json": "15296f382e14094c2d22bdc6ab3a85bde9ce79dd97eb715d65eece2223ed0a1c",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/preparacion/RX02-CAND-20261123-04-ES/request.json": "543b395f8ae551aac4cfd5cf7245a861df4ea79bb4222924595886a3e8822ff7",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/preparacion/RX02-CAND-20261123-04-REF/authorization.json": "be0c4cc49480da5cd35ac8ee24ebc56b29d4642fe29edac5f39aed89e24dbd1b",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/preparacion/RX02-CAND-20261123-04-REF/finalizacion.json": "bbeafd2d62580e87f056a7d1b7120b7aa0008a828d8c028c612529c062e2215d",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/preparacion/RX02-CAND-20261123-04-REF/plan.json": "b9e0e2da421f83c41810f85622b422832c477d465dbb0914599a14987d0a421c",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/preparacion/RX02-CAND-20261123-04-REF/preflight.json": "6d889d6520f5f76d9c8204502931f8e9a496665debce45f3b0e9e754b90cbd5d",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/preparacion/RX02-CAND-20261123-04-REF/request.json": "fa79d7e3a38e3f8763cbf7167f5999d98a13a7c78f037e4f866ba12a20750938",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/preparacion/RX02-CAND-20261123-04-SE/authorization.json": "19dd16174116ed3aa2ed9134487334da2d1aa4ab5577ea1e1cebd8a3e949e064",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/preparacion/RX02-CAND-20261123-04-SE/finalizacion.json": "e1800032c93d61a54f95fdd38256373103d49f69a831705fde9b4ce2a5ed3485",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/preparacion/RX02-CAND-20261123-04-SE/plan.json": "4ce45d6a3617337e21572727f1be4de3b2ca0ade969a13f79ccb74bfe8a7a644",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/preparacion/RX02-CAND-20261123-04-SE/preflight.json": "ff0b336c9fef5ad2542aa9f2e48002a562afc38ac7b1cd05c0648b76efe3f6a7",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/preparacion/RX02-CAND-20261123-04-SE/request.json": "2256c8e76c2dfaa77bc22b1ac6ce8f7e3f29e98ce447e405a3854d8c004fd144",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/reference-export.json": "1295e72fa5dd5d04c735c9bb3cdd58f7d72dfeb5822926e7c0fcb359aa06188a",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/reference-finalization.json": "cc412a9f5241750c1dc453e34b02ba53401bb2fbb13af3e91042e230f1efbcf2",
+    "results/local/campana-presencia-rx02-candidata/20261123-04/reference-sealed.json": "a1f65f8f861c91bb3012eace9b3c9504474d7bd577b6380fa0128825b33cb7c8"
+  },
+  "stages": {
+    "REF": {
+      "manifest_sha256": "8e80c9f017476b881352c5abb7a1e286a34f659358635d0ade85d9b2a622802c",
+      "integrity_ok": true,
+      "replay_ok": true,
+      "first_fatal_transition": [],
+      "admission": {
+        "admitted": true,
+        "checks": {
+          "preamble": true,
+          "identity": true,
+          "storage": true,
+          "close": true,
+          "single_connection": true,
+          "schedule": true,
+          "windows": true,
+          "no_fatal": true
+        }
+      },
+      "initial_available_ns": 319557937693,
+      "strict_quality_ok": false,
+      "runtime": {
+        "transport": "UART",
+        "receivers": {
+          "RX-02": {
+            "open_attempts": 1,
+            "close_attempts": 1,
+            "dtr_requested": false,
+            "rts_requested": false,
+            "actual_line_update_attempts": [
+              {
+                "line": "dtr",
+                "requested": false,
+                "outcome": "ioctl_returned"
+              },
+              {
+                "line": "rts",
+                "requested": false,
+                "outcome": "ioctl_returned"
+              }
+            ],
+            "serial_settings": {
+              "baudrate": 115200,
+              "bytesize": 8,
+              "parity": "N",
+              "stopbits": 1,
+              "xonxoff": false,
+              "dsrdtr": false,
+              "rtscts": false,
+              "timeout": 0,
+              "write_timeout": 0,
+              "inter_byte_timeout": null
+            },
+            "open_flush_suppressed": 1,
+            "is_open": false,
+            "fd": null,
+            "electrical_transients_or_resets_excluded": false
+          }
+        },
+        "notifier": "laptop_aplay_human_audibility_unverified",
+        "audibility_verified_automatically": false,
+        "bubblewrap_isolation_claimed": false,
+        "retry_count": 0,
+        "startup_reader_stopped": true,
+        "persistence_revision": "rx02-raw-sync-control-checkpoint-2"
+      },
+      "authorization_consumed": {
+        "connection_id": "RX02-CAND-20261123-04-REF",
+        "request_sha256": "fa79d7e3a38e3f8763cbf7167f5999d98a13a7c78f037e4f866ba12a20750938",
+        "authorization_sha256": "be0c4cc49480da5cd35ac8ee24ebc56b29d4642fe29edac5f39aed89e24dbd1b",
+        "consumed": true,
+        "retry_allowed": false
+      },
+      "closed": {
+        "RX-02": {
+          "confirmed": true,
+          "reader_stopped": true,
+          "at_ns": 451449977342,
+          "error": null,
+          "proof": "pyserial_close_returned_and_all_fds_released"
+        }
+      },
+      "checkpoint": {
+        "revision": "rx02-raw-sync-control-checkpoint-2",
+        "final_operations": 29503,
+        "last_durable_seq": 29502,
+        "pending_ops_bytes": 0,
+        "max_pending_ops_bytes": 65536,
+        "operations_prefix_bytes": 2761687,
+        "operations_sha256": "98f6e322d0dcd7bbf9cfb48d1989a8ff9578787aca3e5f3aac5f6f1151bcc23a",
+        "checkpoints": 49,
+        "raw_syncs": 4228,
+        "events": 1287,
+        "lines": 737,
+        "limits": {
+          "pending_ops_bytes": 65536,
+          "max_record_bytes": 16384,
+          "max_chunk_bytes": 16384,
+          "max_events": 100000,
+          "max_lines": 25000,
+          "max_operations": 500000
+        },
+        "no_inflight_writer": true
+      },
+      "preamble_admitted": true,
+      "operations_by_kind": {
+        "begin": 1,
+        "storage_check": 526,
+        "tick": 24737,
+        "opened": 1,
+        "chunk": 4228,
+        "preamble_checkpointed": 1,
+        "request": 1,
+        "cue_ack": 3,
+        "seal_window": 1,
+        "seal_checkpointed": 1,
+        "closing": 1,
+        "closed": 1,
+        "declare": 1
+      },
+      "windows": [
+        {
+          "slot_id": "RX02-CAND-20261123-04-REF-E",
+          "condition": "E",
+          "eligible": true,
+          "reasons": [],
+          "T0_ns": 410941232827,
+          "T1_ns": 440941232827,
+          "rows": 146,
+          "bins_5s": [
+            25,
+            24,
+            25,
+            24,
+            24,
+            24
+          ],
+          "max_gap_ns": 408873687,
+          "frontier": {
+            "processed_ns": 410941232827,
+            "read_indices": {
+              "RX-02": 2942
+            },
+            "byte_ends": {
+              "RX-02": 390782
+            }
+          },
+          "seal": {
+            "seq": 1182,
+            "kind": "receive_window_sealed",
+            "now_ns": 440941665290,
+            "slot_id": "RX02-CAND-20261123-04-REF-E",
+            "T0_ns": 410941232827,
+            "T1_ns": 440941232827,
+            "deadline_ns": 440991232827,
+            "revision": "rx02-window-receive-drain-1",
+            "operations_through_seq": 23320,
+            "byte_end": 516478,
+            "pending_bytes": 768,
+            "lines": 685,
+            "read_index": 3885,
+            "timely": true,
+            "checkpoint_ns": 440944685787
+          },
+          "declaration": {
+            "status": "declared",
+            "declaration_ns": 474590889687,
+            "timing_uncertainty": "unknown",
+            "established_before_cue": true,
+            "maintained_through_end_cue": true,
+            "cues_heard": true,
+            "notes": "",
+            "observation_method": "operator_declaration"
+          },
+          "declaration_cue": {
+            "id": 2,
+            "kind": "selected_port_closed_confirmed",
+            "requested_ns": 451449977342,
+            "ack_ns": 453453184042,
+            "software_playback_ok": true
+          },
+          "deadline_ns": 529557937693
+        }
+      ]
+    },
+    "ES": {
+      "manifest_sha256": "ac454ba0b1626662c6e682cff9ac4ae9ef485efdbd519b1783c2757726ce5975",
+      "integrity_ok": true,
+      "replay_ok": true,
+      "first_fatal_transition": [],
+      "admission": {
+        "admitted": true,
+        "checks": {
+          "preamble": true,
+          "identity": true,
+          "storage": true,
+          "close": true,
+          "single_connection": true,
+          "schedule": true,
+          "windows": true,
+          "no_fatal": true
+        }
+      },
+      "initial_available_ns": 879936127508,
+      "strict_quality_ok": false,
+      "runtime": {
+        "transport": "UART",
+        "receivers": {
+          "RX-02": {
+            "open_attempts": 1,
+            "close_attempts": 1,
+            "dtr_requested": false,
+            "rts_requested": false,
+            "actual_line_update_attempts": [
+              {
+                "line": "dtr",
+                "requested": false,
+                "outcome": "ioctl_returned"
+              },
+              {
+                "line": "rts",
+                "requested": false,
+                "outcome": "ioctl_returned"
+              }
+            ],
+            "serial_settings": {
+              "baudrate": 115200,
+              "bytesize": 8,
+              "parity": "N",
+              "stopbits": 1,
+              "xonxoff": false,
+              "dsrdtr": false,
+              "rtscts": false,
+              "timeout": 0,
+              "write_timeout": 0,
+              "inter_byte_timeout": null
+            },
+            "open_flush_suppressed": 1,
+            "is_open": false,
+            "fd": null,
+            "electrical_transients_or_resets_excluded": false
+          }
+        },
+        "notifier": "laptop_aplay_human_audibility_unverified",
+        "audibility_verified_automatically": false,
+        "bubblewrap_isolation_claimed": false,
+        "retry_count": 0,
+        "startup_reader_stopped": true,
+        "persistence_revision": "rx02-raw-sync-control-checkpoint-2"
+      },
+      "authorization_consumed": {
+        "connection_id": "RX02-CAND-20261123-04-ES",
+        "request_sha256": "543b395f8ae551aac4cfd5cf7245a861df4ea79bb4222924595886a3e8822ff7",
+        "authorization_sha256": "7c9ce6fecfe772db0bf0fa36c1381964ddc4b1edaaae7bab858e7cd8bf6f727e",
+        "consumed": true,
+        "retry_allowed": false
+      },
+      "closed": {
+        "RX-02": {
+          "confirmed": true,
+          "reader_stopped": true,
+          "at_ns": 1221854256732,
+          "error": null,
+          "proof": "pyserial_close_returned_and_all_fds_released"
+        }
+      },
+      "checkpoint": {
+        "revision": "rx02-raw-sync-control-checkpoint-2",
+        "final_operations": 71763,
+        "last_durable_seq": 71762,
+        "pending_ops_bytes": 0,
+        "max_pending_ops_bytes": 65536,
+        "operations_prefix_bytes": 7057333,
+        "operations_sha256": "057717925e81689e60915424503d01cb822cb1f768dd528f4b013d151ff89d9f",
+        "checkpoints": 116,
+        "raw_syncs": 11612,
+        "events": 3171,
+        "lines": 1778,
+        "limits": {
+          "pending_ops_bytes": 65536,
+          "max_record_bytes": 16384,
+          "max_chunk_bytes": 16384,
+          "max_events": 100000,
+          "max_lines": 25000,
+          "max_operations": 500000
+        },
+        "no_inflight_writer": true
+      },
+      "preamble_admitted": true,
+      "operations_by_kind": {
+        "begin": 1,
+        "storage_check": 1357,
+        "tick": 58776,
+        "opened": 1,
+        "chunk": 11612,
+        "preamble_checkpointed": 1,
+        "request": 2,
+        "cue_ack": 5,
+        "seal_window": 2,
+        "seal_checkpointed": 2,
+        "declare": 2,
+        "closing": 1,
+        "closed": 1
+      },
+      "windows": [
+        {
+          "slot_id": "RX02-CAND-20261123-04-ES-E",
+          "condition": "E",
+          "eligible": true,
+          "reasons": [],
+          "T0_ns": 971323858041,
+          "T1_ns": 1001323858041,
+          "rows": 147,
+          "bins_5s": [
+            24,
+            24,
+            25,
+            25,
+            24,
+            25
+          ],
+          "max_gap_ns": 408241819,
+          "frontier": {
+            "processed_ns": 971323858041,
+            "read_indices": {
+              "RX-02": 3019
+            },
+            "byte_ends": {
+              "RX-02": 393443
+            }
+          },
+          "seal": {
+            "seq": 1186,
+            "kind": "receive_window_sealed",
+            "now_ns": 1001328592332,
+            "slot_id": "RX02-CAND-20261123-04-ES-E",
+            "T0_ns": 971323858041,
+            "T1_ns": 1001323858041,
+            "deadline_ns": 1001373858041,
+            "revision": "rx02-window-receive-drain-1",
+            "operations_through_seq": 24204,
+            "byte_end": 521966,
+            "pending_bytes": 768,
+            "lines": 689,
+            "read_index": 4056,
+            "timely": true,
+            "checkpoint_ns": 1001331226297
+          },
+          "declaration": {
+            "status": "declared",
+            "declaration_ns": 1069713491621,
+            "timing_uncertainty": "unknown",
+            "established_before_cue": true,
+            "maintained_through_end_cue": true,
+            "cues_heard": true,
+            "notes": "",
+            "observation_method": "operator_declaration"
+          },
+          "declaration_cue": {
+            "id": 1,
+            "kind": "window_finished_connection_open",
+            "requested_ns": 1011326958312,
+            "ack_ns": 1011837762652,
+            "software_playback_ok": true
+          },
+          "deadline_ns": 1089936127508
+        },
+        {
+          "slot_id": "RX02-CAND-20261123-04-ES-S",
+          "condition": "S",
+          "eligible": true,
+          "reasons": [],
+          "T0_ns": 1181332954665,
+          "T1_ns": 1211332954665,
+          "rows": 149,
+          "bins_5s": [
+            25,
+            25,
+            25,
+            25,
+            24,
+            25
+          ],
+          "max_gap_ns": 222686737,
+          "frontier": {
+            "processed_ns": 1181332954665,
+            "read_indices": {
+              "RX-02": 10203
+            },
+            "byte_ends": {
+              "RX-02": 1286279
+            }
+          },
+          "seal": {
+            "seq": 3065,
+            "kind": "receive_window_sealed",
+            "now_ns": 1211338510235,
+            "slot_id": "RX02-CAND-20261123-04-ES-S",
+            "T0_ns": 1181332954665,
+            "T1_ns": 1211332954665,
+            "deadline_ns": 1211382954665,
+            "revision": "rx02-window-receive-drain-1",
+            "operations_through_seq": 66880,
+            "byte_end": 1414973,
+            "pending_bytes": 0,
+            "lines": 1726,
+            "read_index": 11246,
+            "timely": true,
+            "checkpoint_ns": 1211341970259
+          },
+          "declaration": {
+            "status": "declared",
+            "declaration_ns": 1237433630192,
+            "timing_uncertainty": "unknown",
+            "established_before_cue": true,
+            "maintained_through_end_cue": true,
+            "cues_heard": true,
+            "notes": "",
+            "observation_method": "operator_declaration"
+          },
+          "declaration_cue": {
+            "id": 4,
+            "kind": "selected_port_closed_confirmed",
+            "requested_ns": 1221854256732,
+            "ack_ns": 1223813557211,
+            "software_playback_ok": true
+          },
+          "deadline_ns": 1299936127508
+        }
+      ]
+    },
+    "SE": {
+      "manifest_sha256": "a49bde25283eda338f74e4dc95c2e0386bf0fcbb0ce277338fb523da36895785",
+      "integrity_ok": true,
+      "replay_ok": true,
+      "first_fatal_transition": [
+        {
+          "journal_line_1based": 24295,
+          "record": {
+            "seq": 24294,
+            "op": "seal_checkpointed",
+            "now_ns": 1758928494465,
+            "data": {
+              "slot_id": "RX02-CAND-20261123-04-SE-S",
+              "durable_seq": 24293
+            }
+          },
+          "fatal": "receive_coverage:RX-02"
+        }
+      ],
+      "admission": {
+        "admitted": false,
+        "error": "Bundle sin admisión nativa para comparison (schedule, windows, no_fatal)"
+      },
+      "initial_available_ns": 1637531489745,
+      "strict_quality_ok": false,
+      "runtime": {
+        "transport": "UART",
+        "receivers": {
+          "RX-02": {
+            "open_attempts": 1,
+            "close_attempts": 1,
+            "dtr_requested": false,
+            "rts_requested": false,
+            "actual_line_update_attempts": [
+              {
+                "line": "dtr",
+                "requested": false,
+                "outcome": "ioctl_returned"
+              },
+              {
+                "line": "rts",
+                "requested": false,
+                "outcome": "ioctl_returned"
+              }
+            ],
+            "serial_settings": {
+              "baudrate": 115200,
+              "bytesize": 8,
+              "parity": "N",
+              "stopbits": 1,
+              "xonxoff": false,
+              "dsrdtr": false,
+              "rtscts": false,
+              "timeout": 0,
+              "write_timeout": 0,
+              "inter_byte_timeout": null
+            },
+            "open_flush_suppressed": 1,
+            "is_open": false,
+            "fd": null,
+            "electrical_transients_or_resets_excluded": false
+          }
+        },
+        "notifier": "laptop_aplay_human_audibility_unverified",
+        "audibility_verified_automatically": false,
+        "bubblewrap_isolation_claimed": false,
+        "retry_count": 0,
+        "startup_reader_stopped": true,
+        "persistence_revision": "rx02-raw-sync-control-checkpoint-2"
+      },
+      "authorization_consumed": {
+        "connection_id": "RX02-CAND-20261123-04-SE",
+        "request_sha256": "2256c8e76c2dfaa77bc22b1ac6ce8f7e3f29e98ce447e405a3854d8c004fd144",
+        "authorization_sha256": "19dd16174116ed3aa2ed9134487334da2d1aa4ab5577ea1e1cebd8a3e949e064",
+        "consumed": true,
+        "retry_allowed": false
+      },
+      "closed": {
+        "RX-02": {
+          "confirmed": true,
+          "reader_stopped": true,
+          "at_ns": 1758931625173,
+          "error": null,
+          "proof": "pyserial_close_returned_and_all_fds_released"
+        }
+      },
+      "checkpoint": {
+        "revision": "rx02-raw-sync-control-checkpoint-2",
+        "final_operations": 24300,
+        "last_durable_seq": 24299,
+        "pending_ops_bytes": 0,
+        "max_pending_ops_bytes": 65536,
+        "operations_prefix_bytes": 2397165,
+        "operations_sha256": "fba41336dddab129d1f628155c61d87d1d2097d73f67ce5a570dae161f7a23a6",
+        "checkpoints": 43,
+        "raw_syncs": 3940,
+        "events": 1190,
+        "lines": 682,
+        "limits": {
+          "pending_ops_bytes": 65536,
+          "max_record_bytes": 16384,
+          "max_chunk_bytes": 16384,
+          "max_events": 100000,
+          "max_lines": 25000,
+          "max_operations": 500000
+        },
+        "no_inflight_writer": true
+      },
+      "preamble_admitted": true,
+      "operations_by_kind": {
+        "begin": 1,
+        "storage_check": 485,
+        "tick": 19864,
+        "opened": 1,
+        "chunk": 3940,
+        "preamble_checkpointed": 1,
+        "request": 1,
+        "cue_ack": 3,
+        "seal_window": 1,
+        "seal_checkpointed": 1,
+        "closing": 1,
+        "closed": 1
+      },
+      "windows": [
+        {
+          "slot_id": "RX02-CAND-20261123-04-SE-S",
+          "condition": "S",
+          "eligible": false,
+          "reasons": [
+            "connection_suspended",
+            "anomaly_intersects_or_unlocated",
+            "window_quality_ok",
+            "pilot_coverage_ok",
+            "label_quality_ok",
+            "receive_coverage:RX-02"
+          ],
+          "T0_ns": 1728924864953,
+          "T1_ns": 1758924864953,
+          "rows": 141,
+          "bins_5s": [
+            23,
+            24,
+            24,
+            23,
+            24,
+            23
+          ],
+          "max_gap_ns": 612729343,
+          "frontier": {
+            "processed_ns": 1728924864953,
+            "read_indices": {
+              "RX-02": 3016
+            },
+            "byte_ends": {
+              "RX-02": 390208
+            }
+          },
+          "seal": {
+            "seq": 1179,
+            "kind": "receive_window_sealed",
+            "now_ns": 1758925710819,
+            "slot_id": "RX02-CAND-20261123-04-SE-S",
+            "T0_ns": 1728924864953,
+            "T1_ns": 1758924864953,
+            "deadline_ns": 1758974864953,
+            "revision": "rx02-window-receive-drain-1",
+            "operations_through_seq": 24292,
+            "byte_end": 509727,
+            "pending_bytes": 0,
+            "lines": 682,
+            "read_index": 3939,
+            "timely": true,
+            "checkpoint_ns": 1758928494465
+          },
+          "declaration": {
+            "status": "pending",
+            "declaration_ns": null,
+            "timing_uncertainty": "unknown"
+          }
+        },
+        {
+          "slot_id": "RX02-CAND-20261123-04-SE-E",
+          "condition": "E",
+          "eligible": false,
+          "reasons": [
+            "window_not_requested"
+          ]
+        }
+      ],
+      "causal_gaps": [
+        {
+          "left": {
+            "kind": "row",
+            "id": 531,
+            "local_timestamp": 110123876,
+            "queue_drops": 0,
+            "first_read_index": 3553,
+            "first_read_started_ns": "1746249154402",
+            "byte_offset": 459675,
+            "line_1based": 624,
+            "byte_end": 460428,
+            "byte_length": 753,
+            "line_sha256": "d417f7c6081bd221960787aee4012c028fedda8e98fbab74e2454add0db5fcf4",
+            "last_read_index": 3557,
+            "returned_ns": "1746302222641",
+            "continuity_error": null
+          },
+          "right": {
+            "kind": "row",
+            "id": 532,
+            "local_timestamp": 110723954,
+            "queue_drops": 0,
+            "first_read_index": 3558,
+            "first_read_started_ns": "1746848827707",
+            "byte_offset": 460428,
+            "line_1based": 625,
+            "byte_end": 461305,
+            "byte_length": 877,
+            "line_sha256": "a082935b690c9637f6377ffb0a9f7212e68e6ca28a530360462444b18c37a1ad",
+            "last_read_index": 3564,
+            "returned_ns": "1746914951984",
+            "continuity_error": null
+          },
+          "host_gap_ns": 612729343,
+          "local_gap_us": 600078,
+          "left_chunks": [
+            {
+              "seq": 21767,
+              "op": "chunk",
+              "now_ns": 1746262297932,
+              "data": {
+                "receiver": "RX-02",
+                "started_ns": 1746249154402,
+                "returned_ns": 1746249193172,
+                "offset": 459675,
+                "size": 128,
+                "sha256": "e981c3e0d293b94e09ecf8c7f7296f621a3106a08fb51eeab2fb915f32e8dd35"
+              }
+            },
+            {
+              "seq": 21769,
+              "op": "chunk",
+              "now_ns": 1746270235033,
+              "data": {
+                "receiver": "RX-02",
+                "started_ns": 1746267894339,
+                "returned_ns": 1746267933283,
+                "offset": 459803,
+                "size": 256,
+                "sha256": "589d936de9e2fa756ed92bc61f7799d061ec5a30f15daa4f3d00962646c62efd"
+              }
+            },
+            {
+              "seq": 21773,
+              "op": "chunk",
+              "now_ns": 1746283779226,
+              "data": {
+                "receiver": "RX-02",
+                "started_ns": 1746281580578,
+                "returned_ns": 1746281609750,
+                "offset": 460059,
+                "size": 128,
+                "sha256": "4e4509bc5b3bf888ba3d4534e6b107558528eccc4a784f4b7e8230121fb949a1"
+              }
+            },
+            {
+              "seq": 21776,
+              "op": "chunk",
+              "now_ns": 1746296740577,
+              "data": {
+                "receiver": "RX-02",
+                "started_ns": 1746294487425,
+                "returned_ns": 1746294520352,
+                "offset": 460187,
+                "size": 128,
+                "sha256": "4cd91823032d7b09cdfa7681c302863fd48aef469f2076033753fd9f2aad7178"
+              }
+            },
+            {
+              "seq": 21778,
+              "op": "chunk",
+              "now_ns": 1746304439586,
+              "data": {
+                "receiver": "RX-02",
+                "started_ns": 1746302191179,
+                "returned_ns": 1746302222641,
+                "offset": 460315,
+                "size": 113,
+                "sha256": "198abfe74a1f8184d15860ae2365a26ab729373ea57e7b9ecae31cf1907db5c4"
+              }
+            }
+          ],
+          "right_chunks": [
+            {
+              "seq": 21884,
+              "op": "chunk",
+              "now_ns": 1746862104663,
+              "data": {
+                "receiver": "RX-02",
+                "started_ns": 1746848827707,
+                "returned_ns": 1746848868309,
+                "offset": 460428,
+                "size": 128,
+                "sha256": "3d11a0ebb71cbbf065d6e92832f615eeee02e28926e826b18e22c744429a8816"
+              }
+            },
+            {
+              "seq": 21886,
+              "op": "chunk",
+              "now_ns": 1746870073382,
+              "data": {
+                "receiver": "RX-02",
+                "started_ns": 1746867721154,
+                "returned_ns": 1746867760835,
+                "offset": 460556,
+                "size": 128,
+                "sha256": "508d4fae24e13da29b0389157bc7935c5c7d18161f74632420342c45563a8744"
+              }
+            },
+            {
+              "seq": 21888,
+              "op": "chunk",
+              "now_ns": 1746877697060,
+              "data": {
+                "receiver": "RX-02",
+                "started_ns": 1746875519231,
+                "returned_ns": 1746875551616,
+                "offset": 460684,
+                "size": 128,
+                "sha256": "114eeabadfa0f77ef3809ed7cb1ad6105fad99bb796c3f4967ded6b8a4652d33"
+              }
+            },
+            {
+              "seq": 21890,
+              "op": "chunk",
+              "now_ns": 1746884910727,
+              "data": {
+                "receiver": "RX-02",
+                "started_ns": 1746882896196,
+                "returned_ns": 1746882917239,
+                "offset": 460812,
+                "size": 128,
+                "sha256": "9942dc5e043c0ebb698684ba140743ae8c766c2c3342f83f7e4660974982a9c0"
+              }
+            },
+            {
+              "seq": 21893,
+              "op": "chunk",
+              "now_ns": 1746897241700,
+              "data": {
+                "receiver": "RX-02",
+                "started_ns": 1746895238699,
+                "returned_ns": 1746895250860,
+                "offset": 460940,
+                "size": 128,
+                "sha256": "24477461ae95e0e8bc509f60a3027ee3c34ace8518b5dd614db7e80897c51283"
+              }
+            },
+            {
+              "seq": 21895,
+              "op": "chunk",
+              "now_ns": 1746904583001,
+              "data": {
+                "receiver": "RX-02",
+                "started_ns": 1746902516749,
+                "returned_ns": 1746902533505,
+                "offset": 461068,
+                "size": 128,
+                "sha256": "c7103a42ff80a968c803ead4a76a2036622f58d27ccb288559ddcde7e9ab5798"
+              }
+            },
+            {
+              "seq": 21898,
+              "op": "chunk",
+              "now_ns": 1746916990768,
+              "data": {
+                "receiver": "RX-02",
+                "started_ns": 1746914930405,
+                "returned_ns": 1746914951984,
+                "offset": 461196,
+                "size": 109,
+                "sha256": "0fec8b78747f81f49bbfd6ba84faab7cfc3968f0108dd2f57ebffd00d34f7e91"
+              }
+            }
+          ],
+          "intervening_operations": {
+            "tick": 103,
+            "storage_check": 2
+          },
+          "raw_prefixes": [
+            "CSI_DATA,531,1a:00:00:00:00:00,-47,11,1,0,0,1,1,0,0,0,0,-91,0,11,0,110123876,0,47,0,256,0,0,",
+            "CSI_DATA,532,1a:00:00:00:00:00,-47,11,1,0,0,1,1,0,0,0,0,-91,0,11,0,110723954,0,47,0,256,0,0,"
+          ],
+          "max_intervening_tick_spacing_ns": 5512762
+        }
+      ],
+      "valid_rows": 590,
+      "first_id": 0,
+      "last_id": 589,
+      "ids_consecutive": true,
+      "queue_drops": [
+        0
+      ],
+      "max_host_row_gap_ns": 612729343,
+      "continuity_errors": [],
+      "tails": {
+        "RX-02": {
+          "bytes": 0,
+          "byte_end": 509727,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "schedule": {
+        "request_offsets_ns": [
+          30000000000,
+          240000000000
+        ],
+        "request_lateness_limit_ns": 2000000000,
+        "T0_ranges_ns": [
+          [
+            90000000000,
+            120000000000
+          ],
+          [
+            300000000000,
+            330000000000
+          ]
+        ],
+        "label_due_offsets_ns": [
+          210000000000,
+          420000000000
+        ],
+        "close_ceiling_ns": 390000000000,
+        "inter_connection_gap_ns": 300000000000,
+        "inter_connection_lateness_ns": 5000000000
+      },
+      "schedule_result": {
+        "revision": "rx02-devrep-fixed-agenda-1",
+        "anchor_ns": 1637531489745,
+        "failures": [],
+        "series_context": null,
+        "administrative_ok": true,
+        "complete": false,
+        "native_fatal": "receive_coverage:RX-02"
+      },
+      "windows_state": [
+        {
+          "id": "RX02-CAND-20261123-04-SE-S",
+          "condition": "S",
+          "state": "aborted",
+          "last": false,
+          "requested_ns": 1667534669761,
+          "gate_ns": 1728289753184,
+          "gate_deadline_ns": 1738289753184,
+          "T0_ns": 1728924864953,
+          "T1_ns": 1758924864953,
+          "start_signal": 0,
+          "end_signal": null,
+          "reasons": [],
+          "availability_evidence": {
+            "RX-02": {
+              "ready_line": 91,
+              "row_lines": [
+                539,
+                540,
+                541
+              ]
+            }
+          },
+          "label": {
+            "status": "pending",
+            "declaration_ns": null,
+            "timing_uncertainty": "unknown"
+          },
+          "window_quality_ok": false,
+          "pilot_coverage_ok": false,
+          "label_quality_ok": false,
+          "eligible": false
+        }
+      ],
+      "important_events": [
+        {
+          "seq": 0,
+          "kind": "begin",
+          "now_ns": 1636103936390,
+          "connection_id": "RX02-CAND-20261123-04-SE"
+        },
+        {
+          "seq": 2,
+          "kind": "opened",
+          "now_ns": 1636111162864,
+          "receiver": "RX-02"
+        },
+        {
+          "seq": 3,
+          "kind": "identity_binding",
+          "now_ns": 1636111162864,
+          "receiver": "RX-02",
+          "evidence": {
+            "identity": {
+              "by_id": "/dev/serial/by-id/usb-1a86_USB_Single_Serial_5C93200689-if00",
+              "resolved": "/dev/ttyACM0",
+              "serial": "5C93200689",
+              "vid": "1a86",
+              "pid": "55d3",
+              "bus": "usb",
+              "node_fingerprint": [
+                7,
+                897,
+                42496
+              ],
+              "permissions": {
+                "mode": "0o660",
+                "uid": 0,
+                "gid": 20
+              }
+            },
+            "opened_fingerprint": [
+              7,
+              897,
+              42496
+            ]
+          }
+        },
+        {
+          "seq": 98,
+          "kind": "bootstrap_barrier",
+          "now_ns": 1636693876385,
+          "evidence": {
+            "processed_ns": 1636693876385,
+            "read_indices": {
+              "RX-02": 40
+            },
+            "byte_ends": {
+              "RX-02": 4917
+            }
+          }
+        },
+        {
+          "seq": 105,
+          "kind": "initial_available",
+          "now_ns": 1637531489745,
+          "evidence": {
+            "RX-02": {
+              "ready_line": 91,
+              "row_lines": [
+                93,
+                94,
+                95
+              ]
+            }
+          }
+        },
+        {
+          "seq": 107,
+          "kind": "pilot_preamble_checkpointed",
+          "now_ns": 1637535800699,
+          "durable_seq": 288
+        },
+        {
+          "seq": 375,
+          "kind": "slot_requested",
+          "now_ns": 1667534669761,
+          "slot_id": "RX02-CAND-20261123-04-SE-S",
+          "last": false
+        },
+        {
+          "seq": 638,
+          "kind": "signal_requested",
+          "now_ns": 1697539625945,
+          "signal_id": 0,
+          "signal_kind": "establish_condition"
+        },
+        {
+          "seq": 645,
+          "kind": "signal_result",
+          "now_ns": 1698288550644,
+          "signal_id": 0,
+          "success": true
+        },
+        {
+          "seq": 911,
+          "kind": "gate_opened",
+          "now_ns": 1728289753184,
+          "slot_id": "RX02-CAND-20261123-04-SE-S",
+          "gate_ns": 1728289753184
+        },
+        {
+          "seq": 918,
+          "kind": "window_started",
+          "now_ns": 1728924864953,
+          "slot_id": "RX02-CAND-20261123-04-SE-S",
+          "T0_ns": 1728924864953,
+          "T1_ns": 1758924864953
+        },
+        {
+          "seq": 919,
+          "kind": "exploratory_window_frontier",
+          "now_ns": 1728924864953,
+          "slot_id": "RX02-CAND-20261123-04-SE-S",
+          "evidence": {
+            "processed_ns": 1728924864953,
+            "read_indices": {
+              "RX-02": 3016
+            },
+            "byte_ends": {
+              "RX-02": 390208
+            }
+          }
+        },
+        {
+          "seq": 1179,
+          "kind": "receive_window_sealed",
+          "now_ns": 1758925710819,
+          "slot_id": "RX02-CAND-20261123-04-SE-S",
+          "T0_ns": 1728924864953,
+          "T1_ns": 1758924864953,
+          "deadline_ns": 1758974864953,
+          "revision": "rx02-window-receive-drain-1",
+          "operations_through_seq": 24292,
+          "byte_end": 509727,
+          "pending_bytes": 0,
+          "lines": 682,
+          "read_index": 3939,
+          "timely": true
+        },
+        {
+          "seq": 1180,
+          "kind": "receive_window_seal_checkpointed",
+          "now_ns": 1758928494465,
+          "slot_id": "RX02-CAND-20261123-04-SE-S",
+          "durable_seq": 24293
+        },
+        {
+          "seq": 1181,
+          "kind": "suspended",
+          "now_ns": 1758928494465,
+          "reason": "receive_coverage:RX-02"
+        },
+        {
+          "seq": 1182,
+          "kind": "signal_requested",
+          "now_ns": 1758928494465,
+          "signal_id": 1,
+          "signal_kind": "failure"
+        },
+        {
+          "seq": 1183,
+          "kind": "read_stop_requested",
+          "now_ns": 1758928926862
+        },
+        {
+          "seq": 1184,
+          "kind": "port_close_result",
+          "now_ns": 1758931625173,
+          "receiver": "RX-02",
+          "confirmed": true,
+          "error": null
+        },
+        {
+          "seq": 1185,
+          "kind": "selected_port_closed_confirmed",
+          "now_ns": 1758931625173,
+          "receiver": "RX-02"
+        },
+        {
+          "seq": 1186,
+          "kind": "signal_requested",
+          "now_ns": 1758931625173,
+          "signal_id": 2,
+          "signal_kind": "selected_port_closed_confirmed"
+        },
+        {
+          "seq": 1187,
+          "kind": "signal_result",
+          "now_ns": 1760919820901,
+          "signal_id": 1,
+          "success": true
+        },
+        {
+          "seq": 1188,
+          "kind": "signal_result",
+          "now_ns": 1762875264237,
+          "signal_id": 2,
+          "success": true
+        }
+      ],
+      "predecessor": {
+        "connection_id": "RX02-CAND-20261123-04-ES",
+        "manifest_sha256": "ac454ba0b1626662c6e682cff9ac4ae9ef485efdbd519b1783c2757726ce5975",
+        "closed_ns": 1221854256732
+      },
+      "raw_bytes": 509727,
+      "raw_lines": 682,
+      "manifest_files": 13
+    }
+  },
+  "reference_seal_verified": true,
+  "reference_sha256": "a1f65f8f861c91bb3012eace9b3c9504474d7bd577b6380fa0128825b33cb7c8",
+  "source_hashes_match": true,
+  "model_sha256": "1ac2fe00a8462322a05ceee9e9b577c46c2dd3a79128c5123a73f0c436d66f4d",
+  "setup_sha256": "bbf6e77bb90aab7325784e6afa76d370b89b8e0f6af34d41effe533cb34dde71",
+  "preserved_files_count": 63,
+  "originals_unchanged": true,
+  "verification_tests": {
+    "modules": [
+      "test_rx02_window_receive",
+      "test_rx02_presence_reference_export",
+      "test_rx02_presence_reference_campaign"
+    ],
+    "run": 19,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "duration_s": 17.604,
+    "physical_UART_opened_by_auditor": false,
+    "synthetic_PTY_only": true
+  }
+}
