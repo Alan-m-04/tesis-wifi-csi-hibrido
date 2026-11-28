@@ -77,6 +77,14 @@ se verificó el 28/11/2026, corrigiendo la consola para resolver UART0 a 921600.
 compatible todavía con el contrato de captura v3/v4, no autoriza intervención
 física y no cambia los firmware históricos ni el alcance del anteproyecto.
 
+## Registro y auditoría TCSI offline — 28/11/2026
+
+[Capturador por stream inyectado y replay de archivos](docs/CAPTURADOR_AUDITOR_TCSI_OFFLINE.md):
+bruto completo, diario por lectura, hashes y recibo offline contrastados;
+**38 pruebas sintéticas aprobadas** (26 nuevas y 12 del codec). No incluye un
+ejecutor UART, ventana física admisible o autorización de uso para modelos.
+Los estados de calidad física y preparación permanecen pendientes.
+
 ## Estructura técnica
 
 `firmware/`: TX-01 y receptores; `src/`: captura, auditoría y análisis;

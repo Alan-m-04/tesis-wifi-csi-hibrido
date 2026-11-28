@@ -1,0 +1,128 @@
+{
+  "schema": "tcsi-offline-validation-v1",
+  "date": "2026-11-28",
+  "timezone": "America/Guayaquil",
+  "source_base_commit": "87bbff86d005181e94c7f11f7de52039d6af65fa",
+  "scope": "Injected synthetic streams and regular-file replay only; no live serial executor",
+  "tests": {
+    "command": "python3 -m unittest discover -s tests -p test_tcsi_capture.py -v",
+    "run": 38,
+    "passed": 38,
+    "new_capture_tests": 26,
+    "existing_codec_tests": 12,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "kind": "synthetic_memory_and_regular_files"
+  },
+  "cli": {
+    "coherent_replay_exit": 0,
+    "read_only_audit_exit": 0,
+    "corrupt_replay_exit": 2,
+    "raw_bytes_preserved": 1117,
+    "coherent_report": {
+      "schema": "tcsi-offline-capture-v1",
+      "integrity": {
+        "ok": true,
+        "reasons": [],
+        "raw_bytes": 1117,
+        "read_count": 1
+      },
+      "protocol": {
+        "coherent": true,
+        "reasons": [],
+        "decoded_frames": 4,
+        "csi_samples": 2,
+        "event_frames": 2,
+        "decoded_prefix_bytes": 1117,
+        "unparsed_bytes": 0,
+        "invalid_word_flag_rows": 2,
+        "replay_span_ns": 0,
+        "declared_rx_span_us": 10000,
+        "max_local_gap_us": 10000,
+        "replay_read_completion_hz": null,
+        "declared_rx_timestamp_hz": 100.0,
+        "clock_note": "injected replay times and declared RX counters; not measured physical host/RF rate"
+      },
+      "physical_acquisition": false,
+      "physical_readiness": false,
+      "physical_quality": "not_evaluated",
+      "usb_identity_observed": false,
+      "device_close_verified": false,
+      "model_use": "not_authorized",
+      "window_eligibility": "not_implemented",
+      "rate_target_met": "not_evaluated",
+      "declared_input_kind": "synthetic_fixture",
+      "offline_consistent": true
+    },
+    "corrupt_report": {
+      "schema": "tcsi-offline-capture-v1",
+      "integrity": {
+        "ok": true,
+        "reasons": [],
+        "raw_bytes": 1117,
+        "read_count": 1
+      },
+      "protocol": {
+        "coherent": false,
+        "reasons": [
+          "frame_crc_or_payload",
+          "no_csi_samples",
+          "terminal_status_missing_or_incoherent"
+        ],
+        "decoded_frames": 1,
+        "csi_samples": 0,
+        "event_frames": 1,
+        "decoded_prefix_bytes": 101,
+        "unparsed_bytes": 1016,
+        "invalid_word_flag_rows": 0,
+        "replay_span_ns": null,
+        "declared_rx_span_us": 0,
+        "max_local_gap_us": 0,
+        "replay_read_completion_hz": null,
+        "declared_rx_timestamp_hz": null,
+        "clock_note": "injected replay times and declared RX counters; not measured physical host/RF rate"
+      },
+      "physical_acquisition": false,
+      "physical_readiness": false,
+      "physical_quality": "not_evaluated",
+      "usb_identity_observed": false,
+      "device_close_verified": false,
+      "model_use": "not_authorized",
+      "window_eligibility": "not_implemented",
+      "rate_target_met": "not_evaluated",
+      "declared_input_kind": "synthetic_fixture",
+      "offline_consistent": false
+    }
+  },
+  "unchanged_files": {
+    "src/mesh_csi_wire.py": "cc2bf5955f3bee233b539176c398432e2d269609729b7e24f54e699f6d3d397e",
+    "firmware/mesh_csi_experimental/main/app_main.c": "6d9b77bdfc94a04f3299235ff3a6ab7ca9138226ead591d86f083023085b748f",
+    "firmware/mesh_csi_experimental/main/wire.c": "b9f88b31bf64b255fe87ee63dbe231766eba224c84293f09c1f5a4a956c4f328",
+    "firmware/mesh_csi_experimental/sdkconfig.defaults": "aff86a468faaf8bbba51d4b21a08137719b45ff1e3fc5e84aaf5d740ba1acb03",
+    "src/capture_csi_multi.py": "8286cc6520bcda2c039dedd3e04efb4e44241bbbca556883ff587fb9a162dfd1",
+    "src/validate_capture.py": "b8a470600ee17473f37600fe8c8d70714e3cc21677a3bf2d1ab557dfa3f8aac0",
+    "src/preserving_serial.py": "8a1dac506c48fdb3b2db698120509cdd479e8d44857de3004c808e1dea4631ec"
+  },
+  "new_source_sha256": {
+    "src/tcsi_capture.py": "452aec26c735f1cfa0b22be833059b2acbc49a63a9f4497f0d29e5df3cbb14f8",
+    "tools/tcsi_offline.py": "54d548a1957907cc650a2b77fd45499535bda0d0979f9bb096df949ff608ced6",
+    "config/tcsi_offline.template.json": "8bff3cf8716bb5f329b090ac97ae56daac5585b4f949c921df5022924c094c55",
+    "tests/test_tcsi_capture.py": "6ad1077bbedcb95427cc5e8556ceb5fbde71b676b886a9b156eb9bbb27ff2bd1"
+  },
+  "physical_uart_opened": false,
+  "usb_identity_observed": false,
+  "flashed": false,
+  "physical_data_acquired": false,
+  "model_use": "not_authorized",
+  "window_eligibility": "not_implemented",
+  "physical_readiness": false,
+  "reservation_C04_C06_accessed": false,
+  "task_closure": false,
+  "limits": [
+    "No PTY/live UART transport tested in this step.",
+    "No physical start/drain/close protocol or synchronized dual window implemented.",
+    "No power-loss, sustained-rate or long-duration storage tests.",
+    "Cryptographic hashes check consistency, not authenticity."
+  ]
+}
