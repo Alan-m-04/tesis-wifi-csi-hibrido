@@ -1,0 +1,206 @@
+{
+  "schema": "tesis-mesh-csi-cross-build-v1",
+  "date": "2026-11-28",
+  "timezone": "America/Guayaquil",
+  "source_base_commit": "532dbe7d7785ef3245a69d9374a1f874e973d2cc",
+  "source_firmware_sha256": {
+    "firmware/mesh_csi_experimental/CMakeLists.txt": "dac2e77b2bc265443dfd2f15226e58c80626ce8bc5e9257b2a6fc6dd0ab96038",
+    "firmware/mesh_csi_experimental/NOTICE.md": "de7eef2779ad9f5651d81e1cb9c02d6f9211fff0876d3af4cf52a6ed0a8feb27",
+    "firmware/mesh_csi_experimental/main/CMakeLists.txt": "2ac722762fb4fd56c306f5ebd05d6118cfdd0d0b6b9bd448ada7c17eade59167",
+    "firmware/mesh_csi_experimental/main/Kconfig.projbuild": "01b50d424405f657d7c0914c91327a6251c4eeb6a87189deb293b09a0ad3d1fe",
+    "firmware/mesh_csi_experimental/main/app_main.c": "6d9b77bdfc94a04f3299235ff3a6ab7ca9138226ead591d86f083023085b748f",
+    "firmware/mesh_csi_experimental/main/wire.c": "b9f88b31bf64b255fe87ee63dbe231766eba224c84293f09c1f5a4a956c4f328",
+    "firmware/mesh_csi_experimental/main/wire.h": "a8f4f7f3924a1063254d36b64abbd170da11d408452b05d2d58a783be7050c12",
+    "firmware/mesh_csi_experimental/sdkconfig.defaults": "aff86a468faaf8bbba51d4b21a08137719b45ff1e3fc5e84aaf5d740ba1acb03"
+  },
+  "sdk": {
+    "version": "v5.4",
+    "commit": "67c1de1eebe095d554d281952fde63c16ee2dca0",
+    "clean": true,
+    "all_recursive_submodules_match": true,
+    "submodules": [
+      " 24c60e243580c7868f4334a1ba3123481fe1aa48 components/bootloader/subproject/components/micro-ecc/micro-ecc (24c60e2)",
+      " b44cf428e79262cb2b2e3a936c635b679e680401 components/bt/controller/lib_esp32 (b44cf42)",
+      " d246fa876402bcd9b16602dd0615c287ebc936bc components/bt/controller/lib_esp32c2/esp32c2-bt-lib (d246fa8)",
+      " 6470c01165cf4edeed5d826ce4082a90deb92efd components/bt/controller/lib_esp32c3_family (6470c01)",
+      " b4f67e85c54cc8f55b5130e47805dc8c906a736c components/bt/controller/lib_esp32c5/esp32c5-bt-lib (b4f67e8)",
+      " 2ac61ac611a5e8776bd679440f6921859a89dcd6 components/bt/controller/lib_esp32c6/esp32c6-bt-lib (2ac61ac)",
+      " faf7470485f08b1657f2b8ec3ae7c762cff116e6 components/bt/controller/lib_esp32h2/esp32h2-bt-lib (faf7470)",
+      " 031cc5d3b8ca6ada831ae1419219fb2895c37907 components/bt/esp_ble_mesh/lib/lib (031cc5d)",
+      " fd287cbafebebbdb136bbfd7ebba8a8ceefef55b components/bt/host/nimble/nimble (fd287cb)",
+      " eeecc49ce8af123cf8ad40efdb9673e37b56230f components/cmock/CMock (eeecc49)",
+      " 71b47be7c950f1bf5f7e5303779fa99a16224bb6 components/cmock/CMock/vendor/c_exception (71b47be)",
+      " cf949f45ca6d172a177b00da21310607b97bc7a7 components/cmock/CMock/vendor/unity (cf949f4)",
+      " ad30777643ca4c97fbce790f01aebd474ae4946f components/esp_coex/lib (ad30777)",
+      " f5f852b53c90c2a23bfbd6b9c4897c25f0ae6155 components/esp_phy/lib (f5f852b)",
+      " a29b11bf0fe019ca0ade5459714b0b2426dfe020 components/esp_wifi/lib (a29b11b)",
+      " ba64d198a845df70b481e2c55004521ca643dea6 components/heap/tlsf (ba64d19)",
+      " acc76239bee01d8e9c858ae2cab296704e52d916 components/json/cJSON (acc7623)",
+      " a587d929899304264d81a469dc843316d0db5e64 components/lwip/lwip (a587d92)",
+      " 98fcfd6d2cea90d306e8fde8e5bffd6087c9cda8 components/mbedtls/mbedtls (98fcfd6)",
+      " cac1552e62b0474c162547b7cce345d7cd1aecfe components/mqtt/esp-mqtt (cac1552)",
+      " 55f18e4cc6a249974247fd408aad79b1049d4b31 components/openthread/lib (55f18e4)",
+      " 005c5cefc22aaf0396e4327ee7f2e0ad32a7733b components/openthread/openthread (005c5ce)",
+      " abc67a11c6db271bedbb9f58be85d6f4e2ea8389 components/protobuf-c/protobuf-c (abc67a1)",
+      " 0dbb3f71c5f6fae3747a9d935372773762baf852 components/spiffs/spiffs (0dbb3f7)",
+      " bf560290f6020737eafaa8b5cbd2177c3956c03f components/unity/unity (bf56029)"
+    ]
+  },
+  "toolchain": {
+    "gcc": "xtensa-esp-elf GCC 14.2.0 esp-14.2.0_20241119",
+    "python": "3.12.14",
+    "cmake": "3.30.5",
+    "ninja": "1.13.2",
+    "environment": "isolated Linux build environment; not the user laptop"
+  },
+  "configuration_defect": {
+    "initial_compiler_returncodes": [
+      0,
+      0
+    ],
+    "initial_configuration_accepted": false,
+    "observed_baud": 115200,
+    "requested_baud": 921600,
+    "cause": "ESP_CONSOLE_UART_BAUDRATE prompt is enabled for ESP_CONSOLE_UART_CUSTOM; DEFAULT retained 115200.",
+    "fix": "Select UART_CUSTOM, UART0, GPIO43/44; accept only this pin/console configuration in app guard.",
+    "runtime_hardware_tested": false
+  },
+  "cases": [
+    {
+      "case": "rx01-100hz-uart921600",
+      "compiler_returncode": 0,
+      "configuration_match": true,
+      "resolved_configuration": {
+        "CONFIG_IDF_TARGET": "\"esp32s3\"",
+        "CONFIG_TESIS_EXP_NODE_ID": "1",
+        "CONFIG_TESIS_EXP_HZ": "100",
+        "CONFIG_TESIS_EXP_CSI_MAX_BYTES": "256",
+        "CONFIG_ESP_CONSOLE_UART_CUSTOM": "y",
+        "CONFIG_ESP_CONSOLE_UART_NUM": "0",
+        "CONFIG_ESP_CONSOLE_UART_TX_GPIO": "43",
+        "CONFIG_ESP_CONSOLE_UART_RX_GPIO": "44",
+        "CONFIG_ESP_CONSOLE_UART_BAUDRATE": "921600",
+        "CONFIG_ESP_WIFI_CSI_ENABLED": "y",
+        "CONFIG_FREERTOS_HZ": "1000"
+      },
+      "duration_seconds": 23.151,
+      "symbols_verified": [
+        "app_main",
+        "esp_mesh_start",
+        "esp_mesh_send",
+        "uart_write_bytes",
+        "tcsi_crc32",
+        "esp_wifi_set_csi_rx_cb",
+        "esp_wifi_set_csi"
+      ],
+      "compiler_warnings": [],
+      "application_partition_bytes": 1048576,
+      "application_bytes": 934976,
+      "partition_free_bytes": 113600,
+      "sdkconfig_sha256": "6ac6265a6cdf3022c08578b326e5328a1b9a1ac5d6ec71582ec95cac1f8078e2",
+      "overlay_sha256": "ee52ba7394a9b6616b87223131be20b295249f7fc6760ac3bc3ba88b534bceca",
+      "log_sha256": "2254742afed4239952b73bf31967894f994d0035040370ae562ff43e32af8283",
+      "artifacts": [
+        {
+          "path": "mesh_csi_experimental.bin",
+          "bytes": 934976,
+          "sha256": "4efb7abe60debba1c820894ab77be9b10bda740d1622111671320278cff10e92"
+        },
+        {
+          "path": "mesh_csi_experimental.elf",
+          "bytes": 8611852,
+          "sha256": "e423e6a6e8db60c7af042e5afbc126249ae7baadfec6758d823a12bf57b4e3c2"
+        },
+        {
+          "path": "bootloader/bootloader.bin",
+          "bytes": 21008,
+          "sha256": "ad38970efa73171c9fee56ca7a66c117330fed705e0dd572cfdf7c18c17e895a"
+        },
+        {
+          "path": "partition_table/partition-table.bin",
+          "bytes": 3072,
+          "sha256": "7f00b6c042a89b15b0cac534f82ed988caf29278ff5700b0c511eb1b5bb7c820"
+        }
+      ],
+      "command": "idf.py -C firmware/mesh_csi_experimental -B RUN/build -D SDKCONFIG=RUN/sdkconfig -D SDKCONFIG_DEFAULTS=firmware/mesh_csi_experimental/sdkconfig.defaults;RUN/compile-only.defaults -D IDF_TARGET=esp32s3 build"
+    },
+    {
+      "case": "root-100hz-uart921600",
+      "compiler_returncode": 0,
+      "configuration_match": true,
+      "resolved_configuration": {
+        "CONFIG_IDF_TARGET": "\"esp32s3\"",
+        "CONFIG_TESIS_EXP_NODE_ID": "0",
+        "CONFIG_TESIS_EXP_HZ": "100",
+        "CONFIG_TESIS_EXP_CSI_MAX_BYTES": "256",
+        "CONFIG_ESP_CONSOLE_UART_CUSTOM": "y",
+        "CONFIG_ESP_CONSOLE_UART_NUM": "0",
+        "CONFIG_ESP_CONSOLE_UART_TX_GPIO": "43",
+        "CONFIG_ESP_CONSOLE_UART_RX_GPIO": "44",
+        "CONFIG_ESP_CONSOLE_UART_BAUDRATE": "921600",
+        "CONFIG_ESP_WIFI_CSI_ENABLED": "y",
+        "CONFIG_FREERTOS_HZ": "1000"
+      },
+      "duration_seconds": 23.322,
+      "symbols_verified": [
+        "app_main",
+        "esp_mesh_start",
+        "esp_mesh_send",
+        "uart_write_bytes",
+        "tcsi_crc32"
+      ],
+      "compiler_warnings": [],
+      "application_partition_bytes": 1048576,
+      "application_bytes": 907248,
+      "partition_free_bytes": 141328,
+      "sdkconfig_sha256": "0730a7ed6af1bd29a6a1524014a7c6983c53cf5c97eabee493a9559cb9ec17ac",
+      "overlay_sha256": "ca6826b8d70f5a774dc6275816e506d84c2ec1ac69a15ea9c7caeec833d5ffa4",
+      "log_sha256": "03d909f78d4f517d06ef4a0a7bbcfdf509149463899a51b1858760de191f18a2",
+      "artifacts": [
+        {
+          "path": "mesh_csi_experimental.bin",
+          "bytes": 907248,
+          "sha256": "189b9220da13e1d0d219bf64aa8d13aeb11c22aceeae9c3946f6a526efe87f4d"
+        },
+        {
+          "path": "mesh_csi_experimental.elf",
+          "bytes": 8417996,
+          "sha256": "b171652b913cd0d006a719eb377110d2d723130eb0fb5d57062df20e1ea429d7"
+        },
+        {
+          "path": "bootloader/bootloader.bin",
+          "bytes": 21008,
+          "sha256": "6d8ad7f3ca83d6e0ff3d9e3315d1ebfc216a4522cc647cdc3cdef8e338ca0498"
+        },
+        {
+          "path": "partition_table/partition-table.bin",
+          "bytes": 3072,
+          "sha256": "7f00b6c042a89b15b0cac534f82ed988caf29278ff5700b0c511eb1b5bb7c820"
+        }
+      ],
+      "command": "idf.py -C firmware/mesh_csi_experimental -B RUN/build -D SDKCONFIG=RUN/sdkconfig -D SDKCONFIG_DEFAULTS=firmware/mesh_csi_experimental/sdkconfig.defaults;RUN/compile-only.defaults -D IDF_TARGET=esp32s3 build"
+    }
+  ],
+  "credentials": "synthetic compile-only SSID/password/MAC; no real credentials; not deployment configurations",
+  "unchanged_legacy_files": [
+    "firmware/csi_send/main/app_main.c",
+    "firmware/csi_recv/main/app_main.c",
+    "firmware/csi_recv_02/main/app_main.c",
+    "src/capture_csi_multi.py",
+    "src/validate_capture.py"
+  ],
+  "physical_uart_opened": false,
+  "flashed": false,
+  "physical_data_acquired": false,
+  "mesh_csi_concurrent_validated": false,
+  "physical_100hz_validated": false,
+  "capture_contract_updated": false,
+  "unit_tests_repeated": false,
+  "task_2_1_status": "partial",
+  "D01_D02_closed": false,
+  "limits": [
+    "Cross-build and symbol/config inspection only; no firmware execution.",
+    "No CSI data generated or used for learning.",
+    "Binary hashes identify these builds; bit-for-bit reproducibility across time/paths is not claimed."
+  ]
+}

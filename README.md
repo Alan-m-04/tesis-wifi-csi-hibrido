@@ -71,8 +71,9 @@ publicación. Los cambios sin confirmar de la copia original se conservan.
 
 [Fuentes y protocolo de ensayo](docs/PROTOCOLO_MESH_CSI_EXPERIMENTAL.md): proyecto
 independiente ESP-IDF 5.4, encuadre binario TCSI y decoder offline. Doce pruebas
-C/Python de memoria aprobadas; **compilación ESP32-S3 y validación física
-pendientes**. Hotspot Ubuntu propuesto por el usuario, sin configurar. No es
+C/Python de memoria aprobadas. La [compilación ESP32-S3 de raíz y receptor](docs/COMPILACION_MESH_CSI_20261128.md)
+se verificó el 28/11/2026, corrigiendo la consola para resolver UART0 a 921600.
+**Validación física pendiente**. Hotspot Ubuntu propuesto por el usuario, sin configurar. No es
 compatible todavía con el contrato de captura v3/v4, no autoriza intervención
 física y no cambia los firmware históricos ni el alcance del anteproyecto.
 

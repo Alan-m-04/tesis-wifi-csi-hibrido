@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * Experimental source only: no claim of ESP-IDF compilation or physical use.
+ * Experimental source. Compile evidence does not establish physical operation.
  * Mesh initialization follows Espressif's v5.4 internal_communication example
  * (CC0/public domain); attribution and immutable provenance are in NOTICE.md.
  */
@@ -31,7 +31,8 @@
 #if ESP_IDF_VERSION_MAJOR != 5 || ESP_IDF_VERSION_MINOR != 4
 #error Use the retained ESP-IDF v5.4 toolchain for this experimental candidate.
 #endif
-#if !CONFIG_ESP_CONSOLE_UART_DEFAULT || CONFIG_ESP_CONSOLE_UART_NUM != 0
+#if !CONFIG_ESP_CONSOLE_UART_CUSTOM || CONFIG_ESP_CONSOLE_UART_NUM != 0 || \
+    CONFIG_ESP_CONSOLE_UART_TX_GPIO != 43 || CONFIG_ESP_CONSOLE_UART_RX_GPIO != 44
 #error This experimental transport requires UART0 console on the existing pins.
 #endif
 #if CONFIG_IDF_TARGET_ESP32S3 && !CONFIG_ESP_WIFI_CSI_ENABLED

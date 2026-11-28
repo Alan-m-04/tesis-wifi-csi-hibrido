@@ -1,9 +1,14 @@
 # Variante Mesh/CSI y transporte TCSI v1 — 24/11/2026
 
-Estado: **fuentes experimentales y codec comprobado en memoria**. No es un
+Estado inicial del 24/11: **fuentes experimentales y codec comprobado en memoria**. No es un
 contrato de adquisición aprobado ni sustituye v3/v4. No se abrió UART, se
 flasheó, se creó un hotspot ni se recogieron datos físicos. C04–C06 siguen
 reservadas. Los objetivos del anteproyecto se conservan.
+
+Actualización 28/11: [raíz y receptor compilan para ESP32-S3 con ESP-IDF v5.4](COMPILACION_MESH_CSI_20261128.md).
+Se corrigió la selección de consola para que el baud resuelto sea 921600;
+la validación física y el nuevo contrato de captura siguen pendientes. El
+estado de falta de toolchain descrito más abajo corresponde a la revisión inicial.
 
 ## Decisión provisional de transporte
 
