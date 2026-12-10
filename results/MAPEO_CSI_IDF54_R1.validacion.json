@@ -1,0 +1,60 @@
+{
+  "schema": "tesis-csi-mapping-validation-v1",
+  "method": "offline documentation, retained BIN/ELF disassembly, preprocessing to stdout, raw structural census, independent synthetic representation contracts",
+  "tests": {
+    "command": "PYTHONPATH=src:tests .venv/bin/python -B -m unittest -v test_csi_decode_idf54_v1 test_csi_correspondence test_canonical_csi",
+    "run": 43,
+    "new_decoder_tests": 12,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds_final_run": 0.465,
+    "final_run_python_audit_hook": "deny socket.connect/socket.bind/socket.sendto and open of /dev/tty*, /dev/serial*, /dev/bus/usb*",
+    "isolation_limitation": "Direct Python execution in managed sandbox with Python audit hook; not Bubblewrap or OS-wide network/device isolation"
+  },
+  "preservation": {
+    "preexisting_files_checked": 3695,
+    "changed": [],
+    "before_manifest_path": "/tmp/csi-mapping-before-v1.json",
+    "before_manifest_sha256": "df72b5768598215aa933e52e7e6e637a29b9438d2eec166242100025bcdfd4ad",
+    "scope": "Tracked files, preexisting immediate src/tests/tools/docs/results/config files, firmware/build RX-01/RX-02, selected raw bundles and existing pilot CSV export; explicit paths in before manifest",
+    "historical_reference_original_files_matching_manifest": 7,
+    "historical_reference_copy_files_matching_manifest": 7,
+    "reference_manifest": "data/dual_60s_20261024.manifest.json",
+    "requested_3a0ecbf_and_export_verified": false,
+    "requested_baseline_blocker": "Object absent in local Git store; export path not identified; no network fetch performed"
+  },
+  "audit_reproduction": {
+    "command": ".venv/bin/python -B tools/auditar_mapeo_csi_idf54.py --output /tmp/mapeo-csi-idf54-final-r1.json",
+    "sources": 24,
+    "complete_rows": 22283,
+    "RX-01": 1000,
+    "RX-02": 21283,
+    "geometry_count": 1,
+    "method": "Complete ASCII CSI_DATA rows with actual vector length/int8 validation; not strict capture validation",
+    "network_or_physical_operations": false
+  },
+  "artifacts": {
+    "src/csi_decode_idf54_v1.py": {
+      "bytes": 5760,
+      "sha256": "f0d1630f24d0cc778f2242b6366ada5a711f8bb6cefd48991f3ba6efacf991d6"
+    },
+    "tests/test_csi_decode_idf54_v1.py": {
+      "bytes": 10233,
+      "sha256": "e258903a860fbac4d7868d17102123315b41a6e55e60a2e75fc26bafd1934dce"
+    },
+    "tools/auditar_mapeo_csi_idf54.py": {
+      "bytes": 9953,
+      "sha256": "da3c8237842582ca309f8d95ea076bd102d166336b2fbcb04f68a3a82b0c0b39"
+    },
+    "results/MAPEO_CSI_IDF54_R1.evidencia.json": {
+      "bytes": 68738,
+      "sha256": "d46a5f5128e8903dd41372bc2f740dc31624f4e10b3a731f003b1fb0c3eafbfb"
+    }
+  },
+  "existing_pipeline_modified": false,
+  "pilots_or_cadence_or_unknown_labels_reclassified": false,
+  "training_enabled": false,
+  "firmware_sdk_or_originals_modified": false,
+  "published": false
+}

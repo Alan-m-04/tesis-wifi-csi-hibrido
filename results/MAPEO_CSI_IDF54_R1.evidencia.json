@@ -1,0 +1,2425 @@
+{
+  "schema": "tesis-csi-mapping-offline-audit-v1",
+  "checkout_head": "27bff3218e6192a7cfc0ea7a10e3dd1da756977a",
+  "requested_3a0ecbf_available": false,
+  "requested_3a0ecbf": null,
+  "requested_export_identified": false,
+  "requested_baseline_limitation": "3a0ecbf absent; export path not provided; no preservation attestation",
+  "builds": [
+    {
+      "receiver_id": "RX-01",
+      "project_name": "csi_recv",
+      "project_version": "72ccb0a-dirty",
+      "target": "esp32s3",
+      "sdk_path": "/home/alan-monar/tesis-restaurada-20261024T043056Z/consolidacion-tecnica-20261024/sdk/esp-idf",
+      "sdk_commit": "67c1de1eebe095d554d281952fde63c16ee2dca0",
+      "embedded_idf_version": "v5.4",
+      "bin_embedded_elf_sha256": "2548030b8c803bbea1027991211d1df6dc6fcad97ca68f68f192326be54b931e",
+      "bin_elf_link_verified": true,
+      "effective_sdkconfig": {
+        "IDF_TARGET": "esp32s3",
+        "IDF_TARGET_ESP32S3": true,
+        "SOC_WIFI_CSI_SUPPORT": true,
+        "SOC_WIFI_HE_SUPPORT": null,
+        "ESP_WIFI_CSI_ENABLED": true,
+        "ESP_WIFI_AMPDU_RX_ENABLED": true,
+        "ESP_WIFI_AMPDU_TX_ENABLED": false,
+        "ESP_WIFI_STA_DISCONNECTED_PM_ENABLE": true
+      },
+      "preprocessed_initializer": "wifi_csi_config_t csi_config = {\n        .lltf_en = 1,\n        .htltf_en = 1,\n        .stbc_htltf2_en = 1,\n        .ltf_merge_en = 1,\n        .channel_filter_en = 1,\n        .manu_scale = 0,\n        .shift = 0,\n    };",
+      "compiled_config_evidence": "\n/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-01/csi_recv.elf:     file format elf32-xtensa-le\n\n\nDisassembly of section .iram0.vectors:\n\nDisassembly of section .iram0.text:\n\nDisassembly of section .flash.text:\n\n4200a6d4 <wifi_csi_init>:\n4200a6d4:\t006136        \tentry\ta1, 48\n4200a6d7:\t01a0a2        \tmovi\ta10, 1\n4200a6da:\t1aa0e5        \tcall8\t420250e8 <esp_wifi_set_promiscuous>\n4200a6dd:\t0a9c      \tbeqz.n\ta10, 4200a6f1 <wifi_csi_init+0x1d>\n4200a6df:\td93ee1        \tl32r\ta14, 42000bd8 <_stext+0xbb8> (3c085a54 <_flash_rodata_start+0x5934>)\n4200a6e2:\td93ed1        \tl32r\ta13, 42000bdc <_stext+0xbbc> (3c08ec20 <__func__$0>)\n4200a6e5:\tbda0c2        \tmovi\ta12, 189\n4200a6e8:\td92ab1        \tl32r\ta11, 42000b90 <_stext+0xb70> (3c0858a4 <_flash_rodata_start+0x5784>)\n4200a6eb:\td8ca81        \tl32r\ta8, 42000a14 <_stext+0x9f4> (4037c610 <_esp_error_check_failed>)\n4200a6ee:\t0008e0        \tcallx8\ta8\n4200a6f1:\t8c0c      \tmovi.n\ta12, 8\n4200a6f3:\t0b0c      \tmovi.n\ta11, 0\n4200a6f5:\t01ad      \tmov.n\ta10, a1\n4200a6f7:\td66c81        \tl32r\ta8, 420000a8 <_stext+0x88> (400011e8 <memset>)\n4200a6fa:\t0008e0        \tcallx8\ta8\n4200a6fd:\t180c      \tmovi.n\ta8, 1\n4200a6ff:\t004182        \ts8i\ta8, a1, 0\n4200a702:\t014182        \ts8i\ta8, a1, 1\n4200a705:\t024182        \ts8i\ta8, a1, 2\n4200a708:\t034182        \ts8i\ta8, a1, 3\n4200a70b:\t044182        \ts8i\ta8, a1, 4\n4200a70e:\t01ad      \tmov.n\ta10, a1\n4200a710:\t1acb25        \tcall8\t420253c4 <esp_wifi_set_csi_config>\n4200a713:\t0a9c      \tbeqz.n\ta10, 4200a727 <wifi_csi_init+0x53>\n4200a715:\td932e1        \tl32r\ta14, 42000be0 <_stext+0xbc0> (3c085a74 <_flash_rodata_start+0x5954>)\n4200a718:\td931d1        \tl32r\ta13, 42000bdc <_stext+0xbbc> (3c08ec20 <__func__$0>)\n4200a71b:\teba0c2        \tmovi\ta12, 235\n4200a71e:\td91cb1        \tl32r\ta11, 42000b90 <_stext+0xb70> (3c0858a4 <_flash_rodata_start+0x5784>)\n4200a721:\td8bc81        \tl32r\ta8, 42000a14 <_stext+0x9f4> (4037c610 <_esp_error_check_failed>)\n4200a724:\t0008e0        \tcallx8\ta8\n4200a727:\t0b0c      \tmovi.n\ta11, 0\n4200a729:\td92ea1        \tl32r\ta10, 42000be4 <_stext+0xbc4> (4200a760 <wifi_csi_rx_cb>)\n4200a72c:\t1ad0e5        \tcall8\t4202543c <esp_wifi_set_csi_rx_cb>\n4200a72f:\t0a9c      \tbeqz.n\ta10, 4200a743 <wifi_csi_init+0x6f>\n4200a731:\td92de1        \tl32r\ta14, 42000be8 <_stext+0xbc8> (3c085a9c <_flash_rodata_start+0x597c>)\n4200a734:\td92ad1        \tl32r\ta13, 42000bdc <_stext+0xbbc> (3c08ec20 <__func__$0>)\n4200a737:\teca0c2        \tmovi\ta12, 236\n4200a73a:\td915b1        \tl32r\ta11, 42000b90 <_stext+0xb70> (3c0858a4 <_flash_rodata_start+0x5784>)\n4200a73d:\td8b581        \tl32r\ta8, 42000a14 <_stext+0x9f4> (4037c610 <_esp_error_check_failed>)\n4200a740:\t0008e0        \tcallx8\ta8\n4200a743:\t1a0c      \tmovi.n\ta10, 1\n4200a745:\t1ac165        \tcall8\t4202535c <esp_wifi_set_csi>\n4200a748:\t0a9c      \tbeqz.n\ta10, 4200a75c <wifi_csi_init+0x88>\n4200a74a:\td928e1        \tl32r\ta14, 42000bec <_stext+0xbcc> (3c085acc <_flash_rodata_start+0x59ac>)\n4200a74d:\td923d1        \tl32r\ta13, 42000bdc <_stext+0xbbc> (3c08ec20 <__func__$0>)\n4200a750:\teda0c2        \tmovi\ta12, 237\n4200a753:\td90fb1        \tl32r\ta11, 42000b90 <_stext+0xb70> (3c0858a4 <_flash_rodata_start+0x5784>)\n4200a756:\td8af81        \tl32r\ta8, 42000a14 <_stext+0x9f4> (4037c610 <_esp_error_check_failed>)\n4200a759:\t0008e0        \tcallx8\ta8\n4200a75c:\tf01d      \tretw.n\n",
+      "files": [
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-01/project_description.json",
+          "bytes": 267024,
+          "sha256": "d2d9764f8a660538eed79b795c8f0fbaf8db6e144b4499705a064f2e885c2e18"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-01/compile_commands.json",
+          "bytes": 8688485,
+          "sha256": "1573f1c12fa6457bd8034a4698535c866349d9408d46c5702c3408c1d8409709"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-01/config/sdkconfig.json",
+          "bytes": 52159,
+          "sha256": "84480f510ea3bf9f7c1d29bfe4e3495c4aa7299ab79c9b6c229720c3be329a29"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-01/config/sdkconfig.h",
+          "bytes": 46325,
+          "sha256": "6e329463c12320603802a7b3e6c28b5214cd7f75f55d54707cec6de1f4f36b80"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-01/CMakeCache.txt",
+          "bytes": 27815,
+          "sha256": "b38c84213327f77bb84c1a8b60a30f3ca1f5a5447d1cfb837301c707a78bb07c"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-01/csi_recv.elf",
+          "bytes": 8420892,
+          "sha256": "2548030b8c803bbea1027991211d1df6dc6fcad97ca68f68f192326be54b931e"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-01/csi_recv.bin",
+          "bytes": 725408,
+          "sha256": "c17fb573a0290a0b44c9a9e9ada5eaf523f5316d78cf5207d12c3395b4134e6a"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-01/csi_recv.map",
+          "bytes": 8903143,
+          "sha256": "e16e74888b64c0cd46e7fb5b335624f0c59bd7a9521c636560cd4fccbfe9cf6c"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-01/esp-idf/main/CMakeFiles/__idf_main.dir/app_main.c.obj",
+          "bytes": 49896,
+          "sha256": "eaacac358ed182af1a2c2f4fd3147fd359eaa133bd41eddd043740b0b3c0904a"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/firmware/csi_recv/main/app_main.c",
+          "bytes": 10292,
+          "sha256": "c940779452aedad8862dd6eb7a24d51786c662d3acbb9369b1a86bff54a1ccc6"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/firmware/csi_recv/sdkconfig",
+          "bytes": 67636,
+          "sha256": "247e27634c4debc95768a539f519c1c074481621cee1d02eadeaadf0f03aba39"
+        },
+        {
+          "path": "/home/alan-monar/tesis-restaurada-20261024T043056Z/consolidacion-tecnica-20261024/sdk/herramientas/tools/xtensa-esp-elf/esp-14.2.0_20241119/xtensa-esp-elf/bin/xtensa-esp32s3-elf-gcc",
+          "bytes": 375128,
+          "sha256": "d968578945d9f62c2769e03a786d8853eb0ba226cfff1e8ee6588550927941a3"
+        }
+      ],
+      "historical_installed_binary_attested": false
+    },
+    {
+      "receiver_id": "RX-02",
+      "project_name": "csi_recv_02",
+      "project_version": "72ccb0a-dirty",
+      "target": "esp32s3",
+      "sdk_path": "/home/alan-monar/tesis-restaurada-20261024T043056Z/consolidacion-tecnica-20261024/sdk/esp-idf",
+      "sdk_commit": "67c1de1eebe095d554d281952fde63c16ee2dca0",
+      "embedded_idf_version": "v5.4",
+      "bin_embedded_elf_sha256": "acced91a964da895004f33fac8dcfce5a9dd0f050f5ad65289d28c169e0625ce",
+      "bin_elf_link_verified": true,
+      "effective_sdkconfig": {
+        "IDF_TARGET": "esp32s3",
+        "IDF_TARGET_ESP32S3": true,
+        "SOC_WIFI_CSI_SUPPORT": true,
+        "SOC_WIFI_HE_SUPPORT": null,
+        "ESP_WIFI_CSI_ENABLED": true,
+        "ESP_WIFI_AMPDU_RX_ENABLED": true,
+        "ESP_WIFI_AMPDU_TX_ENABLED": false,
+        "ESP_WIFI_STA_DISCONNECTED_PM_ENABLE": true
+      },
+      "preprocessed_initializer": "wifi_csi_config_t csi_config = {\n        .lltf_en = 1,\n        .htltf_en = 1,\n        .stbc_htltf2_en = 1,\n        .ltf_merge_en = 1,\n        .channel_filter_en = 1,\n        .manu_scale = 0,\n        .shift = 0,\n    };",
+      "compiled_config_evidence": "\n/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-02/csi_recv_02.elf:     file format elf32-xtensa-le\n\n\nDisassembly of section .iram0.vectors:\n\nDisassembly of section .iram0.text:\n\nDisassembly of section .flash.text:\n\n4200a6e8 <wifi_csi_init>:\n4200a6e8:\t006136        \tentry\ta1, 48\n4200a6eb:\t01a0a2        \tmovi\ta10, 1\n4200a6ee:\t1ac625        \tcall8\t42025350 <esp_wifi_set_promiscuous>\n4200a6f1:\t0a9c      \tbeqz.n\ta10, 4200a705 <wifi_csi_init+0x1d>\n4200a6f3:\td939e1        \tl32r\ta14, 42000bd8 <_stext+0xbb8> (3c085a54 <_flash_rodata_start+0x5934>)\n4200a6f6:\td939d1        \tl32r\ta13, 42000bdc <_stext+0xbbc> (3c08ed74 <__func__$0>)\n4200a6f9:\tbda0c2        \tmovi\ta12, 189\n4200a6fc:\td925b1        \tl32r\ta11, 42000b90 <_stext+0xb70> (3c0858a4 <_flash_rodata_start+0x5784>)\n4200a6ff:\td8c581        \tl32r\ta8, 42000a14 <_stext+0x9f4> (4037c610 <_esp_error_check_failed>)\n4200a702:\t0008e0        \tcallx8\ta8\n4200a705:\t8c0c      \tmovi.n\ta12, 8\n4200a707:\t0b0c      \tmovi.n\ta11, 0\n4200a709:\t01ad      \tmov.n\ta10, a1\n4200a70b:\td66781        \tl32r\ta8, 420000a8 <_stext+0x88> (400011e8 <memset>)\n4200a70e:\t0008e0        \tcallx8\ta8\n4200a711:\t180c      \tmovi.n\ta8, 1\n4200a713:\t004182        \ts8i\ta8, a1, 0\n4200a716:\t014182        \ts8i\ta8, a1, 1\n4200a719:\t024182        \ts8i\ta8, a1, 2\n4200a71c:\t034182        \ts8i\ta8, a1, 3\n4200a71f:\t044182        \ts8i\ta8, a1, 4\n4200a722:\t01ad      \tmov.n\ta10, a1\n4200a724:\t1af065        \tcall8\t4202562c <esp_wifi_set_csi_config>\n4200a727:\t0a9c      \tbeqz.n\ta10, 4200a73b <wifi_csi_init+0x53>\n4200a729:\td92de1        \tl32r\ta14, 42000be0 <_stext+0xbc0> (3c085a74 <_flash_rodata_start+0x5954>)\n4200a72c:\td92cd1        \tl32r\ta13, 42000bdc <_stext+0xbbc> (3c08ed74 <__func__$0>)\n4200a72f:\teba0c2        \tmovi\ta12, 235\n4200a732:\td917b1        \tl32r\ta11, 42000b90 <_stext+0xb70> (3c0858a4 <_flash_rodata_start+0x5784>)\n4200a735:\td8b781        \tl32r\ta8, 42000a14 <_stext+0x9f4> (4037c610 <_esp_error_check_failed>)\n4200a738:\t0008e0        \tcallx8\ta8\n4200a73b:\t0b0c      \tmovi.n\ta11, 0\n4200a73d:\td929a1        \tl32r\ta10, 42000be4 <_stext+0xbc4> (4200a774 <wifi_csi_rx_cb>)\n4200a740:\t1af625        \tcall8\t420256a4 <esp_wifi_set_csi_rx_cb>\n4200a743:\t0a9c      \tbeqz.n\ta10, 4200a757 <wifi_csi_init+0x6f>\n4200a745:\td928e1        \tl32r\ta14, 42000be8 <_stext+0xbc8> (3c085a9c <_flash_rodata_start+0x597c>)\n4200a748:\td925d1        \tl32r\ta13, 42000bdc <_stext+0xbbc> (3c08ed74 <__func__$0>)\n4200a74b:\teca0c2        \tmovi\ta12, 236\n4200a74e:\td910b1        \tl32r\ta11, 42000b90 <_stext+0xb70> (3c0858a4 <_flash_rodata_start+0x5784>)\n4200a751:\td8b081        \tl32r\ta8, 42000a14 <_stext+0x9f4> (4037c610 <_esp_error_check_failed>)\n4200a754:\t0008e0        \tcallx8\ta8\n4200a757:\t1a0c      \tmovi.n\ta10, 1\n4200a759:\t1ae6a5        \tcall8\t420255c4 <esp_wifi_set_csi>\n4200a75c:\t0a9c      \tbeqz.n\ta10, 4200a770 <wifi_csi_init+0x88>\n4200a75e:\td923e1        \tl32r\ta14, 42000bec <_stext+0xbcc> (3c085acc <_flash_rodata_start+0x59ac>)\n4200a761:\td91ed1        \tl32r\ta13, 42000bdc <_stext+0xbbc> (3c08ed74 <__func__$0>)\n4200a764:\teda0c2        \tmovi\ta12, 237\n4200a767:\td90ab1        \tl32r\ta11, 42000b90 <_stext+0xb70> (3c0858a4 <_flash_rodata_start+0x5784>)\n4200a76a:\td8aa81        \tl32r\ta8, 42000a14 <_stext+0x9f4> (4037c610 <_esp_error_check_failed>)\n4200a76d:\t0008e0        \tcallx8\ta8\n4200a770:\tf01d      \tretw.n\n",
+      "files": [
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-02/project_description.json",
+          "bytes": 267054,
+          "sha256": "43ea51e9945bd532bd5fe122dcf1f536fd4128a918ced200eb119a21fc68aee8"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-02/compile_commands.json",
+          "bytes": 8691278,
+          "sha256": "985dba839607c34c8c4f64faec3e5acfc94fa2decec6dce99b60bf58cdce1727"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-02/config/sdkconfig.json",
+          "bytes": 52159,
+          "sha256": "84480f510ea3bf9f7c1d29bfe4e3495c4aa7299ab79c9b6c229720c3be329a29"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-02/config/sdkconfig.h",
+          "bytes": 46325,
+          "sha256": "6e329463c12320603802a7b3e6c28b5214cd7f75f55d54707cec6de1f4f36b80"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-02/CMakeCache.txt",
+          "bytes": 27833,
+          "sha256": "e30fbdabdd8c0262b5c41fcf73b676699f936b927892bc01f4dcb6cf5c0a09b9"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-02/csi_recv_02.elf",
+          "bytes": 8422392,
+          "sha256": "acced91a964da895004f33fac8dcfce5a9dd0f050f5ad65289d28c169e0625ce"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-02/csi_recv_02.bin",
+          "bytes": 726464,
+          "sha256": "255cb72159227fb0752cdf05763d915a8ae5f95bbd5cc5fe520a07522d947ebc"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-02/csi_recv_02.map",
+          "bytes": 8904286,
+          "sha256": "a868959b9a97249b2a9b73b8c61e8e7c1c09c2154daee62a19361e90cbe2bb69"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/build/RX-02/esp-idf/main/CMakeFiles/__idf_main.dir/app_main.c.obj",
+          "bytes": 53940,
+          "sha256": "b9481b4238edc8ba8e56ca70be5bbc4ea7452b7ab6bede0280b5737cabb9ee5e"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/firmware/csi_recv_02/main/app_main.c",
+          "bytes": 11165,
+          "sha256": "1fb53776e1e5776194749041d1252c3f8ee11f69f30fb982a42c7577319e00d5"
+        },
+        {
+          "path": "/home/alan-monar/tesis-wifi-csi-hibrido/firmware/csi_recv_02/sdkconfig",
+          "bytes": 67636,
+          "sha256": "247e27634c4debc95768a539f519c1c074481621cee1d02eadeaadf0f03aba39"
+        },
+        {
+          "path": "/home/alan-monar/tesis-restaurada-20261024T043056Z/consolidacion-tecnica-20261024/sdk/herramientas/tools/xtensa-esp-elf/esp-14.2.0_20241119/xtensa-esp-elf/bin/xtensa-esp32s3-elf-gcc",
+          "bytes": 375128,
+          "sha256": "d968578945d9f62c2769e03a786d8853eb0ba226cfff1e8ee6588550927941a3"
+        }
+      ],
+      "historical_installed_binary_attested": false
+    }
+  ],
+  "sdk_files": [
+    {
+      "path": "/home/alan-monar/tesis-restaurada-20261024T043056Z/consolidacion-tecnica-20261024/sdk/esp-idf/LICENSE",
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "/home/alan-monar/tesis-restaurada-20261024T043056Z/consolidacion-tecnica-20261024/sdk/esp-idf/docs/en/api-guides/wifi.rst",
+      "bytes": 178308,
+      "sha256": "7558f3f027fe47e900daad4127f983f1f8d67cd0be8b14b1b122c03d2e8cdc44"
+    },
+    {
+      "path": "/home/alan-monar/tesis-restaurada-20261024T043056Z/consolidacion-tecnica-20261024/sdk/esp-idf/components/esp_wifi/include/local/esp_wifi_types_native.h",
+      "bytes": 7873,
+      "sha256": "654e4dafaa181be069d9bbd6791621f803d97dcf8e3a2ba5ad28c7e6e4ac36ac"
+    },
+    {
+      "path": "/home/alan-monar/tesis-restaurada-20261024T043056Z/consolidacion-tecnica-20261024/sdk/esp-idf/components/esp_wifi/Kconfig",
+      "bytes": 35167,
+      "sha256": "3d339ff155d07659a5b283a68d6b6d5d1314aac3645a7ed056f29f1b7fe4c24a"
+    },
+    {
+      "path": "/home/alan-monar/tesis-restaurada-20261024T043056Z/consolidacion-tecnica-20261024/sdk/esp-idf/components/esp_wifi/lib/LICENSE",
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "/home/alan-monar/tesis-restaurada-20261024T043056Z/consolidacion-tecnica-20261024/sdk/esp-idf/components/esp_app_format/include/esp_app_desc.h",
+      "bytes": 2868,
+      "sha256": "ab1a97ec7bf48c4c0a40cec748f66c37c20b8c0bb4f35478f2a7d86b5234acc9"
+    },
+    {
+      "path": "/home/alan-monar/tesis-restaurada-20261024T043056Z/consolidacion-tecnica-20261024/sdk/esp-idf/components/esp_wifi/lib/esp32s3/libcore.a",
+      "bytes": 4760,
+      "sha256": "1d215b3f83b3ea3343b0731fdfb7424a7835324dc629bd4b9fc68bc0d31c5002"
+    },
+    {
+      "path": "/home/alan-monar/tesis-restaurada-20261024T043056Z/consolidacion-tecnica-20261024/sdk/esp-idf/components/esp_wifi/lib/esp32s3/libespnow.a",
+      "bytes": 55966,
+      "sha256": "131c8431a0b08bc21e6da2226d9addf4ac5b4245c8e9fcd22bae6a9079c6b0db"
+    },
+    {
+      "path": "/home/alan-monar/tesis-restaurada-20261024T043056Z/consolidacion-tecnica-20261024/sdk/esp-idf/components/esp_wifi/lib/esp32s3/libmesh.a",
+      "bytes": 972924,
+      "sha256": "5d0996526b9deb47dc4256d91375379ee45c769b93fdd316f8aeca3291cd34c3"
+    },
+    {
+      "path": "/home/alan-monar/tesis-restaurada-20261024T043056Z/consolidacion-tecnica-20261024/sdk/esp-idf/components/esp_wifi/lib/esp32s3/libnet80211.a",
+      "bytes": 1337396,
+      "sha256": "5b90eb4f4553ba3479784470e186f3269fe1ea48acbe1c6fef23e4c7776b4ba9"
+    },
+    {
+      "path": "/home/alan-monar/tesis-restaurada-20261024T043056Z/consolidacion-tecnica-20261024/sdk/esp-idf/components/esp_wifi/lib/esp32s3/libpp.a",
+      "bytes": 702940,
+      "sha256": "284e57fbc83ce1b57733733a536ff09bdae99a6ff464eaefb71119080bb1cb39"
+    },
+    {
+      "path": "/home/alan-monar/tesis-restaurada-20261024T043056Z/consolidacion-tecnica-20261024/sdk/esp-idf/components/esp_wifi/lib/esp32s3/libsmartconfig.a",
+      "bytes": 189142,
+      "sha256": "4ec54a8a94279a36b34f9384c6b2f8b272c7538b7357b81b4687ef0f05bfdf07"
+    },
+    {
+      "path": "/home/alan-monar/tesis-restaurada-20261024T043056Z/consolidacion-tecnica-20261024/sdk/esp-idf/components/esp_wifi/lib/esp32s3/libwapi.a",
+      "bytes": 52538,
+      "sha256": "5f3b7379a058b5b5517b55319ddd204b3fc57cbf8437d529f709329404988a13"
+    }
+  ],
+  "sdk_inspected_paths_status": "",
+  "wifi_library_submodule": "a29b11bf0fe019ca0ade5459714b0b2426dfe020 components/esp_wifi/lib (a29b11b)",
+  "raw_sources": [
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/data/raw/dual-60s-20261024T205854Z/captura/rx-01.serial.log",
+      "bytes": 247862,
+      "sha256": "51cb3bb1cb191b5a85e09cfa8936c29f9c0e89d930e73802623defbdcae8125a",
+      "receiver_id": "RX-01",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 292
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 94,
+        "byte_offset": 4660,
+        "byte_length": 815,
+        "line_sha256": "df88fdd633c1b338b204e5dbda5becbe60bf3d46a3820247eaef991bbdb635cc"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 292
+        },
+        "sig_mode": {
+          "1": 292
+        },
+        "mcs": {
+          "0": 292
+        },
+        "bandwidth": {
+          "0": 292
+        },
+        "smoothing": {
+          "1": 292
+        },
+        "not_sounding": {
+          "1": 292
+        },
+        "aggregation": {
+          "0": 292
+        },
+        "stbc": {
+          "0": 292
+        },
+        "fec_coding": {
+          "0": 292
+        },
+        "sgi": {
+          "0": 292
+        },
+        "ampdu_cnt": {
+          "0": 292
+        },
+        "channel": {
+          "11": 292
+        },
+        "secondary_channel": {
+          "0": 292
+        },
+        "ant": {
+          "0": 292
+        },
+        "sig_len": {
+          "47": 292
+        },
+        "rx_state": {
+          "0": 292
+        },
+        "len": {
+          "256": 292
+        },
+        "first_word_invalid": {
+          "0": 292
+        },
+        "queue_drops": {
+          "0": 292
+        }
+      },
+      "diagnostics": [
+        {
+          "line_1based": 2,
+          "byte_offset": 3,
+          "kind": "malformed_CSI_candidate"
+        },
+        {
+          "line_1based": 386,
+          "byte_offset": 247605,
+          "kind": "incomplete_CSI_candidate"
+        }
+      ],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/data/raw/dual-60s-20261024T205854Z/captura/rx-02.serial.log",
+      "bytes": 250408,
+      "sha256": "5af63769f6bea835b037e3ad81e4f03ce4b5113ea266219d83fe8e4234f8d6ff",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 291
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 94,
+        "byte_offset": 4735,
+        "byte_length": 863,
+        "line_sha256": "92618060c004a14e4d5fe7fb533d3bd912923384af32544595beef9ea2a39384"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 291
+        },
+        "sig_mode": {
+          "1": 291
+        },
+        "mcs": {
+          "0": 291
+        },
+        "bandwidth": {
+          "0": 291
+        },
+        "smoothing": {
+          "1": 291
+        },
+        "not_sounding": {
+          "1": 291
+        },
+        "aggregation": {
+          "0": 291
+        },
+        "stbc": {
+          "0": 291
+        },
+        "fec_coding": {
+          "0": 291
+        },
+        "sgi": {
+          "0": 291
+        },
+        "ampdu_cnt": {
+          "0": 291
+        },
+        "channel": {
+          "11": 291
+        },
+        "secondary_channel": {
+          "0": 291
+        },
+        "ant": {
+          "0": 291
+        },
+        "sig_len": {
+          "47": 291
+        },
+        "rx_state": {
+          "0": 291
+        },
+        "len": {
+          "256": 291
+        },
+        "first_word_invalid": {
+          "0": 291
+        },
+        "queue_drops": {
+          "0": 291
+        }
+      },
+      "diagnostics": [
+        {
+          "line_1based": 385,
+          "byte_offset": 250151,
+          "kind": "incomplete_CSI_candidate"
+        }
+      ],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/campana-presencia-rx02-candidata/20261123-01/bundles/RX02-CAND-20261123-01-REF/rx-02.serial.log",
+      "bytes": 552239,
+      "sha256": "770f9d84d2c749a3af34cc84e44c3d1c4e5519ac99a957bbe8bfde68a7d385cc",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 657
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 93,
+        "byte_offset": 4646,
+        "byte_length": 830,
+        "line_sha256": "a3a9a6f0cd08e6920e04e4e58f429dda13d83becf0b9c8bfe1f2e36dda000786"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 657
+        },
+        "sig_mode": {
+          "1": 657
+        },
+        "mcs": {
+          "0": 657
+        },
+        "bandwidth": {
+          "0": 657
+        },
+        "smoothing": {
+          "1": 657
+        },
+        "not_sounding": {
+          "1": 657
+        },
+        "aggregation": {
+          "0": 657
+        },
+        "stbc": {
+          "0": 657
+        },
+        "fec_coding": {
+          "0": 657
+        },
+        "sgi": {
+          "0": 657
+        },
+        "ampdu_cnt": {
+          "0": 657
+        },
+        "channel": {
+          "11": 657
+        },
+        "secondary_channel": {
+          "0": 657
+        },
+        "ant": {
+          "0": 657
+        },
+        "sig_len": {
+          "47": 657
+        },
+        "rx_state": {
+          "0": 657
+        },
+        "len": {
+          "256": 657
+        },
+        "first_word_invalid": {
+          "0": 657
+        },
+        "queue_drops": {
+          "0": 657
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/campana-presencia-rx02-candidata/20261123-03/bundles/RX02-CAND-20261123-03-ES/rx-02.serial.log",
+      "bytes": 566038,
+      "sha256": "558594010021f3400264c820a05c81560403d270022779c16ddd7b13244255ce",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 667
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 95,
+        "byte_offset": 4943,
+        "byte_length": 831,
+        "line_sha256": "0b8aa980d823b86ef28a1dc64009db6a2e996e3f6b096cd7be32bec0422e4350"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 667
+        },
+        "sig_mode": {
+          "1": 667
+        },
+        "mcs": {
+          "0": 667
+        },
+        "bandwidth": {
+          "0": 667
+        },
+        "smoothing": {
+          "1": 667
+        },
+        "not_sounding": {
+          "1": 667
+        },
+        "aggregation": {
+          "0": 667
+        },
+        "stbc": {
+          "0": 667
+        },
+        "fec_coding": {
+          "0": 667
+        },
+        "sgi": {
+          "0": 667
+        },
+        "ampdu_cnt": {
+          "0": 667
+        },
+        "channel": {
+          "11": 667
+        },
+        "secondary_channel": {
+          "0": 667
+        },
+        "ant": {
+          "0": 667
+        },
+        "sig_len": {
+          "47": 667
+        },
+        "rx_state": {
+          "0": 667
+        },
+        "len": {
+          "256": 667
+        },
+        "first_word_invalid": {
+          "0": 667
+        },
+        "queue_drops": {
+          "0": 667
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/campana-presencia-rx02-candidata/20261123-03/bundles/RX02-CAND-20261123-03-REF/rx-02.serial.log",
+      "bytes": 509985,
+      "sha256": "a5d61367a52f187ce006b26613cafbf6e62970937979c771b155bc42bc9a82ef",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 596
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 93,
+        "byte_offset": 4645,
+        "byte_length": 898,
+        "line_sha256": "4e55c9147f3b6ec772d9f9a7ad0da0328086cf18602c46324eec43a11f4935cc"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 596
+        },
+        "sig_mode": {
+          "1": 596
+        },
+        "mcs": {
+          "0": 596
+        },
+        "bandwidth": {
+          "0": 596
+        },
+        "smoothing": {
+          "1": 596
+        },
+        "not_sounding": {
+          "1": 596
+        },
+        "aggregation": {
+          "0": 596
+        },
+        "stbc": {
+          "0": 596
+        },
+        "fec_coding": {
+          "0": 596
+        },
+        "sgi": {
+          "0": 596
+        },
+        "ampdu_cnt": {
+          "0": 596
+        },
+        "channel": {
+          "11": 596
+        },
+        "secondary_channel": {
+          "0": 596
+        },
+        "ant": {
+          "0": 596
+        },
+        "sig_len": {
+          "47": 596
+        },
+        "rx_state": {
+          "0": 596
+        },
+        "len": {
+          "256": 596
+        },
+        "first_word_invalid": {
+          "0": 596
+        },
+        "queue_drops": {
+          "0": 596
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-ES/rx-02.serial.log",
+      "bytes": 1459778,
+      "sha256": "5f7793541e613957fe39f2d7840ae1168415a28e9af0223d8449d126f6396270",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 1684
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 95,
+        "byte_offset": 4928,
+        "byte_length": 990,
+        "line_sha256": "d7a7d8d517d3b8fcb85b93932fd33d3cc3bf054e6edba6480143da28e387b07b"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 1684
+        },
+        "sig_mode": {
+          "1": 1684
+        },
+        "mcs": {
+          "0": 1684
+        },
+        "bandwidth": {
+          "0": 1684
+        },
+        "smoothing": {
+          "1": 1684
+        },
+        "not_sounding": {
+          "1": 1684
+        },
+        "aggregation": {
+          "0": 1684
+        },
+        "stbc": {
+          "0": 1684
+        },
+        "fec_coding": {
+          "0": 1684
+        },
+        "sgi": {
+          "0": 1684
+        },
+        "ampdu_cnt": {
+          "0": 1684
+        },
+        "channel": {
+          "11": 1684
+        },
+        "secondary_channel": {
+          "0": 1684
+        },
+        "ant": {
+          "0": 1684
+        },
+        "sig_len": {
+          "47": 1684
+        },
+        "rx_state": {
+          "0": 1684
+        },
+        "len": {
+          "256": 1684
+        },
+        "first_word_invalid": {
+          "0": 1684
+        },
+        "queue_drops": {
+          "0": 1684
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-REF/rx-02.serial.log",
+      "bytes": 561574,
+      "sha256": "72931477eee9772bdfedceaf03165f0af0d0ed4d6eaeaa78a1c46803c1081b78",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 645
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 93,
+        "byte_offset": 4582,
+        "byte_length": 883,
+        "line_sha256": "71e2ffb9bd808ccf9cdc9958e129550bfe4be94f2449b1ee32c265e2e13fd515"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 645
+        },
+        "sig_mode": {
+          "1": 645
+        },
+        "mcs": {
+          "0": 645
+        },
+        "bandwidth": {
+          "0": 645
+        },
+        "smoothing": {
+          "1": 645
+        },
+        "not_sounding": {
+          "1": 645
+        },
+        "aggregation": {
+          "0": 645
+        },
+        "stbc": {
+          "0": 645
+        },
+        "fec_coding": {
+          "0": 645
+        },
+        "sgi": {
+          "0": 645
+        },
+        "ampdu_cnt": {
+          "0": 645
+        },
+        "channel": {
+          "11": 645
+        },
+        "secondary_channel": {
+          "0": 645
+        },
+        "ant": {
+          "0": 645
+        },
+        "sig_len": {
+          "47": 645
+        },
+        "rx_state": {
+          "0": 645
+        },
+        "len": {
+          "256": 645
+        },
+        "first_word_invalid": {
+          "0": 645
+        },
+        "queue_drops": {
+          "0": 645
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/campana-presencia-rx02-candidata/20261123-04/bundles/RX02-CAND-20261123-04-SE/rx-02.serial.log",
+      "bytes": 509727,
+      "sha256": "ca2df5a52629ddd41b95fe9b00198ae5a809d4cf603290ce7e1c909e998c9f0d",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 590
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 93,
+        "byte_offset": 4917,
+        "byte_length": 879,
+        "line_sha256": "d055d6857111ff235fd1169f0c5ab42e5ca6e4c08efe4face42c91c3bf36761a"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 590
+        },
+        "sig_mode": {
+          "1": 590
+        },
+        "mcs": {
+          "0": 590
+        },
+        "bandwidth": {
+          "0": 590
+        },
+        "smoothing": {
+          "1": 590
+        },
+        "not_sounding": {
+          "1": 590
+        },
+        "aggregation": {
+          "0": 590
+        },
+        "stbc": {
+          "0": 590
+        },
+        "fec_coding": {
+          "0": 590
+        },
+        "sgi": {
+          "0": 590
+        },
+        "ampdu_cnt": {
+          "0": 590
+        },
+        "channel": {
+          "11": 590
+        },
+        "secondary_channel": {
+          "0": 590
+        },
+        "ant": {
+          "0": 590
+        },
+        "sig_len": {
+          "47": 590
+        },
+        "rx_state": {
+          "0": 590
+        },
+        "len": {
+          "256": 590
+        },
+        "first_word_invalid": {
+          "0": 590
+        },
+        "queue_drops": {
+          "0": 590
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/continuidad-antena-aba-r3-A1/rx-01.serial.log",
+      "bytes": 243097,
+      "sha256": "3326240b23da59417ec61afd8a19a9b50ca14cbab20566dbc0436e22a53959f0",
+      "receiver_id": "RX-01",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 294
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 95,
+        "byte_offset": 4902,
+        "byte_length": 739,
+        "line_sha256": "8354c92a92f5eab08e3b2008efe46d9e279afe7e525aa38623e16a10ee18487f"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 294
+        },
+        "sig_mode": {
+          "1": 294
+        },
+        "mcs": {
+          "0": 294
+        },
+        "bandwidth": {
+          "0": 294
+        },
+        "smoothing": {
+          "1": 294
+        },
+        "not_sounding": {
+          "1": 294
+        },
+        "aggregation": {
+          "0": 294
+        },
+        "stbc": {
+          "0": 294
+        },
+        "fec_coding": {
+          "0": 294
+        },
+        "sgi": {
+          "0": 294
+        },
+        "ampdu_cnt": {
+          "0": 294
+        },
+        "channel": {
+          "11": 294
+        },
+        "secondary_channel": {
+          "0": 294
+        },
+        "ant": {
+          "0": 294
+        },
+        "sig_len": {
+          "47": 294
+        },
+        "rx_state": {
+          "0": 294
+        },
+        "len": {
+          "256": 294
+        },
+        "first_word_invalid": {
+          "0": 294
+        },
+        "queue_drops": {
+          "0": 294
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/continuidad-antena-aba-r3-A1/rx-02.serial.log",
+      "bytes": 255822,
+      "sha256": "131981ed1fa164446872fe43ab4b207c6d20fc25e63ab2798a34f2e859ecef6d",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 296
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 95,
+        "byte_offset": 4963,
+        "byte_length": 837,
+        "line_sha256": "723aae489e9581e3985153e8ca32d76dd1c2d169a45c51642d64a7a6a0b43052"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 296
+        },
+        "sig_mode": {
+          "1": 296
+        },
+        "mcs": {
+          "0": 296
+        },
+        "bandwidth": {
+          "0": 296
+        },
+        "smoothing": {
+          "1": 296
+        },
+        "not_sounding": {
+          "1": 296
+        },
+        "aggregation": {
+          "0": 296
+        },
+        "stbc": {
+          "0": 296
+        },
+        "fec_coding": {
+          "0": 296
+        },
+        "sgi": {
+          "0": 296
+        },
+        "ampdu_cnt": {
+          "0": 296
+        },
+        "channel": {
+          "11": 296
+        },
+        "secondary_channel": {
+          "0": 296
+        },
+        "ant": {
+          "0": 296
+        },
+        "sig_len": {
+          "47": 296
+        },
+        "rx_state": {
+          "0": 296
+        },
+        "len": {
+          "256": 296
+        },
+        "first_word_invalid": {
+          "0": 296
+        },
+        "queue_drops": {
+          "0": 296
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/continuidad-antena-aba-r3-A2/rx-01.serial.log",
+      "bytes": 174290,
+      "sha256": "f5b2ff32aeafdaa9606373c1965d708350172a1baa16fe80966c517ba00700a5",
+      "receiver_id": "RX-01",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 201
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 94,
+        "byte_offset": 4802,
+        "byte_length": 724,
+        "line_sha256": "4f8a5ec8ea9d163989c15fcadedef145e1ebf53bcb452aeb4acf46d951599a2e"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 201
+        },
+        "sig_mode": {
+          "1": 201
+        },
+        "mcs": {
+          "0": 201
+        },
+        "bandwidth": {
+          "0": 201
+        },
+        "smoothing": {
+          "1": 201
+        },
+        "not_sounding": {
+          "1": 201
+        },
+        "aggregation": {
+          "0": 201
+        },
+        "stbc": {
+          "0": 201
+        },
+        "fec_coding": {
+          "0": 201
+        },
+        "sgi": {
+          "0": 201
+        },
+        "ampdu_cnt": {
+          "0": 201
+        },
+        "channel": {
+          "11": 201
+        },
+        "secondary_channel": {
+          "0": 201
+        },
+        "ant": {
+          "0": 201
+        },
+        "sig_len": {
+          "47": 201
+        },
+        "rx_state": {
+          "0": 201
+        },
+        "len": {
+          "256": 201
+        },
+        "first_word_invalid": {
+          "0": 201
+        },
+        "queue_drops": {
+          "0": 201
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/continuidad-antena-aba-r3-A2/rx-02.serial.log",
+      "bytes": 251512,
+      "sha256": "9d077091878d38cea050d5eda7917e995f65e82daa6b63b7c2a02b323a84593b",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 291
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 95,
+        "byte_offset": 4905,
+        "byte_length": 819,
+        "line_sha256": "a6776a909330e0fe28171bf1cd3f5172a3cc278003652acf9905896144034b41"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 291
+        },
+        "sig_mode": {
+          "1": 291
+        },
+        "mcs": {
+          "0": 291
+        },
+        "bandwidth": {
+          "0": 291
+        },
+        "smoothing": {
+          "1": 291
+        },
+        "not_sounding": {
+          "1": 291
+        },
+        "aggregation": {
+          "0": 291
+        },
+        "stbc": {
+          "0": 291
+        },
+        "fec_coding": {
+          "0": 291
+        },
+        "sgi": {
+          "0": 291
+        },
+        "ampdu_cnt": {
+          "0": 291
+        },
+        "channel": {
+          "11": 291
+        },
+        "secondary_channel": {
+          "0": 291
+        },
+        "ant": {
+          "0": 291
+        },
+        "sig_len": {
+          "47": 291
+        },
+        "rx_state": {
+          "0": 291
+        },
+        "len": {
+          "256": 291
+        },
+        "first_word_invalid": {
+          "0": 291
+        },
+        "queue_drops": {
+          "0": 291
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/continuidad-antena-aba-r3-B/rx-01.serial.log",
+      "bytes": 182726,
+      "sha256": "397ee041f9f745895d5012cde839617d5ce2fc92259d89ba79d7eaa716363a17",
+      "receiver_id": "RX-01",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 213
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 95,
+        "byte_offset": 4853,
+        "byte_length": 720,
+        "line_sha256": "f20b1915909bb3d42b597a78a030443cc0f9fc7081ec2b5ef88408305a5310c4"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 213
+        },
+        "sig_mode": {
+          "1": 213
+        },
+        "mcs": {
+          "0": 213
+        },
+        "bandwidth": {
+          "0": 213
+        },
+        "smoothing": {
+          "1": 213
+        },
+        "not_sounding": {
+          "1": 213
+        },
+        "aggregation": {
+          "0": 213
+        },
+        "stbc": {
+          "0": 213
+        },
+        "fec_coding": {
+          "0": 213
+        },
+        "sgi": {
+          "0": 213
+        },
+        "ampdu_cnt": {
+          "0": 213
+        },
+        "channel": {
+          "11": 213
+        },
+        "secondary_channel": {
+          "0": 213
+        },
+        "ant": {
+          "0": 213
+        },
+        "sig_len": {
+          "47": 213
+        },
+        "rx_state": {
+          "0": 213
+        },
+        "len": {
+          "256": 213
+        },
+        "first_word_invalid": {
+          "0": 213
+        },
+        "queue_drops": {
+          "0": 213
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/continuidad-antena-aba-r3-B/rx-02.serial.log",
+      "bytes": 249303,
+      "sha256": "854611761beb4f70c5c4854ebf68bf9179e7014aea7b052f032765b6f0d4f7be",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 291
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 96,
+        "byte_offset": 4919,
+        "byte_length": 724,
+        "line_sha256": "a4afba7e231ee7539bf14bee63badf51fb60a9a6993c192d23b9ac20f336cfbb"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 291
+        },
+        "sig_mode": {
+          "1": 291
+        },
+        "mcs": {
+          "0": 291
+        },
+        "bandwidth": {
+          "0": 291
+        },
+        "smoothing": {
+          "1": 291
+        },
+        "not_sounding": {
+          "1": 291
+        },
+        "aggregation": {
+          "0": 291
+        },
+        "stbc": {
+          "0": 291
+        },
+        "fec_coding": {
+          "0": 291
+        },
+        "sgi": {
+          "0": 291
+        },
+        "ampdu_cnt": {
+          "0": 291
+        },
+        "channel": {
+          "11": 291
+        },
+        "secondary_channel": {
+          "0": 291
+        },
+        "ant": {
+          "0": 291
+        },
+        "sig_len": {
+          "47": 291
+        },
+        "rx_state": {
+          "0": 291
+        },
+        "len": {
+          "256": 291
+        },
+        "first_word_invalid": {
+          "0": 291
+        },
+        "queue_drops": {
+          "0": 291
+        }
+      },
+      "diagnostics": [
+        {
+          "line_1based": 3,
+          "byte_offset": 233,
+          "kind": "malformed_CSI_candidate"
+        }
+      ],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/diagnostico-rx02-visor-240s-r1/rx-02.serial.log",
+      "bytes": 1003914,
+      "sha256": "778138fd890b2c9f022283085f7a396c75bee1c89196e56fefcf95264723dde4",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 1192
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 93,
+        "byte_offset": 4613,
+        "byte_length": 903,
+        "line_sha256": "ea54a0b410557792fa4d22932d96b43fa54b7dc08ed0f4bcf2d755d76fbf08ac"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 1192
+        },
+        "sig_mode": {
+          "1": 1192
+        },
+        "mcs": {
+          "0": 1192
+        },
+        "bandwidth": {
+          "0": 1192
+        },
+        "smoothing": {
+          "1": 1192
+        },
+        "not_sounding": {
+          "1": 1192
+        },
+        "aggregation": {
+          "0": 1192
+        },
+        "stbc": {
+          "0": 1192
+        },
+        "fec_coding": {
+          "0": 1192
+        },
+        "sgi": {
+          "0": 1192
+        },
+        "ampdu_cnt": {
+          "0": 1192
+        },
+        "channel": {
+          "11": 1192
+        },
+        "secondary_channel": {
+          "0": 1192
+        },
+        "ant": {
+          "0": 1192
+        },
+        "sig_len": {
+          "47": 1192
+        },
+        "rx_state": {
+          "0": 1192
+        },
+        "len": {
+          "256": 1192
+        },
+        "first_word_invalid": {
+          "0": 1192
+        },
+        "queue_drops": {
+          "0": 1192
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B01-REC01/rx-02.serial.log",
+      "bytes": 1420741,
+      "sha256": "7a1137481c69ee2089edcfe4b3837ed9eb4b0cfffef0e45ddcfefdc6b544565a",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 1711
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 93,
+        "byte_offset": 4933,
+        "byte_length": 933,
+        "line_sha256": "c4a65b8bc1eb4f3ed7b89efd70db8da80af30d4286d23c92ad102aa1f1234cac"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 1711
+        },
+        "sig_mode": {
+          "1": 1711
+        },
+        "mcs": {
+          "0": 1711
+        },
+        "bandwidth": {
+          "0": 1711
+        },
+        "smoothing": {
+          "1": 1711
+        },
+        "not_sounding": {
+          "1": 1711
+        },
+        "aggregation": {
+          "0": 1711
+        },
+        "stbc": {
+          "0": 1711
+        },
+        "fec_coding": {
+          "0": 1711
+        },
+        "sgi": {
+          "0": 1711
+        },
+        "ampdu_cnt": {
+          "0": 1711
+        },
+        "channel": {
+          "11": 1711
+        },
+        "secondary_channel": {
+          "0": 1711
+        },
+        "ant": {
+          "0": 1711
+        },
+        "sig_len": {
+          "47": 1711
+        },
+        "rx_state": {
+          "0": 1711
+        },
+        "len": {
+          "256": 1711
+        },
+        "first_word_invalid": {
+          "0": 1711
+        },
+        "queue_drops": {
+          "0": 1711
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B02-REC01/rx-02.serial.log",
+      "bytes": 1448205,
+      "sha256": "69392387aee5cdf11530de54dc00e2e1e97b603c55cf556929bb26cb9326156b",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 1673
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 95,
+        "byte_offset": 4954,
+        "byte_length": 860,
+        "line_sha256": "1d8fa41d718fcbd3409962e8e5adc1c537bbb9a1c851ae46166f64727eae9e6d"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 1673
+        },
+        "sig_mode": {
+          "1": 1673
+        },
+        "mcs": {
+          "0": 1673
+        },
+        "bandwidth": {
+          "0": 1673
+        },
+        "smoothing": {
+          "1": 1673
+        },
+        "not_sounding": {
+          "1": 1673
+        },
+        "aggregation": {
+          "0": 1673
+        },
+        "stbc": {
+          "0": 1673
+        },
+        "fec_coding": {
+          "0": 1673
+        },
+        "sgi": {
+          "0": 1673
+        },
+        "ampdu_cnt": {
+          "0": 1673
+        },
+        "channel": {
+          "11": 1673
+        },
+        "secondary_channel": {
+          "0": 1673
+        },
+        "ant": {
+          "0": 1673
+        },
+        "sig_len": {
+          "47": 1673
+        },
+        "rx_state": {
+          "0": 1673
+        },
+        "len": {
+          "256": 1673
+        },
+        "first_word_invalid": {
+          "0": 1673
+        },
+        "queue_drops": {
+          "0": 1673
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-B03-REC01/rx-02.serial.log",
+      "bytes": 1442426,
+      "sha256": "e57cc7a94ad01d320494596f0577d03d93ffb25a617f26817512542205c4e5df",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 1702
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 93,
+        "byte_offset": 4940,
+        "byte_length": 772,
+        "line_sha256": "25a37d522f4319f064edc16cfffc11a0a2d3feb71cb8d0b49806c22c12dfe624"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 1702
+        },
+        "sig_mode": {
+          "1": 1702
+        },
+        "mcs": {
+          "0": 1702
+        },
+        "bandwidth": {
+          "0": 1702
+        },
+        "smoothing": {
+          "1": 1702
+        },
+        "not_sounding": {
+          "1": 1702
+        },
+        "aggregation": {
+          "0": 1702
+        },
+        "stbc": {
+          "0": 1702
+        },
+        "fec_coding": {
+          "0": 1702
+        },
+        "sgi": {
+          "0": 1702
+        },
+        "ampdu_cnt": {
+          "0": 1702
+        },
+        "channel": {
+          "11": 1702
+        },
+        "secondary_channel": {
+          "0": 1702
+        },
+        "ant": {
+          "0": 1702
+        },
+        "sig_len": {
+          "47": 1702
+        },
+        "rx_state": {
+          "0": 1702
+        },
+        "len": {
+          "256": 1702
+        },
+        "first_word_invalid": {
+          "0": 1702
+        },
+        "queue_drops": {
+          "0": 1702
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F01/rx-02.serial.log",
+      "bytes": 1415292,
+      "sha256": "2c77f978e3c08317bbfe6cb9a5d766f3e9ea0c9413ccbb2e84888cad72a5e0ee",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 1711
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 95,
+        "byte_offset": 4902,
+        "byte_length": 959,
+        "line_sha256": "d42c2ad88ece5504fb583368bf2aec22931e2967ce7b2ed9d7b51c79de49fcab"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 1711
+        },
+        "sig_mode": {
+          "1": 1711
+        },
+        "mcs": {
+          "0": 1711
+        },
+        "bandwidth": {
+          "0": 1711
+        },
+        "smoothing": {
+          "1": 1711
+        },
+        "not_sounding": {
+          "1": 1711
+        },
+        "aggregation": {
+          "0": 1711
+        },
+        "stbc": {
+          "0": 1711
+        },
+        "fec_coding": {
+          "0": 1711
+        },
+        "sgi": {
+          "0": 1711
+        },
+        "ampdu_cnt": {
+          "0": 1711
+        },
+        "channel": {
+          "11": 1711
+        },
+        "secondary_channel": {
+          "0": 1711
+        },
+        "ant": {
+          "0": 1711
+        },
+        "sig_len": {
+          "47": 1711
+        },
+        "rx_state": {
+          "0": 1711
+        },
+        "len": {
+          "256": 1711
+        },
+        "first_word_invalid": {
+          "0": 1711
+        },
+        "queue_drops": {
+          "0": 1711
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F02/rx-02.serial.log",
+      "bytes": 1408766,
+      "sha256": "955740b6d29b8c4b11f920175fd0fa58cd1f56eb2b3c19822e51e13c500dbe49",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 1706
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 95,
+        "byte_offset": 4938,
+        "byte_length": 814,
+        "line_sha256": "bc035b0254240c00c3563a0ef13a945a1db7d08556606343b3ea7993dcbfe8ed"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 1706
+        },
+        "sig_mode": {
+          "1": 1706
+        },
+        "mcs": {
+          "0": 1706
+        },
+        "bandwidth": {
+          "0": 1706
+        },
+        "smoothing": {
+          "1": 1706
+        },
+        "not_sounding": {
+          "1": 1706
+        },
+        "aggregation": {
+          "0": 1706
+        },
+        "stbc": {
+          "0": 1706
+        },
+        "fec_coding": {
+          "0": 1706
+        },
+        "sgi": {
+          "0": 1706
+        },
+        "ampdu_cnt": {
+          "0": 1706
+        },
+        "channel": {
+          "11": 1706
+        },
+        "secondary_channel": {
+          "0": 1706
+        },
+        "ant": {
+          "0": 1706
+        },
+        "sig_len": {
+          "47": 1706
+        },
+        "rx_state": {
+          "0": 1706
+        },
+        "len": {
+          "256": 1706
+        },
+        "first_word_invalid": {
+          "0": 1706
+        },
+        "queue_drops": {
+          "0": 1706
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F03/rx-02.serial.log",
+      "bytes": 1376507,
+      "sha256": "315b88722f19d4de63f986cad0f6e7288257daafb1fabc2b2c349c5864ef13f3",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 1622
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 94,
+        "byte_offset": 4700,
+        "byte_length": 731,
+        "line_sha256": "e6c007f7db7b49199f01c1a23c1e02fbf34dab36801e8c37a7eabbecb117ef28"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 1622
+        },
+        "sig_mode": {
+          "1": 1622
+        },
+        "mcs": {
+          "0": 1622
+        },
+        "bandwidth": {
+          "0": 1622
+        },
+        "smoothing": {
+          "1": 1622
+        },
+        "not_sounding": {
+          "1": 1622
+        },
+        "aggregation": {
+          "0": 1622
+        },
+        "stbc": {
+          "0": 1622
+        },
+        "fec_coding": {
+          "0": 1622
+        },
+        "sgi": {
+          "0": 1622
+        },
+        "ampdu_cnt": {
+          "0": 1622
+        },
+        "channel": {
+          "11": 1622
+        },
+        "secondary_channel": {
+          "0": 1622
+        },
+        "ant": {
+          "0": 1622
+        },
+        "sig_len": {
+          "47": 1622
+        },
+        "rx_state": {
+          "0": 1622
+        },
+        "len": {
+          "256": 1622
+        },
+        "first_word_invalid": {
+          "0": 1622
+        },
+        "queue_drops": {
+          "0": 1622
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F04/rx-02.serial.log",
+      "bytes": 1435092,
+      "sha256": "a524e9543953b71b3e2e93ad07cdd85ce722a694f4d3cf58f771e7f8aff8d962",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 1668
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 95,
+        "byte_offset": 4909,
+        "byte_length": 876,
+        "line_sha256": "39004b745cf5a7951d4439242922866a73e27c084f48af6288b84016b535293c"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 1668
+        },
+        "sig_mode": {
+          "1": 1668
+        },
+        "mcs": {
+          "0": 1668
+        },
+        "bandwidth": {
+          "0": 1668
+        },
+        "smoothing": {
+          "1": 1668
+        },
+        "not_sounding": {
+          "1": 1668
+        },
+        "aggregation": {
+          "0": 1668
+        },
+        "stbc": {
+          "0": 1668
+        },
+        "fec_coding": {
+          "0": 1668
+        },
+        "sgi": {
+          "0": 1668
+        },
+        "ampdu_cnt": {
+          "0": 1668
+        },
+        "channel": {
+          "11": 1668
+        },
+        "secondary_channel": {
+          "0": 1668
+        },
+        "ant": {
+          "0": 1668
+        },
+        "sig_len": {
+          "47": 1668
+        },
+        "rx_state": {
+          "0": 1668
+        },
+        "len": {
+          "256": 1668
+        },
+        "first_word_invalid": {
+          "0": 1668
+        },
+        "queue_drops": {
+          "0": 1668
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F05/rx-02.serial.log",
+      "bytes": 1468092,
+      "sha256": "bedb7085572792ded48a5893e61d2efdb381d979d896e8cfcd3e42a00f9d7933",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 1701
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 94,
+        "byte_offset": 4664,
+        "byte_length": 775,
+        "line_sha256": "72fe3d09414c1b623c8b72840b18ccc274b8ae4dc4c6c648326baaa8afeed031"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 1701
+        },
+        "sig_mode": {
+          "1": 1701
+        },
+        "mcs": {
+          "0": 1701
+        },
+        "bandwidth": {
+          "0": 1701
+        },
+        "smoothing": {
+          "1": 1701
+        },
+        "not_sounding": {
+          "1": 1701
+        },
+        "aggregation": {
+          "0": 1701
+        },
+        "stbc": {
+          "0": 1701
+        },
+        "fec_coding": {
+          "0": 1701
+        },
+        "sgi": {
+          "0": 1701
+        },
+        "ampdu_cnt": {
+          "0": 1701
+        },
+        "channel": {
+          "11": 1701
+        },
+        "secondary_channel": {
+          "0": 1701
+        },
+        "ant": {
+          "0": 1701
+        },
+        "sig_len": {
+          "47": 1701
+        },
+        "rx_state": {
+          "0": 1701
+        },
+        "len": {
+          "256": 1701
+        },
+        "first_word_invalid": {
+          "0": 1701
+        },
+        "queue_drops": {
+          "0": 1701
+        }
+      },
+      "diagnostics": [],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    },
+    {
+      "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/piloto-presencia-rx02-20261121/bundles/RX02-PIL-F06/rx-02.serial.log",
+      "bytes": 507736,
+      "sha256": "26b9966a875716f92d1a4c4ac512ced4b18e183cfb715fb88e5f4d6e792f8c4b",
+      "receiver_id": "RX-02",
+      "geometries": [
+        {
+          "metadata": {
+            "sig_mode": 1,
+            "bandwidth": 0,
+            "secondary_channel": 0,
+            "stbc": 0,
+            "mcs": 0,
+            "ant": 0,
+            "len": 256,
+            "first_word_invalid": 0,
+            "rx_state": 0
+          },
+          "rows": 589
+        }
+      ],
+      "first_complete_row_reference": {
+        "line_1based": 94,
+        "byte_offset": 4916,
+        "byte_length": 774,
+        "line_sha256": "a47449b6dd7ac8f12b114d9ef115157006d03f79536a8aee27ff65e6904ab63c"
+      },
+      "metadata_distributions": {
+        "rate": {
+          "11": 589
+        },
+        "sig_mode": {
+          "1": 589
+        },
+        "mcs": {
+          "0": 589
+        },
+        "bandwidth": {
+          "0": 589
+        },
+        "smoothing": {
+          "1": 589
+        },
+        "not_sounding": {
+          "1": 589
+        },
+        "aggregation": {
+          "0": 589
+        },
+        "stbc": {
+          "0": 589
+        },
+        "fec_coding": {
+          "0": 589
+        },
+        "sgi": {
+          "0": 589
+        },
+        "ampdu_cnt": {
+          "0": 589
+        },
+        "channel": {
+          "11": 589
+        },
+        "secondary_channel": {
+          "0": 589
+        },
+        "ant": {
+          "0": 589
+        },
+        "sig_len": {
+          "47": 589
+        },
+        "rx_state": {
+          "0": 589
+        },
+        "len": {
+          "256": 589
+        },
+        "first_word_invalid": {
+          "0": 589
+        },
+        "queue_drops": {
+          "0": 589
+        }
+      },
+      "diagnostics": [
+        {
+          "line_1based": 2,
+          "byte_offset": 45,
+          "kind": "malformed_CSI_candidate"
+        }
+      ],
+      "scope": "complete ASCII CSI_DATA candidates; not the strict quality validator"
+    }
+  ],
+  "complete_rows_by_receiver": {
+    "RX-01": 1000,
+    "RX-02": 21283
+  },
+  "decoder_activated_in_existing_pipeline": false,
+  "strict_quality_or_cadence_or_labels_reclassified": false,
+  "physical_operations_or_network_used": false
+}
