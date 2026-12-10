@@ -1,0 +1,166 @@
+{
+  "schema": "tesis-checkpoint-recovery-summary-v1",
+  "preserved_commit_79d8764": "79d8764dbbcf630563e1b42bef01056a15da604c",
+  "recovery_root": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/recuperacion-csi-20261209-a3dp13l0",
+  "recovery_directory_mode": "0o700",
+  "tmp_directory_exists": true,
+  "previous_tmp_checkouts_all_absent": true,
+  "checkpoints": [
+    {
+      "name": "edge-ai-cli",
+      "source": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/edge-ai-cli-continuacion-20261208",
+      "recovered_backup": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/recuperacion-csi-20261209-a3dp13l0/respaldos/edge-ai-cli-continuacion-20261208",
+      "restored_repo": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/recuperacion-csi-20261209-a3dp13l0/repos/edge-ai-cli",
+      "manifest_sha256": "d1c001d4701d5b9b7733f0ba6ce3758d7560103778b1c5f72c3c3c8e1e0711d0",
+      "listed_files_verified": 21,
+      "bundle": "edge-data-cli.bundle",
+      "bundle_sha256": "b0e6fc445675c1622954bbed2b822189a9a0a4487e16d72ab1ccd30372e0ff34",
+      "commit": {
+        "full": "d2d18d81c05becbd18078283875784e66a3cf06f",
+        "parents": [
+          "27bff3218e6192a7cfc0ea7a10e3dd1da756977a"
+        ],
+        "object_sha1_recomputed": "d2d18d81c05becbd18078283875784e66a3cf06f",
+        "tree": "7be23c92b99fe12878fa37ac8493f80b74992710"
+      },
+      "clean_checkout": true,
+      "previous_tmp_checkout_exists": false,
+      "source_and_recovered_hashes_rechecked_after_export_verification": true
+    },
+    {
+      "name": "edge-rx02-journal",
+      "source": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/edge-rx02-journal-continuacion-20261208",
+      "recovered_backup": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/recuperacion-csi-20261209-a3dp13l0/respaldos/edge-rx02-journal-continuacion-20261208",
+      "restored_repo": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/recuperacion-csi-20261209-a3dp13l0/repos/edge-rx02-journal",
+      "manifest_sha256": "241d476bb0f6bb1f8cc91413be91844c53cfdc8df27c0f95d930f0104d4abfdd",
+      "listed_files_verified": 84,
+      "bundle": "edge-rx02-journal.bundle",
+      "bundle_sha256": "5d983e0c808d86e5fbe774cdcdbc4e4c207c058bd9412adba274a8b9d4c1871b",
+      "commit": {
+        "full": "3a0ecbf32b6c3deb12fb6c6726ccaedfa3855fdd",
+        "parents": [
+          "d2d18d81c05becbd18078283875784e66a3cf06f"
+        ],
+        "object_sha1_recomputed": "3a0ecbf32b6c3deb12fb6c6726ccaedfa3855fdd",
+        "tree": "03012b733ef7e426972e0b1e6a0f93e3fafacee7"
+      },
+      "clean_checkout": true,
+      "previous_tmp_checkout_exists": false,
+      "source_and_recovered_hashes_rechecked_after_export_verification": true
+    },
+    {
+      "name": "csi-mapeo",
+      "source": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/csi-mapeo-continuacion-20261208",
+      "recovered_backup": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/recuperacion-csi-20261209-a3dp13l0/respaldos/csi-mapeo-continuacion-20261208",
+      "restored_repo": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/recuperacion-csi-20261209-a3dp13l0/repos/csi-mapeo",
+      "manifest_sha256": "2d53e2543d51605ad52962d5c0c796a9d26c39c145da1526f9494a28aa2e1d96",
+      "listed_files_verified": 23,
+      "bundle": "csi-mapeo.bundle",
+      "bundle_sha256": "1375c292ca98885bd8487ff07de848411ae9c8e334e41fa87addc4ea732d520f",
+      "commit": {
+        "full": "913001778b98ac6f4dfd085410d6f294f06a3b81",
+        "parents": [
+          "3a0ecbf32b6c3deb12fb6c6726ccaedfa3855fdd"
+        ],
+        "object_sha1_recomputed": "913001778b98ac6f4dfd085410d6f294f06a3b81",
+        "tree": "b792333d8614f560aad9fb14d506ecb47f45fd6e"
+      },
+      "clean_checkout": true,
+      "previous_tmp_checkout_exists": false,
+      "source_and_recovered_hashes_rechecked_after_export_verification": true
+    }
+  ],
+  "bundle_verification_and_full_strict_fsck_passed": true,
+  "parent_chain_verified": true,
+  "export_verification": {
+    "export_path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/recuperacion-csi-20261209-a3dp13l0/respaldos/edge-rx02-journal-continuacion-20261208/exportacion-final",
+    "original_export_path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/edge-rx02-journal-continuacion-20261208/exportacion-final",
+    "implementation_commit": "3a0ecbf32b6c3deb12fb6c6726ccaedfa3855fdd",
+    "source_files_verified": 23,
+    "external_original_source_path": "/home/alan-monar/tesis-mesh-H656l1YC/rx02-diagnostico-arranque-c35a6579-qh0p2al2",
+    "external_original_source_missing": [],
+    "external_original_source_mismatches": [],
+    "native_frame_index_records": 5456,
+    "unique_csi_frames": 2711,
+    "windows": 16,
+    "segment_frame_counts": [
+      3,
+      1,
+      2707
+    ],
+    "geometry_counts": [
+      {
+        "len": 128,
+        "sig_mode": 0,
+        "frames": 4
+      },
+      {
+        "len": 256,
+        "sig_mode": 1,
+        "frames": 2707
+      }
+    ],
+    "every_frame_raw_reference_hash_and_csi_slice_verified": true,
+    "every_exported_original_index_equals_native_index": true,
+    "every_known_raw_pair_matches_signed_original_bytes": true,
+    "one_to_one_frame_window_membership_verified": true,
+    "unknown_labels_mapping_and_all_false_permissions_preserved": true,
+    "source_original_flags": {
+      "physical_capture_ready": false,
+      "rf_source_verified": false,
+      "status": "DIAGNOSTIC_RECORDED"
+    },
+    "reconciliation": {
+      "acquisition_eligible_windows": 0,
+      "audited_csi_frames": 2711,
+      "csi_frames_omitted": 0,
+      "diagnostic_window_memberships": 2711,
+      "diagnostic_windows": 16,
+      "event_frames": 2745,
+      "exclusion_reason_window_counts": {
+        "host_read_interval_straddles_nominal_bin": 4,
+        "labels_unknown": 16,
+        "ltf_subcarrier_mapping_unknown": 16,
+        "partial_segment_bin": 4,
+        "source_diagnostic_not_capture_ready": 16
+      },
+      "exported_unique_csi_frames": 2711,
+      "frame_exclusion_reason_counts": {
+        "labels_unknown": 2711,
+        "ltf_subcarrier_mapping_unknown": 2711,
+        "source_diagnostic_not_capture_ready": 2711
+      },
+      "native_csi_frames": 2711,
+      "native_valid_wire_frames": 5456,
+      "original_unframed_bytes": 2400,
+      "overlap_duplicate_memberships": 0,
+      "source_to_export": "one CSI row exactly once; no LTF expansion; no overlapping windows",
+      "training_eligible_windows": 0
+    }
+  },
+  "implementation_files_verified_against_commit": 9,
+  "recovery_inventory": {
+    "path": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/recuperacion-csi-20261209-a3dp13l0/SHA256SUMS_RECUPERADOS.json",
+    "sha256": "9034a6fa726f7ac0f599609523dbceac474d555a843a74526e3d86c778aefec4",
+    "files_excluding_git_internal_files": 2212
+  },
+  "private_detailed_records": {
+    "RECUPERACION.json": "9904bfa832854fe84e142f17fb44d1cebc62ddb9b3d131a25f3cfa6bd50a76ae",
+    "VERIFICACION_EXPORTACION.json": "372131a44a6ba4158652d8a9ed079d991004f4dae3870195f0c84bf8dbcf3cb4"
+  },
+  "all_six_files_from_79d8764_unchanged": {
+    "docs/MAPEO_CSI_IDF54_R1.md": "7a6532f2ff12ce1312eca16fc93ecef54253d85f887682a64c73168977edc5f2",
+    "results/MAPEO_CSI_IDF54_R1.evidencia.json": "d46a5f5128e8903dd41372bc2f740dc31624f4e10b3a731f003b1fb0c3eafbfb",
+    "results/MAPEO_CSI_IDF54_R1.validacion.json": "5689040eb94203925a72dce7fc8f3c9e645ed824cd8cb0b227aa59d334c12429",
+    "src/csi_decode_idf54_v1.py": "f0d1630f24d0cc778f2242b6366ada5a711f8bb6cefd48991f3ba6efacf991d6",
+    "tests/test_csi_decode_idf54_v1.py": "e258903a860fbac4d7868d17102123315b41a6e55e60a2e75fc26bafd1934dce",
+    "tools/auditar_mapeo_csi_idf54.py": "da3c8237842582ca309f8d95ea076bd102d166336b2fbcb04f68a3a82b0c0b39"
+  },
+  "main_preexisting_diff_unchanged_before_reporting": true,
+  "decoder_remains_opt_in_unintegrated": true,
+  "recovered_mapping_9130017_not_activated": true,
+  "historical_hashes_recreated_or_fabricated": false,
+  "code_or_exports_regenerated": false,
+  "uart_flashed_new_captures_training_reclassification_publication": false,
+  "trust_limit": "Checks establish consistency with locally retained manifests and Git object hashes, not signed external authenticity or physical mapping/model eligibility"
+}
