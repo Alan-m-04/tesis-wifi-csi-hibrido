@@ -1,0 +1,1992 @@
+{
+  "schema": "HITO_PRESENCIA_Y_LOCALIZACION_FISICA_20261215_V1",
+  "created_utc": "2026-12-16T02:35:05.116919+00:00",
+  "hardware": {
+    "esp_idf_version": "v5.4",
+    "reflashing_performed": false,
+    "decoder_optional_enabled": false,
+    "nodes": {
+      "TX-01": {
+        "serial": "5C93200755",
+        "alimentacion": "cargador_pared_independiente_sin_usb_laptop",
+        "ubicacion_declarada": "pared superior (3,80 m), centrado segun plano_nodos_20261215.png",
+        "coordenadas_m_medidas": null
+      },
+      "RX-01": {
+        "serial": "5C93199744",
+        "alimentacion": "hub_usb_laptop",
+        "ubicacion_declarada": "lado derecho (4,50 m), zona media-superior, altura 0,70 m segun plano_nodos_20261215.png",
+        "altura_z_m": 0.7,
+        "coordenadas_xy_m_medidas": null
+      },
+      "RX-02": {
+        "serial": "5C93200689",
+        "alimentacion": "hub_usb_laptop",
+        "ubicacion_declarada": "lado derecho (4,50 m), zona media-inferior, altura 0,70 m segun plano_nodos_20261215.png",
+        "altura_z_m": 0.7,
+        "coordenadas_xy_m_medidas": null
+      }
+    },
+    "hotspot": {
+      "ssid": "TESIS-CSI",
+      "mode": "AP",
+      "channel": 11,
+      "width_mhz": 20
+    },
+    "room_declared_m": {
+      "pared_superior_m": 3.8,
+      "pared_derecha_m": 4.5,
+      "pared_inferior_m": 3.5,
+      "recorte_inferior_izquierdo_ancho_m": 0.65,
+      "recorte_inferior_izquierdo_largo_m": 2.0,
+      "altura_techo_m": 2.8,
+      "nota_cotas": "Cotas copiadas literalmente de plano_habitacion_20261215.png y plano_nodos_20261215.png sin alterar discrepancias menores."
+    },
+    "zones": {
+      "VACIO": "Habitacion vacia (0 personas)",
+      "P1": "Sentado en la silla del escritorio (entre RX-01 y RX-02, pared derecha / Este)",
+      "P2": "Al lado derecho del centro de la cama, entre TX-01 y RX-01 (zona Noreste)",
+      "P3": "Sentado en el centro del sofa (pared inferior / Sur)",
+      "P4": "Lado izquierdo frente a la mesa de plastico / zona recorte 0,65 m (zona Oeste, opuesto a los RX)"
+    }
+  },
+  "acquisition_11_sessions_admitted": {
+    "session_count": 11,
+    "receiver_streams_count": 22,
+    "total_ht256_csi_inside_t0_t1": 64672,
+    "all_cadence_pass": true,
+    "bi_quality_rejection_reasons_count": 0,
+    "streams": [
+      {
+        "session_id": "LOC-P2-01",
+        "receiver_id": "RX-01",
+        "included_ht_256_samples": 2971,
+        "driver_rate_hz": 99.062,
+        "interval_p95_ms": 12.727,
+        "gaps_over_20ms_fraction": 0.002694,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "LOC-P2-01",
+        "receiver_id": "RX-02",
+        "included_ht_256_samples": 2972,
+        "driver_rate_hz": 99.055,
+        "interval_p95_ms": 13.565,
+        "gaps_over_20ms_fraction": 0.001683,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "LOC-P2-04",
+        "receiver_id": "RX-01",
+        "included_ht_256_samples": 2951,
+        "driver_rate_hz": 98.399,
+        "interval_p95_ms": 12.927,
+        "gaps_over_20ms_fraction": 0.001356,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "LOC-P2-04",
+        "receiver_id": "RX-02",
+        "included_ht_256_samples": 2952,
+        "driver_rate_hz": 98.406,
+        "interval_p95_ms": 14.035,
+        "gaps_over_20ms_fraction": 0.000339,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "LOC-P3-02",
+        "receiver_id": "RX-01",
+        "included_ht_256_samples": 2947,
+        "driver_rate_hz": 98.233,
+        "interval_p95_ms": 13.124,
+        "gaps_over_20ms_fraction": 0.004752,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "LOC-P3-02",
+        "receiver_id": "RX-02",
+        "included_ht_256_samples": 2946,
+        "driver_rate_hz": 98.233,
+        "interval_p95_ms": 13.969,
+        "gaps_over_20ms_fraction": 0.004075,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "LOC-P3-04",
+        "receiver_id": "RX-01",
+        "included_ht_256_samples": 2994,
+        "driver_rate_hz": 99.833,
+        "interval_p95_ms": 11.958,
+        "gaps_over_20ms_fraction": 0.000334,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "LOC-P3-04",
+        "receiver_id": "RX-02",
+        "included_ht_256_samples": 2995,
+        "driver_rate_hz": 99.837,
+        "interval_p95_ms": 12.564,
+        "gaps_over_20ms_fraction": 0.0,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "LOC-P4-01",
+        "receiver_id": "RX-01",
+        "included_ht_256_samples": 2926,
+        "driver_rate_hz": 97.553,
+        "interval_p95_ms": 13.595,
+        "gaps_over_20ms_fraction": 0.004103,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "LOC-P4-01",
+        "receiver_id": "RX-02",
+        "included_ht_256_samples": 2925,
+        "driver_rate_hz": 97.561,
+        "interval_p95_ms": 14.455,
+        "gaps_over_20ms_fraction": 0.003078,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "LOC-P4-02",
+        "receiver_id": "RX-01",
+        "included_ht_256_samples": 2923,
+        "driver_rate_hz": 97.436,
+        "interval_p95_ms": 14.191,
+        "gaps_over_20ms_fraction": 0.00616,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "LOC-P4-02",
+        "receiver_id": "RX-02",
+        "included_ht_256_samples": 2922,
+        "driver_rate_hz": 97.428,
+        "interval_p95_ms": 14.538,
+        "gaps_over_20ms_fraction": 0.004451,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "PRES-OCC-01",
+        "receiver_id": "RX-01",
+        "included_ht_256_samples": 2934,
+        "driver_rate_hz": 97.817,
+        "interval_p95_ms": 14.482,
+        "gaps_over_20ms_fraction": 0.003069,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "PRES-OCC-01",
+        "receiver_id": "RX-02",
+        "included_ht_256_samples": 2935,
+        "driver_rate_hz": 97.817,
+        "interval_p95_ms": 14.524,
+        "gaps_over_20ms_fraction": 0.005112,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "PRES-OCC-03",
+        "receiver_id": "RX-01",
+        "included_ht_256_samples": 2920,
+        "driver_rate_hz": 97.363,
+        "interval_p95_ms": 14.399,
+        "gaps_over_20ms_fraction": 0.003768,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "PRES-OCC-03",
+        "receiver_id": "RX-02",
+        "included_ht_256_samples": 2921,
+        "driver_rate_hz": 97.361,
+        "interval_p95_ms": 14.65,
+        "gaps_over_20ms_fraction": 0.00274,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "PRES-OCC-04",
+        "receiver_id": "RX-01",
+        "included_ht_256_samples": 2922,
+        "driver_rate_hz": 97.431,
+        "interval_p95_ms": 14.388,
+        "gaps_over_20ms_fraction": 0.005478,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "PRES-OCC-04",
+        "receiver_id": "RX-02",
+        "included_ht_256_samples": 2922,
+        "driver_rate_hz": 97.43,
+        "interval_p95_ms": 14.884,
+        "gaps_over_20ms_fraction": 0.003081,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "PRES-VAC-01",
+        "receiver_id": "RX-01",
+        "included_ht_256_samples": 2927,
+        "driver_rate_hz": 97.594,
+        "interval_p95_ms": 13.893,
+        "gaps_over_20ms_fraction": 0.002051,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "PRES-VAC-01",
+        "receiver_id": "RX-02",
+        "included_ht_256_samples": 2928,
+        "driver_rate_hz": 97.595,
+        "interval_p95_ms": 14.3,
+        "gaps_over_20ms_fraction": 0.001708,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "PRES-VAC-03",
+        "receiver_id": "RX-01",
+        "included_ht_256_samples": 2920,
+        "driver_rate_hz": 97.332,
+        "interval_p95_ms": 14.118,
+        "gaps_over_20ms_fraction": 0.004796,
+        "cadence_pass": true
+      },
+      {
+        "session_id": "PRES-VAC-03",
+        "receiver_id": "RX-02",
+        "included_ht_256_samples": 2919,
+        "driver_rate_hz": 97.312,
+        "interval_p95_ms": 14.651,
+        "gaps_over_20ms_fraction": 0.004112,
+        "cadence_pass": true
+      }
+    ]
+  },
+  "evaluations": {
+    "r1_presence_binary_6folds": {
+      "leakage_free": true,
+      "baseline_amp_var": {
+        "folds": 6,
+        "accuracy_mean": 0.7554,
+        "accuracy_min": 0.6774,
+        "accuracy_max": 0.8226,
+        "f1_mean": 0.7225,
+        "f1_min": 0.6,
+        "f1_max": 0.8136
+      },
+      "baseline_amp_mean": {
+        "folds": 6,
+        "accuracy_mean": 0.8091,
+        "accuracy_min": 0.7097,
+        "accuracy_max": 0.9516,
+        "f1_mean": 0.793,
+        "f1_min": 0.6786,
+        "f1_max": 0.9538
+      },
+      "cnn_untrained": {
+        "folds": 6,
+        "accuracy_mean": 0.5,
+        "accuracy_min": 0.5,
+        "accuracy_max": 0.5,
+        "f1_mean": 0.0,
+        "f1_min": 0.0,
+        "f1_max": 0.0
+      },
+      "cnn_unnormalized_unbalanced": {
+        "folds": 6,
+        "accuracy_mean": 0.5,
+        "accuracy_min": 0.5,
+        "accuracy_max": 0.5,
+        "f1_mean": 0.6667,
+        "f1_min": 0.6667,
+        "f1_max": 0.6667
+      },
+      "cnn_norm_balanced": {
+        "folds": 6,
+        "accuracy_mean": 0.8091,
+        "accuracy_min": 0.629,
+        "accuracy_max": 0.9516,
+        "f1_mean": 0.8,
+        "f1_min": 0.7083,
+        "f1_max": 0.9524,
+        "session_majority_vote_correct": "11/12"
+      }
+    },
+    "r2_exp_a_localization_4zones": {
+      "classes": [
+        "P1",
+        "P2",
+        "P3",
+        "P4"
+      ],
+      "chance_accuracy": 0.25,
+      "baseline_accuracy_mean": 0.7151,
+      "baseline_macro_f1_mean": 0.6604,
+      "cnn_accuracy_mean": 0.8212,
+      "cnn_macro_f1_mean": 0.8054,
+      "folds": [
+        {
+          "fold": 1,
+          "train_sessions": [
+            "PRES-OCC-01",
+            "PRES-OCC-03",
+            "LOC-P2-01",
+            "LOC-P3-02",
+            "LOC-P4-01"
+          ],
+          "test_sessions": [
+            "PRES-OCC-04",
+            "LOC-P2-04",
+            "LOC-P3-04",
+            "LOC-P4-02"
+          ],
+          "train_loss_start": 1.336477,
+          "train_loss_end": 0.102264,
+          "baseline_centroid": {
+            "n": 125,
+            "accuracy": 0.656,
+            "macro_f1": 0.5733,
+            "per_class_f1": {
+              "P1": 0.7843,
+              "P2": 0.8493,
+              "P3": 0.0,
+              "P4": 0.6596
+            },
+            "confusion_matrix": [
+              [
+                20,
+                11,
+                0,
+                0
+              ],
+              [
+                0,
+                31,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                0,
+                31
+              ]
+            ],
+            "class_names": [
+              "P1",
+              "P2",
+              "P3",
+              "P4"
+            ]
+          },
+          "baseline_session_vote": {
+            "correct": "3/4",
+            "sessions": {
+              "PRES-OCC-04": {
+                "true": "P1",
+                "pred": "P1",
+                "correct": true,
+                "window_votes": {
+                  "P1": 20,
+                  "P2": 11,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "LOC-P2-04": {
+                "true": "P2",
+                "pred": "P2",
+                "correct": true,
+                "window_votes": {
+                  "P1": 0,
+                  "P2": 31,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "LOC-P3-04": {
+                "true": "P3",
+                "pred": "P4",
+                "correct": false,
+                "window_votes": {
+                  "P1": 0,
+                  "P2": 0,
+                  "P3": 0,
+                  "P4": 32
+                }
+              },
+              "LOC-P4-02": {
+                "true": "P4",
+                "pred": "P4",
+                "correct": true,
+                "window_votes": {
+                  "P1": 0,
+                  "P2": 0,
+                  "P3": 0,
+                  "P4": 31
+                }
+              }
+            }
+          },
+          "cnn": {
+            "n": 125,
+            "accuracy": 0.752,
+            "macro_f1": 0.7353,
+            "per_class_f1": {
+              "P1": 0.76,
+              "P2": 0.8378,
+              "P3": 0.5778,
+              "P4": 0.7654
+            },
+            "confusion_matrix": [
+              [
+                19,
+                12,
+                0,
+                0
+              ],
+              [
+                0,
+                31,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                13,
+                19
+              ],
+              [
+                0,
+                0,
+                0,
+                31
+              ]
+            ],
+            "class_names": [
+              "P1",
+              "P2",
+              "P3",
+              "P4"
+            ]
+          },
+          "cnn_session_vote": {
+            "correct": "3/4",
+            "sessions": {
+              "PRES-OCC-04": {
+                "true": "P1",
+                "pred": "P1",
+                "correct": true,
+                "window_votes": {
+                  "P1": 19,
+                  "P2": 12,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "LOC-P2-04": {
+                "true": "P2",
+                "pred": "P2",
+                "correct": true,
+                "window_votes": {
+                  "P1": 0,
+                  "P2": 31,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "LOC-P3-04": {
+                "true": "P3",
+                "pred": "P4",
+                "correct": false,
+                "window_votes": {
+                  "P1": 0,
+                  "P2": 0,
+                  "P3": 13,
+                  "P4": 19
+                }
+              },
+              "LOC-P4-02": {
+                "true": "P4",
+                "pred": "P4",
+                "correct": true,
+                "window_votes": {
+                  "P1": 0,
+                  "P2": 0,
+                  "P3": 0,
+                  "P4": 31
+                }
+              }
+            }
+          }
+        },
+        {
+          "fold": 2,
+          "train_sessions": [
+            "PRES-OCC-04",
+            "LOC-P2-04",
+            "LOC-P3-04",
+            "LOC-P4-02"
+          ],
+          "test_sessions": [
+            "PRES-OCC-01",
+            "PRES-OCC-03",
+            "LOC-P2-01",
+            "LOC-P3-02",
+            "LOC-P4-01"
+          ],
+          "train_loss_start": 1.449698,
+          "train_loss_end": 0.000162,
+          "baseline_centroid": {
+            "n": 155,
+            "accuracy": 0.7742,
+            "macro_f1": 0.7475,
+            "per_class_f1": {
+              "P1": 0.8356,
+              "P2": 0.64,
+              "P3": 0.678,
+              "P4": 0.8364
+            },
+            "confusion_matrix": [
+              [
+                61,
+                1,
+                0,
+                0
+              ],
+              [
+                15,
+                16,
+                0,
+                0
+              ],
+              [
+                8,
+                2,
+                20,
+                1
+              ],
+              [
+                0,
+                0,
+                8,
+                23
+              ]
+            ],
+            "class_names": [
+              "P1",
+              "P2",
+              "P3",
+              "P4"
+            ]
+          },
+          "baseline_session_vote": {
+            "correct": "5/5",
+            "sessions": {
+              "PRES-OCC-01": {
+                "true": "P1",
+                "pred": "P1",
+                "correct": true,
+                "window_votes": {
+                  "P1": 30,
+                  "P2": 1,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "PRES-OCC-03": {
+                "true": "P1",
+                "pred": "P1",
+                "correct": true,
+                "window_votes": {
+                  "P1": 31,
+                  "P2": 0,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "LOC-P2-01": {
+                "true": "P2",
+                "pred": "P2",
+                "correct": true,
+                "window_votes": {
+                  "P1": 15,
+                  "P2": 16,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "LOC-P3-02": {
+                "true": "P3",
+                "pred": "P3",
+                "correct": true,
+                "window_votes": {
+                  "P1": 8,
+                  "P2": 2,
+                  "P3": 20,
+                  "P4": 1
+                }
+              },
+              "LOC-P4-01": {
+                "true": "P4",
+                "pred": "P4",
+                "correct": true,
+                "window_votes": {
+                  "P1": 0,
+                  "P2": 0,
+                  "P3": 8,
+                  "P4": 23
+                }
+              }
+            }
+          },
+          "cnn": {
+            "n": 155,
+            "accuracy": 0.8903,
+            "macro_f1": 0.8754,
+            "per_class_f1": {
+              "P1": 0.9375,
+              "P2": 0.8077,
+              "P3": 0.8358,
+              "P4": 0.9206
+            },
+            "confusion_matrix": [
+              [
+                60,
+                0,
+                2,
+                0
+              ],
+              [
+                6,
+                21,
+                4,
+                0
+              ],
+              [
+                0,
+                0,
+                28,
+                3
+              ],
+              [
+                0,
+                0,
+                2,
+                29
+              ]
+            ],
+            "class_names": [
+              "P1",
+              "P2",
+              "P3",
+              "P4"
+            ]
+          },
+          "cnn_session_vote": {
+            "correct": "5/5",
+            "sessions": {
+              "PRES-OCC-01": {
+                "true": "P1",
+                "pred": "P1",
+                "correct": true,
+                "window_votes": {
+                  "P1": 29,
+                  "P2": 0,
+                  "P3": 2,
+                  "P4": 0
+                }
+              },
+              "PRES-OCC-03": {
+                "true": "P1",
+                "pred": "P1",
+                "correct": true,
+                "window_votes": {
+                  "P1": 31,
+                  "P2": 0,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "LOC-P2-01": {
+                "true": "P2",
+                "pred": "P2",
+                "correct": true,
+                "window_votes": {
+                  "P1": 6,
+                  "P2": 21,
+                  "P3": 4,
+                  "P4": 0
+                }
+              },
+              "LOC-P3-02": {
+                "true": "P3",
+                "pred": "P3",
+                "correct": true,
+                "window_votes": {
+                  "P1": 0,
+                  "P2": 0,
+                  "P3": 28,
+                  "P4": 3
+                }
+              },
+              "LOC-P4-01": {
+                "true": "P4",
+                "pred": "P4",
+                "correct": true,
+                "window_votes": {
+                  "P1": 0,
+                  "P2": 0,
+                  "P3": 2,
+                  "P4": 29
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "r2_exp_b_joint_5classes": {
+      "classes": [
+        "VACIO",
+        "P1",
+        "P2",
+        "P3",
+        "P4"
+      ],
+      "chance_accuracy": 0.2,
+      "baseline_accuracy_mean": 0.7096,
+      "baseline_macro_f1_mean": 0.6644,
+      "cnn_accuracy_mean": 0.8868,
+      "cnn_macro_f1_mean": 0.8858,
+      "folds": [
+        {
+          "fold": 1,
+          "train_sessions": [
+            "PRES-VAC-01",
+            "PRES-OCC-01",
+            "PRES-OCC-03",
+            "LOC-P2-01",
+            "LOC-P3-02",
+            "LOC-P4-01"
+          ],
+          "test_sessions": [
+            "PRES-VAC-03",
+            "PRES-OCC-04",
+            "LOC-P2-04",
+            "LOC-P3-04",
+            "LOC-P4-02"
+          ],
+          "train_loss_start": 1.647401,
+          "train_loss_end": 0.3172,
+          "baseline_centroid": {
+            "n": 156,
+            "accuracy": 0.6987,
+            "macro_f1": 0.6254,
+            "per_class_f1": {
+              "VACIO": 0.8611,
+              "P1": 0.6809,
+              "P2": 0.9254,
+              "P3": 0.0,
+              "P4": 0.6596
+            },
+            "confusion_matrix": [
+              [
+                31,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                10,
+                16,
+                5,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                31,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                31
+              ]
+            ],
+            "class_names": [
+              "VACIO",
+              "P1",
+              "P2",
+              "P3",
+              "P4"
+            ]
+          },
+          "baseline_session_vote": {
+            "correct": "4/5",
+            "sessions": {
+              "PRES-VAC-03": {
+                "true": "VACIO",
+                "pred": "VACIO",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 31,
+                  "P1": 0,
+                  "P2": 0,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "PRES-OCC-04": {
+                "true": "P1",
+                "pred": "P1",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 10,
+                  "P1": 16,
+                  "P2": 5,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "LOC-P2-04": {
+                "true": "P2",
+                "pred": "P2",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "P1": 0,
+                  "P2": 31,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "LOC-P3-04": {
+                "true": "P3",
+                "pred": "P4",
+                "correct": false,
+                "window_votes": {
+                  "VACIO": 0,
+                  "P1": 0,
+                  "P2": 0,
+                  "P3": 0,
+                  "P4": 32
+                }
+              },
+              "LOC-P4-02": {
+                "true": "P4",
+                "pred": "P4",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "P1": 0,
+                  "P2": 0,
+                  "P3": 0,
+                  "P4": 31
+                }
+              }
+            }
+          },
+          "cnn": {
+            "n": 156,
+            "accuracy": 0.9295,
+            "macro_f1": 0.9292,
+            "per_class_f1": {
+              "VACIO": 0.8889,
+              "P1": 0.931,
+              "P2": 0.9538,
+              "P3": 0.9412,
+              "P4": 0.931
+            },
+            "confusion_matrix": [
+              [
+                28,
+                0,
+                3,
+                0,
+                0
+              ],
+              [
+                4,
+                27,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                31,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                32,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                4,
+                27
+              ]
+            ],
+            "class_names": [
+              "VACIO",
+              "P1",
+              "P2",
+              "P3",
+              "P4"
+            ]
+          },
+          "cnn_session_vote": {
+            "correct": "5/5",
+            "sessions": {
+              "PRES-VAC-03": {
+                "true": "VACIO",
+                "pred": "VACIO",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 28,
+                  "P1": 0,
+                  "P2": 3,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "PRES-OCC-04": {
+                "true": "P1",
+                "pred": "P1",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 4,
+                  "P1": 27,
+                  "P2": 0,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "LOC-P2-04": {
+                "true": "P2",
+                "pred": "P2",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "P1": 0,
+                  "P2": 31,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "LOC-P3-04": {
+                "true": "P3",
+                "pred": "P3",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "P1": 0,
+                  "P2": 0,
+                  "P3": 32,
+                  "P4": 0
+                }
+              },
+              "LOC-P4-02": {
+                "true": "P4",
+                "pred": "P4",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "P1": 0,
+                  "P2": 0,
+                  "P3": 4,
+                  "P4": 27
+                }
+              }
+            }
+          }
+        },
+        {
+          "fold": 2,
+          "train_sessions": [
+            "PRES-VAC-03",
+            "PRES-OCC-04",
+            "LOC-P2-04",
+            "LOC-P3-04",
+            "LOC-P4-02"
+          ],
+          "test_sessions": [
+            "PRES-VAC-01",
+            "PRES-OCC-01",
+            "PRES-OCC-03",
+            "LOC-P2-01",
+            "LOC-P3-02",
+            "LOC-P4-01"
+          ],
+          "train_loss_start": 1.691635,
+          "train_loss_end": 0.023792,
+          "baseline_centroid": {
+            "n": 186,
+            "accuracy": 0.7204,
+            "macro_f1": 0.7035,
+            "per_class_f1": {
+              "VACIO": 0.8052,
+              "P1": 0.7481,
+              "P2": 0.5714,
+              "P3": 0.6207,
+              "P4": 0.7719
+            },
+            "confusion_matrix": [
+              [
+                31,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                10,
+                49,
+                3,
+                0,
+                0
+              ],
+              [
+                5,
+                12,
+                14,
+                0,
+                0
+              ],
+              [
+                0,
+                8,
+                1,
+                18,
+                4
+              ],
+              [
+                0,
+                0,
+                0,
+                9,
+                22
+              ]
+            ],
+            "class_names": [
+              "VACIO",
+              "P1",
+              "P2",
+              "P3",
+              "P4"
+            ]
+          },
+          "baseline_session_vote": {
+            "correct": "6/6",
+            "sessions": {
+              "PRES-VAC-01": {
+                "true": "VACIO",
+                "pred": "VACIO",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 31,
+                  "P1": 0,
+                  "P2": 0,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "PRES-OCC-01": {
+                "true": "P1",
+                "pred": "P1",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 10,
+                  "P1": 19,
+                  "P2": 2,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "PRES-OCC-03": {
+                "true": "P1",
+                "pred": "P1",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "P1": 30,
+                  "P2": 1,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "LOC-P2-01": {
+                "true": "P2",
+                "pred": "P2",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 5,
+                  "P1": 12,
+                  "P2": 14,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "LOC-P3-02": {
+                "true": "P3",
+                "pred": "P3",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "P1": 8,
+                  "P2": 1,
+                  "P3": 18,
+                  "P4": 4
+                }
+              },
+              "LOC-P4-01": {
+                "true": "P4",
+                "pred": "P4",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "P1": 0,
+                  "P2": 0,
+                  "P3": 9,
+                  "P4": 22
+                }
+              }
+            }
+          },
+          "cnn": {
+            "n": 186,
+            "accuracy": 0.8441,
+            "macro_f1": 0.8424,
+            "per_class_f1": {
+              "VACIO": 0.7692,
+              "P1": 0.8718,
+              "P2": 0.8302,
+              "P3": 0.8621,
+              "P4": 0.8788
+            },
+            "confusion_matrix": [
+              [
+                30,
+                1,
+                0,
+                0,
+                0
+              ],
+              [
+                11,
+                51,
+                0,
+                0,
+                0
+              ],
+              [
+                6,
+                3,
+                22,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                25,
+                6
+              ],
+              [
+                0,
+                0,
+                0,
+                2,
+                29
+              ]
+            ],
+            "class_names": [
+              "VACIO",
+              "P1",
+              "P2",
+              "P3",
+              "P4"
+            ]
+          },
+          "cnn_session_vote": {
+            "correct": "6/6",
+            "sessions": {
+              "PRES-VAC-01": {
+                "true": "VACIO",
+                "pred": "VACIO",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 30,
+                  "P1": 1,
+                  "P2": 0,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "PRES-OCC-01": {
+                "true": "P1",
+                "pred": "P1",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 11,
+                  "P1": 20,
+                  "P2": 0,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "PRES-OCC-03": {
+                "true": "P1",
+                "pred": "P1",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "P1": 31,
+                  "P2": 0,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "LOC-P2-01": {
+                "true": "P2",
+                "pred": "P2",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 6,
+                  "P1": 3,
+                  "P2": 22,
+                  "P3": 0,
+                  "P4": 0
+                }
+              },
+              "LOC-P3-02": {
+                "true": "P3",
+                "pred": "P3",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "P1": 0,
+                  "P2": 0,
+                  "P3": 25,
+                  "P4": 6
+                }
+              },
+              "LOC-P4-01": {
+                "true": "P4",
+                "pred": "P4",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "P1": 0,
+                  "P2": 0,
+                  "P3": 2,
+                  "P4": 29
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "r2_exp_c_presence_leave_one_zone_out": {
+      "classes": [
+        "VACIO",
+        "PRESENTE"
+      ],
+      "chance_accuracy": 0.5,
+      "baseline_accuracy_mean": 0.8078,
+      "baseline_macro_f1_mean": 0.8019,
+      "cnn_accuracy_mean": 0.7165,
+      "cnn_macro_f1_mean": 0.7006,
+      "folds": [
+        {
+          "fold": 1,
+          "train_sessions": [
+            "PRES-VAC-01",
+            "LOC-P2-01",
+            "LOC-P2-04",
+            "LOC-P3-02",
+            "LOC-P3-04",
+            "LOC-P4-01",
+            "LOC-P4-02"
+          ],
+          "test_sessions": [
+            "PRES-VAC-03",
+            "PRES-OCC-01",
+            "PRES-OCC-03",
+            "PRES-OCC-04"
+          ],
+          "train_loss_start": 0.70313,
+          "train_loss_end": 0.102747,
+          "baseline_centroid": {
+            "n": 124,
+            "accuracy": 0.3387,
+            "macro_f1": 0.321,
+            "per_class_f1": {
+              "VACIO": 0.4306,
+              "PRESENTE": 0.2115
+            },
+            "confusion_matrix": [
+              [
+                31,
+                0
+              ],
+              [
+                82,
+                11
+              ]
+            ],
+            "class_names": [
+              "VACIO",
+              "PRESENTE"
+            ]
+          },
+          "baseline_session_vote": {
+            "correct": "1/4",
+            "sessions": {
+              "PRES-VAC-03": {
+                "true": "VACIO",
+                "pred": "VACIO",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 31,
+                  "PRESENTE": 0
+                }
+              },
+              "PRES-OCC-01": {
+                "true": "PRESENTE",
+                "pred": "VACIO",
+                "correct": false,
+                "window_votes": {
+                  "VACIO": 26,
+                  "PRESENTE": 5
+                }
+              },
+              "PRES-OCC-03": {
+                "true": "PRESENTE",
+                "pred": "VACIO",
+                "correct": false,
+                "window_votes": {
+                  "VACIO": 28,
+                  "PRESENTE": 3
+                }
+              },
+              "PRES-OCC-04": {
+                "true": "PRESENTE",
+                "pred": "VACIO",
+                "correct": false,
+                "window_votes": {
+                  "VACIO": 28,
+                  "PRESENTE": 3
+                }
+              }
+            }
+          },
+          "cnn": {
+            "n": 124,
+            "accuracy": 0.25,
+            "macro_f1": 0.2,
+            "per_class_f1": {
+              "VACIO": 0.4,
+              "PRESENTE": 0.0
+            },
+            "confusion_matrix": [
+              [
+                31,
+                0
+              ],
+              [
+                93,
+                0
+              ]
+            ],
+            "class_names": [
+              "VACIO",
+              "PRESENTE"
+            ]
+          },
+          "cnn_session_vote": {
+            "correct": "1/4",
+            "sessions": {
+              "PRES-VAC-03": {
+                "true": "VACIO",
+                "pred": "VACIO",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 31,
+                  "PRESENTE": 0
+                }
+              },
+              "PRES-OCC-01": {
+                "true": "PRESENTE",
+                "pred": "VACIO",
+                "correct": false,
+                "window_votes": {
+                  "VACIO": 31,
+                  "PRESENTE": 0
+                }
+              },
+              "PRES-OCC-03": {
+                "true": "PRESENTE",
+                "pred": "VACIO",
+                "correct": false,
+                "window_votes": {
+                  "VACIO": 31,
+                  "PRESENTE": 0
+                }
+              },
+              "PRES-OCC-04": {
+                "true": "PRESENTE",
+                "pred": "VACIO",
+                "correct": false,
+                "window_votes": {
+                  "VACIO": 31,
+                  "PRESENTE": 0
+                }
+              }
+            }
+          },
+          "held_out_unseen_zone": "P1"
+        },
+        {
+          "fold": 2,
+          "train_sessions": [
+            "PRES-VAC-01",
+            "PRES-OCC-01",
+            "PRES-OCC-03",
+            "PRES-OCC-04",
+            "LOC-P3-02",
+            "LOC-P3-04",
+            "LOC-P4-01",
+            "LOC-P4-02"
+          ],
+          "test_sessions": [
+            "PRES-VAC-03",
+            "LOC-P2-01",
+            "LOC-P2-04"
+          ],
+          "train_loss_start": 0.721356,
+          "train_loss_end": 0.147645,
+          "baseline_centroid": {
+            "n": 93,
+            "accuracy": 0.8925,
+            "macro_f1": 0.8867,
+            "per_class_f1": {
+              "VACIO": 0.8611,
+              "PRESENTE": 0.9123
+            },
+            "confusion_matrix": [
+              [
+                31,
+                0
+              ],
+              [
+                10,
+                52
+              ]
+            ],
+            "class_names": [
+              "VACIO",
+              "PRESENTE"
+            ]
+          },
+          "baseline_session_vote": {
+            "correct": "3/3",
+            "sessions": {
+              "PRES-VAC-03": {
+                "true": "VACIO",
+                "pred": "VACIO",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 31,
+                  "PRESENTE": 0
+                }
+              },
+              "LOC-P2-01": {
+                "true": "PRESENTE",
+                "pred": "PRESENTE",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 10,
+                  "PRESENTE": 21
+                }
+              },
+              "LOC-P2-04": {
+                "true": "PRESENTE",
+                "pred": "PRESENTE",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "PRESENTE": 31
+                }
+              }
+            }
+          },
+          "cnn": {
+            "n": 93,
+            "accuracy": 0.9032,
+            "macro_f1": 0.8936,
+            "per_class_f1": {
+              "VACIO": 0.8615,
+              "PRESENTE": 0.9256
+            },
+            "confusion_matrix": [
+              [
+                28,
+                3
+              ],
+              [
+                6,
+                56
+              ]
+            ],
+            "class_names": [
+              "VACIO",
+              "PRESENTE"
+            ]
+          },
+          "cnn_session_vote": {
+            "correct": "3/3",
+            "sessions": {
+              "PRES-VAC-03": {
+                "true": "VACIO",
+                "pred": "VACIO",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 28,
+                  "PRESENTE": 3
+                }
+              },
+              "LOC-P2-01": {
+                "true": "PRESENTE",
+                "pred": "PRESENTE",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 6,
+                  "PRESENTE": 25
+                }
+              },
+              "LOC-P2-04": {
+                "true": "PRESENTE",
+                "pred": "PRESENTE",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "PRESENTE": 31
+                }
+              }
+            }
+          },
+          "held_out_unseen_zone": "P2"
+        },
+        {
+          "fold": 3,
+          "train_sessions": [
+            "PRES-VAC-01",
+            "PRES-OCC-01",
+            "PRES-OCC-03",
+            "PRES-OCC-04",
+            "LOC-P2-01",
+            "LOC-P2-04",
+            "LOC-P4-01",
+            "LOC-P4-02"
+          ],
+          "test_sessions": [
+            "PRES-VAC-03",
+            "LOC-P3-02",
+            "LOC-P3-04"
+          ],
+          "train_loss_start": 0.731003,
+          "train_loss_end": 0.159807,
+          "baseline_centroid": {
+            "n": 94,
+            "accuracy": 1.0,
+            "macro_f1": 1.0,
+            "per_class_f1": {
+              "VACIO": 1.0,
+              "PRESENTE": 1.0
+            },
+            "confusion_matrix": [
+              [
+                31,
+                0
+              ],
+              [
+                0,
+                63
+              ]
+            ],
+            "class_names": [
+              "VACIO",
+              "PRESENTE"
+            ]
+          },
+          "baseline_session_vote": {
+            "correct": "3/3",
+            "sessions": {
+              "PRES-VAC-03": {
+                "true": "VACIO",
+                "pred": "VACIO",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 31,
+                  "PRESENTE": 0
+                }
+              },
+              "LOC-P3-02": {
+                "true": "PRESENTE",
+                "pred": "PRESENTE",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "PRESENTE": 31
+                }
+              },
+              "LOC-P3-04": {
+                "true": "PRESENTE",
+                "pred": "PRESENTE",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "PRESENTE": 32
+                }
+              }
+            }
+          },
+          "cnn": {
+            "n": 94,
+            "accuracy": 0.7128,
+            "macro_f1": 0.7088,
+            "per_class_f1": {
+              "VACIO": 0.6747,
+              "PRESENTE": 0.7429
+            },
+            "confusion_matrix": [
+              [
+                28,
+                3
+              ],
+              [
+                24,
+                39
+              ]
+            ],
+            "class_names": [
+              "VACIO",
+              "PRESENTE"
+            ]
+          },
+          "cnn_session_vote": {
+            "correct": "2/3",
+            "sessions": {
+              "PRES-VAC-03": {
+                "true": "VACIO",
+                "pred": "VACIO",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 28,
+                  "PRESENTE": 3
+                }
+              },
+              "LOC-P3-02": {
+                "true": "PRESENTE",
+                "pred": "VACIO",
+                "correct": false,
+                "window_votes": {
+                  "VACIO": 24,
+                  "PRESENTE": 7
+                }
+              },
+              "LOC-P3-04": {
+                "true": "PRESENTE",
+                "pred": "PRESENTE",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "PRESENTE": 32
+                }
+              }
+            }
+          },
+          "held_out_unseen_zone": "P3"
+        },
+        {
+          "fold": 4,
+          "train_sessions": [
+            "PRES-VAC-01",
+            "PRES-OCC-01",
+            "PRES-OCC-03",
+            "PRES-OCC-04",
+            "LOC-P2-01",
+            "LOC-P2-04",
+            "LOC-P3-02",
+            "LOC-P3-04"
+          ],
+          "test_sessions": [
+            "PRES-VAC-03",
+            "LOC-P4-01",
+            "LOC-P4-02"
+          ],
+          "train_loss_start": 0.716623,
+          "train_loss_end": 0.50015,
+          "baseline_centroid": {
+            "n": 93,
+            "accuracy": 1.0,
+            "macro_f1": 1.0,
+            "per_class_f1": {
+              "VACIO": 1.0,
+              "PRESENTE": 1.0
+            },
+            "confusion_matrix": [
+              [
+                31,
+                0
+              ],
+              [
+                0,
+                62
+              ]
+            ],
+            "class_names": [
+              "VACIO",
+              "PRESENTE"
+            ]
+          },
+          "baseline_session_vote": {
+            "correct": "3/3",
+            "sessions": {
+              "PRES-VAC-03": {
+                "true": "VACIO",
+                "pred": "VACIO",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 31,
+                  "PRESENTE": 0
+                }
+              },
+              "LOC-P4-01": {
+                "true": "PRESENTE",
+                "pred": "PRESENTE",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "PRESENTE": 31
+                }
+              },
+              "LOC-P4-02": {
+                "true": "PRESENTE",
+                "pred": "PRESENTE",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "PRESENTE": 31
+                }
+              }
+            }
+          },
+          "cnn": {
+            "n": 93,
+            "accuracy": 1.0,
+            "macro_f1": 1.0,
+            "per_class_f1": {
+              "VACIO": 1.0,
+              "PRESENTE": 1.0
+            },
+            "confusion_matrix": [
+              [
+                31,
+                0
+              ],
+              [
+                0,
+                62
+              ]
+            ],
+            "class_names": [
+              "VACIO",
+              "PRESENTE"
+            ]
+          },
+          "cnn_session_vote": {
+            "correct": "3/3",
+            "sessions": {
+              "PRES-VAC-03": {
+                "true": "VACIO",
+                "pred": "VACIO",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 31,
+                  "PRESENTE": 0
+                }
+              },
+              "LOC-P4-01": {
+                "true": "PRESENTE",
+                "pred": "PRESENTE",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "PRESENTE": 31
+                }
+              },
+              "LOC-P4-02": {
+                "true": "PRESENTE",
+                "pred": "PRESENTE",
+                "correct": true,
+                "window_votes": {
+                  "VACIO": 0,
+                  "PRESENTE": 31
+                }
+              }
+            }
+          },
+          "held_out_unseen_zone": "P4"
+        }
+      ]
+    },
+    "sessions_physical_profile": [
+      {
+        "session_id": "LOC-P2-01",
+        "zone": "P2",
+        "presence": 1,
+        "windows": 31,
+        "amp_mean_median": 0.08419,
+        "amp_var_median": 7.626e-05,
+        "rssi_median": -45.969
+      },
+      {
+        "session_id": "LOC-P2-04",
+        "zone": "P2",
+        "presence": 1,
+        "windows": 31,
+        "amp_mean_median": 0.087991,
+        "amp_var_median": 3.974e-05,
+        "rssi_median": -45.531
+      },
+      {
+        "session_id": "LOC-P3-02",
+        "zone": "P3",
+        "presence": 1,
+        "windows": 31,
+        "amp_mean_median": 0.075223,
+        "amp_var_median": 0.0002042,
+        "rssi_median": -55.438
+      },
+      {
+        "session_id": "LOC-P3-04",
+        "zone": "P3",
+        "presence": 1,
+        "windows": 32,
+        "amp_mean_median": 0.068919,
+        "amp_var_median": 0.00028687,
+        "rssi_median": -54.0
+      },
+      {
+        "session_id": "LOC-P4-01",
+        "zone": "P4",
+        "presence": 1,
+        "windows": 31,
+        "amp_mean_median": 0.069923,
+        "amp_var_median": 0.00027601,
+        "rssi_median": -52.562
+      },
+      {
+        "session_id": "LOC-P4-02",
+        "zone": "P4",
+        "presence": 1,
+        "windows": 31,
+        "amp_mean_median": 0.067536,
+        "amp_var_median": 0.00026148,
+        "rssi_median": -52.812
+      },
+      {
+        "session_id": "PRES-OCC-01",
+        "zone": "P1",
+        "presence": 1,
+        "windows": 31,
+        "amp_mean_median": 0.083705,
+        "amp_var_median": 0.00013101,
+        "rssi_median": -51.812
+      },
+      {
+        "session_id": "PRES-OCC-03",
+        "zone": "P1",
+        "presence": 1,
+        "windows": 31,
+        "amp_mean_median": 0.085381,
+        "amp_var_median": 0.00011003,
+        "rssi_median": -50.375
+      },
+      {
+        "session_id": "PRES-OCC-04",
+        "zone": "P1",
+        "presence": 1,
+        "windows": 31,
+        "amp_mean_median": 0.084243,
+        "amp_var_median": 7.356e-05,
+        "rssi_median": -50.688
+      },
+      {
+        "session_id": "PRES-VAC-01",
+        "zone": "VACIO",
+        "presence": 0,
+        "windows": 31,
+        "amp_mean_median": 0.079808,
+        "amp_var_median": 0.00014482,
+        "rssi_median": -52.5
+      },
+      {
+        "session_id": "PRES-VAC-03",
+        "zone": "VACIO",
+        "presence": 0,
+        "windows": 31,
+        "amp_mean_median": 0.07833,
+        "amp_var_median": 0.00015198,
+        "rssi_median": -52.562
+      }
+    ]
+  },
+  "tracked_figures_sha256": {
+    "fig1_calidad_adquisicion_11sesiones.svg": "4c3033554a8e915c5248dbbea2f5f93a84854aa2f0286e9f07b4b4c0e503b10a",
+    "fig2_comparativa_baseline_vs_cnn.svg": "3b723ee179ac916d174db47409d4b618f76361c9dc88469ef04e62f655b729b7",
+    "fig3_matrices_confusion_cnn.svg": "f6e9fa537caa86a800ddeb57cb2b2ac3c1df451dc69bfa45e2115ee37234b8c2",
+    "fig4_perfil_fisico_csi_por_zona.svg": "11207defd3d9b1e3a0616dd4dda1bb4a244a7afde0dd833a53e32fda35837abe",
+    "plano_habitacion_amoblado_20261215.png": "968c2ced5511e5af371490caf8f9d48720bcf1d11174e4218f0324d2ad263c0b"
+  },
+  "local_artifacts_sha256": {
+    "r2_sqlite": "b7bdcbcdfd219f8544dae8df0106bbe3df5237a0162d2bb142953b0da9505a70",
+    "r2_eval_json": "bb9443076a88f8390b1914761c6e1c84fc8a88888486bc3a6fe5c285c74f385f",
+    "r2_html_dashboard": "41398c164f84b2d1c3a790e991176b94f01b911433646199f0d2d7b1c06eef7a",
+    "r1_sqlite": "919d6358df2c5f8d071a5dc2177c3711d83eaf8b597b5cb28ef4e087df23e3a9",
+    "r1_eval_norm_bal_json": "fe2e4f5bb7af313662ae0abc46571e02a017b734157089dbf688628c02fde432",
+    "r1_weights_norm_bal_json": "eeec9a0357fdc6ec632ce5dad6baa334d63ab65f2b0205d71efb4dd611ed12a9"
+  },
+  "honest_limits": [
+    "Validado con 1 persona en una sola habitacion amoblada (3,80 x 4,50 m); etiquetas por declaracion humana del operador.",
+    "Pendiente campana con >=2 personas (conteo real) y medicion con cinta de coordenadas XY en metros para regresion espacial continua.",
+    "Pendiente medicion pareada con referencia optica, cotizaciones reales en USD y aplicacion del cuestionario de privacidad."
+  ]
+}

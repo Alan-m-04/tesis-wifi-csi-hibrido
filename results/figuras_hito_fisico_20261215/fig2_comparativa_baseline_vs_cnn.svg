@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 440" width="920" height="440" role="img" aria-label="Comparativa Baseline vs TrainableCNN">
+<style>text{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;fill:#0f172a}.title{font-size:17px;font-weight:700}.sub{font-size:12px;fill:#475569}.axis{font-size:11px;fill:#334155}.val{font-size:10.5px;font-weight:600}.grid{stroke:#e2e8f0;stroke-width:1}.limit{stroke:#dc2626;stroke-width:1.6;stroke-dasharray:5,4}</style>
+<rect width="920" height="440" fill="#ffffff" rx="10"/>
+<text x="28" y="34" class="title">Figura 2 · Exactitud por ventana en datos físicos reales (particiones estrictas por sesión, cero fuga)</text>
+<text x="28" y="53" class="sub">Comparativa Baseline clásico CSI vs. TrainableCNN normalizada y balanceada solo en train (pares int8 crudos)</text>
+<rect x="610" y="68" width="13" height="13" fill="#94a3b8" rx="2"/><text x="628" y="79" class="axis">Baseline clásico</text>
+<rect x="745" y="68" width="13" height="13" fill="#2563eb" rx="2"/><text x="763" y="79" class="axis">TrainableCNN</text>
+<line x1="855" y1="75" x2="878" y2="75" class="limit"/><text x="883" y="79" class="axis">Azar</text>
+<line x1="72" y1="360.0" x2="885" y2="360.0" class="grid"/>
+<text x="64" y="364.0" text-anchor="end" class="axis">0%</text>
+<line x1="72" y1="307.6" x2="885" y2="307.6" class="grid"/>
+<text x="64" y="311.6" text-anchor="end" class="axis">20%</text>
+<line x1="72" y1="255.2" x2="885" y2="255.2" class="grid"/>
+<text x="64" y="259.2" text-anchor="end" class="axis">40%</text>
+<line x1="72" y1="202.8" x2="885" y2="202.8" class="grid"/>
+<text x="64" y="206.8" text-anchor="end" class="axis">60%</text>
+<line x1="72" y1="150.4" x2="885" y2="150.4" class="grid"/>
+<text x="64" y="154.4" text-anchor="end" class="axis">80%</text>
+<line x1="72" y1="98.0" x2="885" y2="98.0" class="grid"/>
+<text x="64" y="102.0" text-anchor="end" class="axis">100%</text>
+<rect x="114.6" y="148.0" width="54" height="212.0" fill="#94a3b8" rx="4"/>
+<text x="141.6" y="142.0" text-anchor="middle" class="val">80.9%</text>
+<rect x="178.6" y="148.0" width="54" height="212.0" fill="#2563eb" rx="4"/>
+<text x="205.6" y="142.0" text-anchor="middle" class="val">80.9%</text>
+<line x1="105.6" y1="229.0" x2="241.6" y2="229.0" class="limit"/>
+<text x="173.6" y="382" text-anchor="middle" class="axis" font-weight="700">Presencia (R1)</text>
+<text x="173.6" y="397" text-anchor="middle" class="axis" font-weight="400">6 folds sin fuga</text>
+<text x="173.6" y="416" text-anchor="middle" class="sub">Voto sesión CNN: 11/12 ses.</text>
+<rect x="317.9" y="172.6" width="54" height="187.4" fill="#94a3b8" rx="4"/>
+<text x="344.9" y="166.6" text-anchor="middle" class="val">71.5%</text>
+<rect x="381.9" y="144.8" width="54" height="215.2" fill="#2563eb" rx="4"/>
+<text x="408.9" y="138.8" text-anchor="middle" class="val">82.1%</text>
+<line x1="308.9" y1="294.5" x2="444.9" y2="294.5" class="limit"/>
+<text x="376.9" y="382" text-anchor="middle" class="axis" font-weight="700">Localización 4 zonas</text>
+<text x="376.9" y="397" text-anchor="middle" class="axis" font-weight="400">(Exp A · P1–P4)</text>
+<text x="376.9" y="416" text-anchor="middle" class="sub">Voto sesión CNN: 8/9 ses.</text>
+<rect x="521.1" y="174.1" width="54" height="185.9" fill="#94a3b8" rx="4"/>
+<text x="548.1" y="168.1" text-anchor="middle" class="val">71.0%</text>
+<rect x="585.1" y="127.7" width="54" height="232.3" fill="#2563eb" rx="4"/>
+<text x="612.1" y="121.7" text-anchor="middle" class="val">88.7%</text>
+<line x1="512.1" y1="307.6" x2="648.1" y2="307.6" class="limit"/>
+<text x="580.1" y="382" text-anchor="middle" class="axis" font-weight="700">5 clases conjuntas</text>
+<text x="580.1" y="397" text-anchor="middle" class="axis" font-weight="400">(Exp B · VACIO, P1–P4)</text>
+<text x="580.1" y="416" text-anchor="middle" class="sub">Voto sesión CNN: 11/11 ses.</text>
+<rect x="724.4" y="148.4" width="54" height="211.6" fill="#94a3b8" rx="4"/>
+<text x="751.4" y="142.4" text-anchor="middle" class="val">80.8%</text>
+<rect x="788.4" y="172.3" width="54" height="187.7" fill="#2563eb" rx="4"/>
+<text x="815.4" y="166.3" text-anchor="middle" class="val">71.7%</text>
+<line x1="715.4" y1="229.0" x2="851.4" y2="229.0" class="limit"/>
+<text x="783.4" y="382" text-anchor="middle" class="axis" font-weight="700">Presencia LOZO</text>
+<text x="783.4" y="397" text-anchor="middle" class="axis" font-weight="400">(Exp C · zona no vista)</text>
+<text x="783.4" y="416" text-anchor="middle" class="sub">Voto sesión CNN: 9/13 ses.</text>
+<line x1="72" y1="360" x2="885" y2="360" stroke="#64748b" stroke-width="1.2"/>
+</svg>

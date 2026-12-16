@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 520" width="980" height="520" role="img" aria-label="Calidad de adquisición dual TCSI">
+<style>text{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;fill:#0f172a}.title{font-size:17px;font-weight:700}.sub{font-size:12px;fill:#475569}.axis{font-size:11px;fill:#334155}.val{font-size:10.5px;font-weight:600}.grid{stroke:#e2e8f0;stroke-width:1}.limit{stroke:#dc2626;stroke-width:1.6;stroke-dasharray:5,4}</style>
+<rect width="980" height="520" fill="#ffffff" rx="10"/>
+<text x="28" y="34" class="title">Figura 1 · Calidad de adquisición dual TCSI v1 en 11 sesiones físicas admitidas (22 flujos RX)</text>
+<text x="28" y="53" class="sub">Todas las sesiones cumplen simultáneamente cadence_pass = true (95–105 Hz, p95 ≤ 15 ms, huecos &gt;20 ms ≤ 1 %, 0 drops)</text>
+<rect x="740" y="22" width="12" height="12" fill="#2563eb" rx="2"/><text x="758" y="32" class="axis">RX-01</text>
+<rect x="815" y="22" width="12" height="12" fill="#0d9488" rx="2"/><text x="833" y="32" class="axis">RX-02</text>
+<line x1="890" y1="28" x2="914" y2="28" class="limit"/><text x="920" y="32" class="axis">Límite</text>
+<text x="72" y="69" class="axis" font-weight="700">Tasa de muestreo driver (Hz)</text>
+<line x1="72" y1="195.0" x2="950" y2="195.0" class="grid"/>
+<text x="64" y="199.0" text-anchor="end" class="axis">90.0</text>
+<line x1="72" y1="135.0" x2="950" y2="135.0" class="grid"/>
+<text x="64" y="139.0" text-anchor="end" class="axis">96.0</text>
+<line x1="72" y1="75.0" x2="950" y2="75.0" class="grid"/>
+<text x="64" y="79.0" text-anchor="end" class="axis">102.0</text>
+<line x1="72" y1="145.0" x2="950" y2="145.0" class="limit"/>
+<rect x="83.8" y="104.4" width="27.1" height="90.6" fill="#2563eb" rx="2"/>
+<rect x="112.9" y="104.4" width="27.1" height="90.6" fill="#0d9488" rx="2"/>
+<rect x="163.6" y="111.0" width="27.1" height="84.0" fill="#2563eb" rx="2"/>
+<rect x="192.7" y="110.9" width="27.1" height="84.1" fill="#0d9488" rx="2"/>
+<rect x="243.4" y="112.7" width="27.1" height="82.3" fill="#2563eb" rx="2"/>
+<rect x="272.5" y="112.7" width="27.1" height="82.3" fill="#0d9488" rx="2"/>
+<rect x="323.2" y="96.7" width="27.1" height="98.3" fill="#2563eb" rx="2"/>
+<rect x="352.4" y="96.6" width="27.1" height="98.4" fill="#0d9488" rx="2"/>
+<rect x="403.0" y="119.5" width="27.1" height="75.5" fill="#2563eb" rx="2"/>
+<rect x="432.2" y="119.4" width="27.1" height="75.6" fill="#0d9488" rx="2"/>
+<rect x="482.9" y="120.6" width="27.1" height="74.4" fill="#2563eb" rx="2"/>
+<rect x="512.0" y="120.7" width="27.1" height="74.3" fill="#0d9488" rx="2"/>
+<rect x="562.7" y="116.8" width="27.1" height="78.2" fill="#2563eb" rx="2"/>
+<rect x="591.8" y="116.8" width="27.1" height="78.2" fill="#0d9488" rx="2"/>
+<rect x="642.5" y="121.4" width="27.1" height="73.6" fill="#2563eb" rx="2"/>
+<rect x="671.6" y="121.4" width="27.1" height="73.6" fill="#0d9488" rx="2"/>
+<rect x="722.3" y="120.7" width="27.1" height="74.3" fill="#2563eb" rx="2"/>
+<rect x="751.5" y="120.7" width="27.1" height="74.3" fill="#0d9488" rx="2"/>
+<rect x="802.1" y="119.1" width="27.1" height="75.9" fill="#2563eb" rx="2"/>
+<rect x="831.3" y="119.1" width="27.1" height="75.9" fill="#0d9488" rx="2"/>
+<rect x="882.0" y="121.7" width="27.1" height="73.3" fill="#2563eb" rx="2"/>
+<rect x="911.1" y="121.9" width="27.1" height="73.1" fill="#0d9488" rx="2"/>
+<line x1="72" y1="195" x2="950" y2="195" stroke="#94a3b8" stroke-width="1"/>
+<text x="72" y="219" class="axis" font-weight="700">Percentil 95 de intervalo entre frames (ms)</text>
+<line x1="72" y1="345.0" x2="950" y2="345.0" class="grid"/>
+<text x="64" y="349.0" text-anchor="end" class="axis">0.0</text>
+<line x1="72" y1="285.0" x2="950" y2="285.0" class="grid"/>
+<text x="64" y="289.0" text-anchor="end" class="axis">8.5</text>
+<line x1="72" y1="225.0" x2="950" y2="225.0" class="grid"/>
+<text x="64" y="229.0" text-anchor="end" class="axis">17.0</text>
+<line x1="72" y1="239.1" x2="950" y2="239.1" class="limit"/>
+<rect x="83.8" y="255.2" width="27.1" height="89.8" fill="#2563eb" rx="2"/>
+<rect x="112.9" y="249.2" width="27.1" height="95.8" fill="#0d9488" rx="2"/>
+<rect x="163.6" y="253.7" width="27.1" height="91.3" fill="#2563eb" rx="2"/>
+<rect x="192.7" y="245.9" width="27.1" height="99.1" fill="#0d9488" rx="2"/>
+<rect x="243.4" y="252.4" width="27.1" height="92.6" fill="#2563eb" rx="2"/>
+<rect x="272.5" y="246.4" width="27.1" height="98.6" fill="#0d9488" rx="2"/>
+<rect x="323.2" y="260.6" width="27.1" height="84.4" fill="#2563eb" rx="2"/>
+<rect x="352.4" y="256.3" width="27.1" height="88.7" fill="#0d9488" rx="2"/>
+<rect x="403.0" y="249.0" width="27.1" height="96.0" fill="#2563eb" rx="2"/>
+<rect x="432.2" y="243.0" width="27.1" height="102.0" fill="#0d9488" rx="2"/>
+<rect x="482.9" y="244.8" width="27.1" height="100.2" fill="#2563eb" rx="2"/>
+<rect x="512.0" y="242.4" width="27.1" height="102.6" fill="#0d9488" rx="2"/>
+<rect x="562.7" y="242.8" width="27.1" height="102.2" fill="#2563eb" rx="2"/>
+<rect x="591.8" y="242.5" width="27.1" height="102.5" fill="#0d9488" rx="2"/>
+<rect x="642.5" y="243.4" width="27.1" height="101.6" fill="#2563eb" rx="2"/>
+<rect x="671.6" y="241.6" width="27.1" height="103.4" fill="#0d9488" rx="2"/>
+<rect x="722.3" y="243.4" width="27.1" height="101.6" fill="#2563eb" rx="2"/>
+<rect x="751.5" y="239.9" width="27.1" height="105.1" fill="#0d9488" rx="2"/>
+<rect x="802.1" y="246.9" width="27.1" height="98.1" fill="#2563eb" rx="2"/>
+<rect x="831.3" y="244.1" width="27.1" height="100.9" fill="#0d9488" rx="2"/>
+<rect x="882.0" y="245.3" width="27.1" height="99.7" fill="#2563eb" rx="2"/>
+<rect x="911.1" y="241.6" width="27.1" height="103.4" fill="#0d9488" rx="2"/>
+<line x1="72" y1="345" x2="950" y2="345" stroke="#94a3b8" stroke-width="1"/>
+<text x="72" y="369" class="axis" font-weight="700">Fracción de huecos &gt; 20 ms (%)</text>
+<line x1="72" y1="470.0" x2="950" y2="470.0" class="grid"/>
+<text x="64" y="474.0" text-anchor="end" class="axis">0.00</text>
+<line x1="72" y1="422.5" x2="950" y2="422.5" class="grid"/>
+<text x="64" y="426.5" text-anchor="end" class="axis">0.57</text>
+<line x1="72" y1="375.0" x2="950" y2="375.0" class="grid"/>
+<text x="64" y="379.0" text-anchor="end" class="axis">1.15</text>
+<line x1="72" y1="387.4" x2="950" y2="387.4" class="limit"/>
+<rect x="83.8" y="447.7" width="27.1" height="22.3" fill="#2563eb" rx="2"/>
+<rect x="112.9" y="456.1" width="27.1" height="13.9" fill="#0d9488" rx="2"/>
+<rect x="163.6" y="458.8" width="27.1" height="11.2" fill="#2563eb" rx="2"/>
+<rect x="192.7" y="467.2" width="27.1" height="2.8" fill="#0d9488" rx="2"/>
+<rect x="243.4" y="430.7" width="27.1" height="39.3" fill="#2563eb" rx="2"/>
+<rect x="272.5" y="436.3" width="27.1" height="33.7" fill="#0d9488" rx="2"/>
+<rect x="323.2" y="467.2" width="27.1" height="2.8" fill="#2563eb" rx="2"/>
+<rect x="352.4" y="470.0" width="27.1" height="1.5" fill="#0d9488" rx="2"/>
+<rect x="403.0" y="436.1" width="27.1" height="33.9" fill="#2563eb" rx="2"/>
+<rect x="432.2" y="444.6" width="27.1" height="25.4" fill="#0d9488" rx="2"/>
+<rect x="482.9" y="419.1" width="27.1" height="50.9" fill="#2563eb" rx="2"/>
+<rect x="512.0" y="433.2" width="27.1" height="36.8" fill="#0d9488" rx="2"/>
+<rect x="562.7" y="444.7" width="27.1" height="25.3" fill="#2563eb" rx="2"/>
+<rect x="591.8" y="427.8" width="27.1" height="42.2" fill="#0d9488" rx="2"/>
+<rect x="642.5" y="438.9" width="27.1" height="31.1" fill="#2563eb" rx="2"/>
+<rect x="671.6" y="447.4" width="27.1" height="22.6" fill="#0d9488" rx="2"/>
+<rect x="722.3" y="424.8" width="27.1" height="45.2" fill="#2563eb" rx="2"/>
+<rect x="751.5" y="444.5" width="27.1" height="25.5" fill="#0d9488" rx="2"/>
+<rect x="802.1" y="453.1" width="27.1" height="16.9" fill="#2563eb" rx="2"/>
+<rect x="831.3" y="455.9" width="27.1" height="14.1" fill="#0d9488" rx="2"/>
+<rect x="882.0" y="430.4" width="27.1" height="39.6" fill="#2563eb" rx="2"/>
+<rect x="911.1" y="436.0" width="27.1" height="34.0" fill="#0d9488" rx="2"/>
+<line x1="72" y1="470" x2="950" y2="470" stroke="#94a3b8" stroke-width="1"/>
+<text x="111.9" y="492" text-anchor="middle" class="axis">P2-01</text>
+<text x="191.7" y="492" text-anchor="middle" class="axis">P2-04</text>
+<text x="271.5" y="492" text-anchor="middle" class="axis">P3-02</text>
+<text x="351.4" y="492" text-anchor="middle" class="axis">P3-04</text>
+<text x="431.2" y="492" text-anchor="middle" class="axis">P4-01</text>
+<text x="511.0" y="492" text-anchor="middle" class="axis">P4-02</text>
+<text x="590.8" y="492" text-anchor="middle" class="axis">OCC-01</text>
+<text x="670.6" y="492" text-anchor="middle" class="axis">OCC-03</text>
+<text x="750.5" y="492" text-anchor="middle" class="axis">OCC-04</text>
+<text x="830.3" y="492" text-anchor="middle" class="axis">VAC-01</text>
+<text x="910.1" y="492" text-anchor="middle" class="axis">VAC-03</text>
+<text x="510" y="510" text-anchor="middle" class="sub">Sesiones físicas independientes de 30 s (64 672 frames CSI ht_256 verificados en [T0, T1) across 22 flujos RX)</text>
+</svg>
