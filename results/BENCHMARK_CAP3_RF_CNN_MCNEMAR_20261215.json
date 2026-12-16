@@ -1,0 +1,1629 @@
+{
+  "schema": "BENCHMARK_CAP3_RF_CNN_MCNEMAR_20261215_V1",
+  "created_utc": "2026-12-16T03:25:22.384801+00:00",
+  "source_db": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/campana-presencia-p05-r1/entrega_presencia_localizacion_r2/campana_11sesiones_fisica.sqlite3",
+  "source_db_sha256": "b7bdcbcdfd219f8544dae8df0106bbe3df5237a0162d2bb142953b0da9505a70",
+  "leakage_free_session_splits": true,
+  "process_max_rss_mb": 416.61,
+  "meets_sec_3_6_5_ram_lt_1gb": true,
+  "exp_a_localization_4zones": {
+    "classes": [
+      "P1",
+      "P2",
+      "P3",
+      "P4"
+    ],
+    "total_test_windows": 280,
+    "centroid_overall": {
+      "n": 280,
+      "accuracy": 0.7214,
+      "macro_f1": 0.6877,
+      "per_class_f1": {
+        "P1": 0.8223,
+        "P2": 0.7642,
+        "P3": 0.4396,
+        "P4": 0.7248
+      },
+      "confusion_matrix": [
+        [
+          81,
+          12,
+          0,
+          0
+        ],
+        [
+          15,
+          47,
+          0,
+          0
+        ],
+        [
+          8,
+          2,
+          20,
+          33
+        ],
+        [
+          0,
+          0,
+          8,
+          54
+        ]
+      ],
+      "class_names": [
+        "P1",
+        "P2",
+        "P3",
+        "P4"
+      ]
+    },
+    "random_forest_overall": {
+      "n": 280,
+      "accuracy": 0.8,
+      "macro_f1": 0.7723,
+      "per_class_f1": {
+        "P1": 0.9149,
+        "P2": 0.878,
+        "P3": 0.5495,
+        "P4": 0.7468
+      },
+      "confusion_matrix": [
+        [
+          86,
+          7,
+          0,
+          0
+        ],
+        [
+          8,
+          54,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          25,
+          37
+        ],
+        [
+          0,
+          0,
+          3,
+          59
+        ]
+      ],
+      "class_names": [
+        "P1",
+        "P2",
+        "P3",
+        "P4"
+      ]
+    },
+    "cnn_overall": {
+      "n": 280,
+      "accuracy": 0.8286,
+      "macro_f1": 0.8196,
+      "per_class_f1": {
+        "P1": 0.8876,
+        "P2": 0.8254,
+        "P3": 0.7321,
+        "P4": 0.8333
+      },
+      "confusion_matrix": [
+        [
+          79,
+          12,
+          2,
+          0
+        ],
+        [
+          6,
+          52,
+          4,
+          0
+        ],
+        [
+          0,
+          0,
+          41,
+          22
+        ],
+        [
+          0,
+          0,
+          2,
+          60
+        ]
+      ],
+      "class_names": [
+        "P1",
+        "P2",
+        "P3",
+        "P4"
+      ]
+    },
+    "bootstrap_ci95": {
+      "centroid": {
+        "mean": 0.7214,
+        "ci95_low": 0.6679,
+        "ci95_high": 0.7714,
+        "n_boot": 1000
+      },
+      "random_forest": {
+        "mean": 0.8,
+        "ci95_low": 0.75,
+        "ci95_high": 0.8464,
+        "n_boot": 1000
+      },
+      "cnn": {
+        "mean": 0.8286,
+        "ci95_low": 0.7821,
+        "ci95_high": 0.8714,
+        "n_boot": 1000
+      }
+    },
+    "mcnemar_cnn_vs_rf": {
+      "a_only_correct": 22,
+      "b_only_correct": 14,
+      "discordant": 36,
+      "chi2_cc": 1.3611,
+      "exact_p_value": 0.242985,
+      "significant_alpha_0_05": false
+    },
+    "mcnemar_cnn_vs_centroid": {
+      "a_only_correct": 41,
+      "b_only_correct": 11,
+      "discordant": 52,
+      "chi2_cc": 16.1731,
+      "exact_p_value": 3.6e-05,
+      "significant_alpha_0_05": true
+    },
+    "mcnemar_rf_vs_centroid": {
+      "a_only_correct": 30,
+      "b_only_correct": 8,
+      "discordant": 38,
+      "chi2_cc": 11.6053,
+      "exact_p_value": 0.000472,
+      "significant_alpha_0_05": true
+    },
+    "edge_latency_ms": {
+      "cnn": {
+        "n": 280,
+        "p50_ms": 8.5321,
+        "p95_ms": 14.482,
+        "p99_ms": 15.6871,
+        "max_ms": 57.0362,
+        "meets_table_3_14_lt_500ms": true
+      },
+      "random_forest": {
+        "n": 280,
+        "p50_ms": 0.0173,
+        "p95_ms": 0.0276,
+        "p99_ms": 0.0355,
+        "max_ms": 0.0582,
+        "meets_table_3_14_lt_500ms": true
+      }
+    },
+    "model_footprint_bytes": {
+      "cnn_json_bytes": 13037,
+      "cnn_lt_5mb": true,
+      "rf_json_bytes": 23326,
+      "rf_lt_5mb": true
+    },
+    "folds": [
+      {
+        "fold": 1,
+        "train_sessions": [
+          "PRES-OCC-01",
+          "PRES-OCC-03",
+          "LOC-P2-01",
+          "LOC-P3-02",
+          "LOC-P4-01"
+        ],
+        "test_sessions": [
+          "PRES-OCC-04",
+          "LOC-P2-04",
+          "LOC-P3-04",
+          "LOC-P4-02"
+        ],
+        "centroid": {
+          "n": 125,
+          "accuracy": 0.656,
+          "macro_f1": 0.5733,
+          "per_class_f1": {
+            "P1": 0.7843,
+            "P2": 0.8493,
+            "P3": 0.0,
+            "P4": 0.6596
+          },
+          "confusion_matrix": [
+            [
+              20,
+              11,
+              0,
+              0
+            ],
+            [
+              0,
+              31,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              32
+            ],
+            [
+              0,
+              0,
+              0,
+              31
+            ]
+          ],
+          "class_names": [
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ]
+        },
+        "random_forest": {
+          "n": 125,
+          "accuracy": 0.68,
+          "macro_f1": 0.5998,
+          "per_class_f1": {
+            "P1": 0.8571,
+            "P2": 0.8824,
+            "P3": 0.0,
+            "P4": 0.6596
+          },
+          "confusion_matrix": [
+            [
+              24,
+              7,
+              0,
+              0
+            ],
+            [
+              1,
+              30,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              32
+            ],
+            [
+              0,
+              0,
+              0,
+              31
+            ]
+          ],
+          "class_names": [
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ]
+        },
+        "random_forest_session_vote": {
+          "correct": "3/4",
+          "sessions": {
+            "PRES-OCC-04": {
+              "true": "P1",
+              "pred": "P1",
+              "correct": true,
+              "window_votes": {
+                "P1": 24,
+                "P2": 7,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "LOC-P2-04": {
+              "true": "P2",
+              "pred": "P2",
+              "correct": true,
+              "window_votes": {
+                "P1": 1,
+                "P2": 30,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "LOC-P3-04": {
+              "true": "P3",
+              "pred": "P4",
+              "correct": false,
+              "window_votes": {
+                "P1": 0,
+                "P2": 0,
+                "P3": 0,
+                "P4": 32
+              }
+            },
+            "LOC-P4-02": {
+              "true": "P4",
+              "pred": "P4",
+              "correct": true,
+              "window_votes": {
+                "P1": 0,
+                "P2": 0,
+                "P3": 0,
+                "P4": 31
+              }
+            }
+          }
+        },
+        "cnn": {
+          "n": 125,
+          "accuracy": 0.752,
+          "macro_f1": 0.7353,
+          "per_class_f1": {
+            "P1": 0.76,
+            "P2": 0.8378,
+            "P3": 0.5778,
+            "P4": 0.7654
+          },
+          "confusion_matrix": [
+            [
+              19,
+              12,
+              0,
+              0
+            ],
+            [
+              0,
+              31,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              13,
+              19
+            ],
+            [
+              0,
+              0,
+              0,
+              31
+            ]
+          ],
+          "class_names": [
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ]
+        },
+        "cnn_session_vote": {
+          "correct": "3/4",
+          "sessions": {
+            "PRES-OCC-04": {
+              "true": "P1",
+              "pred": "P1",
+              "correct": true,
+              "window_votes": {
+                "P1": 19,
+                "P2": 12,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "LOC-P2-04": {
+              "true": "P2",
+              "pred": "P2",
+              "correct": true,
+              "window_votes": {
+                "P1": 0,
+                "P2": 31,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "LOC-P3-04": {
+              "true": "P3",
+              "pred": "P4",
+              "correct": false,
+              "window_votes": {
+                "P1": 0,
+                "P2": 0,
+                "P3": 13,
+                "P4": 19
+              }
+            },
+            "LOC-P4-02": {
+              "true": "P4",
+              "pred": "P4",
+              "correct": true,
+              "window_votes": {
+                "P1": 0,
+                "P2": 0,
+                "P3": 0,
+                "P4": 31
+              }
+            }
+          }
+        }
+      },
+      {
+        "fold": 2,
+        "train_sessions": [
+          "PRES-OCC-04",
+          "LOC-P2-04",
+          "LOC-P3-04",
+          "LOC-P4-02"
+        ],
+        "test_sessions": [
+          "PRES-OCC-01",
+          "PRES-OCC-03",
+          "LOC-P2-01",
+          "LOC-P3-02",
+          "LOC-P4-01"
+        ],
+        "centroid": {
+          "n": 155,
+          "accuracy": 0.7742,
+          "macro_f1": 0.7475,
+          "per_class_f1": {
+            "P1": 0.8356,
+            "P2": 0.64,
+            "P3": 0.678,
+            "P4": 0.8364
+          },
+          "confusion_matrix": [
+            [
+              61,
+              1,
+              0,
+              0
+            ],
+            [
+              15,
+              16,
+              0,
+              0
+            ],
+            [
+              8,
+              2,
+              20,
+              1
+            ],
+            [
+              0,
+              0,
+              8,
+              23
+            ]
+          ],
+          "class_names": [
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ]
+        },
+        "random_forest": {
+          "n": 155,
+          "accuracy": 0.8968,
+          "macro_f1": 0.8836,
+          "per_class_f1": {
+            "P1": 0.9394,
+            "P2": 0.8727,
+            "P3": 0.8475,
+            "P4": 0.875
+          },
+          "confusion_matrix": [
+            [
+              62,
+              0,
+              0,
+              0
+            ],
+            [
+              7,
+              24,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              25,
+              5
+            ],
+            [
+              0,
+              0,
+              3,
+              28
+            ]
+          ],
+          "class_names": [
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ]
+        },
+        "random_forest_session_vote": {
+          "correct": "5/5",
+          "sessions": {
+            "PRES-OCC-01": {
+              "true": "P1",
+              "pred": "P1",
+              "correct": true,
+              "window_votes": {
+                "P1": 31,
+                "P2": 0,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "PRES-OCC-03": {
+              "true": "P1",
+              "pred": "P1",
+              "correct": true,
+              "window_votes": {
+                "P1": 31,
+                "P2": 0,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "LOC-P2-01": {
+              "true": "P2",
+              "pred": "P2",
+              "correct": true,
+              "window_votes": {
+                "P1": 7,
+                "P2": 24,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "LOC-P3-02": {
+              "true": "P3",
+              "pred": "P3",
+              "correct": true,
+              "window_votes": {
+                "P1": 1,
+                "P2": 0,
+                "P3": 25,
+                "P4": 5
+              }
+            },
+            "LOC-P4-01": {
+              "true": "P4",
+              "pred": "P4",
+              "correct": true,
+              "window_votes": {
+                "P1": 0,
+                "P2": 0,
+                "P3": 3,
+                "P4": 28
+              }
+            }
+          }
+        },
+        "cnn": {
+          "n": 155,
+          "accuracy": 0.8903,
+          "macro_f1": 0.8754,
+          "per_class_f1": {
+            "P1": 0.9375,
+            "P2": 0.8077,
+            "P3": 0.8358,
+            "P4": 0.9206
+          },
+          "confusion_matrix": [
+            [
+              60,
+              0,
+              2,
+              0
+            ],
+            [
+              6,
+              21,
+              4,
+              0
+            ],
+            [
+              0,
+              0,
+              28,
+              3
+            ],
+            [
+              0,
+              0,
+              2,
+              29
+            ]
+          ],
+          "class_names": [
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ]
+        },
+        "cnn_session_vote": {
+          "correct": "5/5",
+          "sessions": {
+            "PRES-OCC-01": {
+              "true": "P1",
+              "pred": "P1",
+              "correct": true,
+              "window_votes": {
+                "P1": 29,
+                "P2": 0,
+                "P3": 2,
+                "P4": 0
+              }
+            },
+            "PRES-OCC-03": {
+              "true": "P1",
+              "pred": "P1",
+              "correct": true,
+              "window_votes": {
+                "P1": 31,
+                "P2": 0,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "LOC-P2-01": {
+              "true": "P2",
+              "pred": "P2",
+              "correct": true,
+              "window_votes": {
+                "P1": 6,
+                "P2": 21,
+                "P3": 4,
+                "P4": 0
+              }
+            },
+            "LOC-P3-02": {
+              "true": "P3",
+              "pred": "P3",
+              "correct": true,
+              "window_votes": {
+                "P1": 0,
+                "P2": 0,
+                "P3": 28,
+                "P4": 3
+              }
+            },
+            "LOC-P4-01": {
+              "true": "P4",
+              "pred": "P4",
+              "correct": true,
+              "window_votes": {
+                "P1": 0,
+                "P2": 0,
+                "P3": 2,
+                "P4": 29
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "exp_b_joint_5classes": {
+    "classes": [
+      "VACIO",
+      "P1",
+      "P2",
+      "P3",
+      "P4"
+    ],
+    "total_test_windows": 342,
+    "centroid_overall": {
+      "n": 342,
+      "accuracy": 0.7105,
+      "macro_f1": 0.6881,
+      "per_class_f1": {
+        "VACIO": 0.8322,
+        "P1": 0.7303,
+        "P2": 0.7759,
+        "P3": 0.4,
+        "P4": 0.702
+      },
+      "confusion_matrix": [
+        [
+          62,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          20,
+          65,
+          8,
+          0,
+          0
+        ],
+        [
+          5,
+          12,
+          45,
+          0,
+          0
+        ],
+        [
+          0,
+          8,
+          1,
+          18,
+          36
+        ],
+        [
+          0,
+          0,
+          0,
+          9,
+          53
+        ]
+      ],
+      "class_names": [
+        "VACIO",
+        "P1",
+        "P2",
+        "P3",
+        "P4"
+      ]
+    },
+    "random_forest_overall": {
+      "n": 342,
+      "accuracy": 0.8392,
+      "macro_f1": 0.8222,
+      "per_class_f1": {
+        "VACIO": 0.9185,
+        "P1": 0.9333,
+        "P2": 0.9167,
+        "P3": 0.5895,
+        "P4": 0.7532
+      },
+      "confusion_matrix": [
+        [
+          62,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          6,
+          84,
+          3,
+          0,
+          0
+        ],
+        [
+          4,
+          3,
+          55,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          28,
+          34
+        ],
+        [
+          0,
+          0,
+          0,
+          4,
+          58
+        ]
+      ],
+      "class_names": [
+        "VACIO",
+        "P1",
+        "P2",
+        "P3",
+        "P4"
+      ]
+    },
+    "cnn_overall": {
+      "n": 342,
+      "accuracy": 0.883,
+      "macro_f1": 0.8841,
+      "per_class_f1": {
+        "VACIO": 0.8227,
+        "P1": 0.8914,
+        "P2": 0.8983,
+        "P3": 0.9048,
+        "P4": 0.9032
+      },
+      "confusion_matrix": [
+        [
+          58,
+          1,
+          3,
+          0,
+          0
+        ],
+        [
+          15,
+          78,
+          0,
+          0,
+          0
+        ],
+        [
+          6,
+          3,
+          53,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          57,
+          6
+        ],
+        [
+          0,
+          0,
+          0,
+          6,
+          56
+        ]
+      ],
+      "class_names": [
+        "VACIO",
+        "P1",
+        "P2",
+        "P3",
+        "P4"
+      ]
+    },
+    "bootstrap_ci95": {
+      "centroid": {
+        "mean": 0.7105,
+        "ci95_low": 0.6637,
+        "ci95_high": 0.7573,
+        "n_boot": 1000
+      },
+      "random_forest": {
+        "mean": 0.8392,
+        "ci95_low": 0.7982,
+        "ci95_high": 0.8772,
+        "n_boot": 1000
+      },
+      "cnn": {
+        "mean": 0.883,
+        "ci95_low": 0.845,
+        "ci95_high": 0.9152,
+        "n_boot": 1000
+      }
+    },
+    "mcnemar_cnn_vs_rf": {
+      "a_only_correct": 39,
+      "b_only_correct": 24,
+      "discordant": 63,
+      "chi2_cc": 3.1111,
+      "exact_p_value": 0.076926,
+      "significant_alpha_0_05": false
+    },
+    "mcnemar_cnn_vs_centroid": {
+      "a_only_correct": 71,
+      "b_only_correct": 12,
+      "discordant": 83,
+      "chi2_cc": 40.5301,
+      "exact_p_value": 0.0,
+      "significant_alpha_0_05": true
+    },
+    "mcnemar_rf_vs_centroid": {
+      "a_only_correct": 48,
+      "b_only_correct": 4,
+      "discordant": 52,
+      "chi2_cc": 35.5577,
+      "exact_p_value": 0.0,
+      "significant_alpha_0_05": true
+    },
+    "edge_latency_ms": {
+      "cnn": {
+        "n": 342,
+        "p50_ms": 5.0625,
+        "p95_ms": 5.4311,
+        "p99_ms": 5.7661,
+        "max_ms": 41.366,
+        "meets_table_3_14_lt_500ms": true
+      },
+      "random_forest": {
+        "n": 342,
+        "p50_ms": 0.0141,
+        "p95_ms": 0.0197,
+        "p99_ms": 0.025,
+        "max_ms": 0.035,
+        "meets_table_3_14_lt_500ms": true
+      }
+    },
+    "model_footprint_bytes": {
+      "cnn_json_bytes": 14084,
+      "cnn_lt_5mb": true,
+      "rf_json_bytes": 33633,
+      "rf_lt_5mb": true
+    },
+    "folds": [
+      {
+        "fold": 1,
+        "train_sessions": [
+          "PRES-VAC-01",
+          "PRES-OCC-01",
+          "PRES-OCC-03",
+          "LOC-P2-01",
+          "LOC-P3-02",
+          "LOC-P4-01"
+        ],
+        "test_sessions": [
+          "PRES-VAC-03",
+          "PRES-OCC-04",
+          "LOC-P2-04",
+          "LOC-P3-04",
+          "LOC-P4-02"
+        ],
+        "centroid": {
+          "n": 156,
+          "accuracy": 0.6987,
+          "macro_f1": 0.6254,
+          "per_class_f1": {
+            "VACIO": 0.8611,
+            "P1": 0.6809,
+            "P2": 0.9254,
+            "P3": 0.0,
+            "P4": 0.6596
+          },
+          "confusion_matrix": [
+            [
+              31,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              10,
+              16,
+              5,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              31,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              32
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              31
+            ]
+          ],
+          "class_names": [
+            "VACIO",
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ]
+        },
+        "random_forest": {
+          "n": 156,
+          "accuracy": 0.7756,
+          "macro_f1": 0.7125,
+          "per_class_f1": {
+            "VACIO": 1.0,
+            "P1": 0.9492,
+            "P2": 0.9538,
+            "P3": 0.0,
+            "P4": 0.6596
+          },
+          "confusion_matrix": [
+            [
+              31,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              28,
+              3,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              31,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              32
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              31
+            ]
+          ],
+          "class_names": [
+            "VACIO",
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ]
+        },
+        "random_forest_session_vote": {
+          "correct": "4/5",
+          "sessions": {
+            "PRES-VAC-03": {
+              "true": "VACIO",
+              "pred": "VACIO",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 31,
+                "P1": 0,
+                "P2": 0,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "PRES-OCC-04": {
+              "true": "P1",
+              "pred": "P1",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 0,
+                "P1": 28,
+                "P2": 3,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "LOC-P2-04": {
+              "true": "P2",
+              "pred": "P2",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 0,
+                "P1": 0,
+                "P2": 31,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "LOC-P3-04": {
+              "true": "P3",
+              "pred": "P4",
+              "correct": false,
+              "window_votes": {
+                "VACIO": 0,
+                "P1": 0,
+                "P2": 0,
+                "P3": 0,
+                "P4": 32
+              }
+            },
+            "LOC-P4-02": {
+              "true": "P4",
+              "pred": "P4",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 0,
+                "P1": 0,
+                "P2": 0,
+                "P3": 0,
+                "P4": 31
+              }
+            }
+          }
+        },
+        "cnn": {
+          "n": 156,
+          "accuracy": 0.9295,
+          "macro_f1": 0.9292,
+          "per_class_f1": {
+            "VACIO": 0.8889,
+            "P1": 0.931,
+            "P2": 0.9538,
+            "P3": 0.9412,
+            "P4": 0.931
+          },
+          "confusion_matrix": [
+            [
+              28,
+              0,
+              3,
+              0,
+              0
+            ],
+            [
+              4,
+              27,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              31,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              32,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              4,
+              27
+            ]
+          ],
+          "class_names": [
+            "VACIO",
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ]
+        },
+        "cnn_session_vote": {
+          "correct": "5/5",
+          "sessions": {
+            "PRES-VAC-03": {
+              "true": "VACIO",
+              "pred": "VACIO",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 28,
+                "P1": 0,
+                "P2": 3,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "PRES-OCC-04": {
+              "true": "P1",
+              "pred": "P1",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 4,
+                "P1": 27,
+                "P2": 0,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "LOC-P2-04": {
+              "true": "P2",
+              "pred": "P2",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 0,
+                "P1": 0,
+                "P2": 31,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "LOC-P3-04": {
+              "true": "P3",
+              "pred": "P3",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 0,
+                "P1": 0,
+                "P2": 0,
+                "P3": 32,
+                "P4": 0
+              }
+            },
+            "LOC-P4-02": {
+              "true": "P4",
+              "pred": "P4",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 0,
+                "P1": 0,
+                "P2": 0,
+                "P3": 4,
+                "P4": 27
+              }
+            }
+          }
+        }
+      },
+      {
+        "fold": 2,
+        "train_sessions": [
+          "PRES-VAC-03",
+          "PRES-OCC-04",
+          "LOC-P2-04",
+          "LOC-P3-04",
+          "LOC-P4-02"
+        ],
+        "test_sessions": [
+          "PRES-VAC-01",
+          "PRES-OCC-01",
+          "PRES-OCC-03",
+          "LOC-P2-01",
+          "LOC-P3-02",
+          "LOC-P4-01"
+        ],
+        "centroid": {
+          "n": 186,
+          "accuracy": 0.7204,
+          "macro_f1": 0.7035,
+          "per_class_f1": {
+            "VACIO": 0.8052,
+            "P1": 0.7481,
+            "P2": 0.5714,
+            "P3": 0.6207,
+            "P4": 0.7719
+          },
+          "confusion_matrix": [
+            [
+              31,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              10,
+              49,
+              3,
+              0,
+              0
+            ],
+            [
+              5,
+              12,
+              14,
+              0,
+              0
+            ],
+            [
+              0,
+              8,
+              1,
+              18,
+              4
+            ],
+            [
+              0,
+              0,
+              0,
+              9,
+              22
+            ]
+          ],
+          "class_names": [
+            "VACIO",
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ]
+        },
+        "random_forest": {
+          "n": 186,
+          "accuracy": 0.8925,
+          "macro_f1": 0.8873,
+          "per_class_f1": {
+            "VACIO": 0.8493,
+            "P1": 0.9256,
+            "P2": 0.8727,
+            "P3": 0.8889,
+            "P4": 0.9
+          },
+          "confusion_matrix": [
+            [
+              31,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              6,
+              56,
+              0,
+              0,
+              0
+            ],
+            [
+              4,
+              3,
+              24,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              28,
+              2
+            ],
+            [
+              0,
+              0,
+              0,
+              4,
+              27
+            ]
+          ],
+          "class_names": [
+            "VACIO",
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ]
+        },
+        "random_forest_session_vote": {
+          "correct": "6/6",
+          "sessions": {
+            "PRES-VAC-01": {
+              "true": "VACIO",
+              "pred": "VACIO",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 31,
+                "P1": 0,
+                "P2": 0,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "PRES-OCC-01": {
+              "true": "P1",
+              "pred": "P1",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 6,
+                "P1": 25,
+                "P2": 0,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "PRES-OCC-03": {
+              "true": "P1",
+              "pred": "P1",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 0,
+                "P1": 31,
+                "P2": 0,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "LOC-P2-01": {
+              "true": "P2",
+              "pred": "P2",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 4,
+                "P1": 3,
+                "P2": 24,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "LOC-P3-02": {
+              "true": "P3",
+              "pred": "P3",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 1,
+                "P1": 0,
+                "P2": 0,
+                "P3": 28,
+                "P4": 2
+              }
+            },
+            "LOC-P4-01": {
+              "true": "P4",
+              "pred": "P4",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 0,
+                "P1": 0,
+                "P2": 0,
+                "P3": 4,
+                "P4": 27
+              }
+            }
+          }
+        },
+        "cnn": {
+          "n": 186,
+          "accuracy": 0.8441,
+          "macro_f1": 0.8424,
+          "per_class_f1": {
+            "VACIO": 0.7692,
+            "P1": 0.8718,
+            "P2": 0.8302,
+            "P3": 0.8621,
+            "P4": 0.8788
+          },
+          "confusion_matrix": [
+            [
+              30,
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              11,
+              51,
+              0,
+              0,
+              0
+            ],
+            [
+              6,
+              3,
+              22,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              25,
+              6
+            ],
+            [
+              0,
+              0,
+              0,
+              2,
+              29
+            ]
+          ],
+          "class_names": [
+            "VACIO",
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ]
+        },
+        "cnn_session_vote": {
+          "correct": "6/6",
+          "sessions": {
+            "PRES-VAC-01": {
+              "true": "VACIO",
+              "pred": "VACIO",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 30,
+                "P1": 1,
+                "P2": 0,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "PRES-OCC-01": {
+              "true": "P1",
+              "pred": "P1",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 11,
+                "P1": 20,
+                "P2": 0,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "PRES-OCC-03": {
+              "true": "P1",
+              "pred": "P1",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 0,
+                "P1": 31,
+                "P2": 0,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "LOC-P2-01": {
+              "true": "P2",
+              "pred": "P2",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 6,
+                "P1": 3,
+                "P2": 22,
+                "P3": 0,
+                "P4": 0
+              }
+            },
+            "LOC-P3-02": {
+              "true": "P3",
+              "pred": "P3",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 0,
+                "P1": 0,
+                "P2": 0,
+                "P3": 25,
+                "P4": 6
+              }
+            },
+            "LOC-P4-01": {
+              "true": "P4",
+              "pred": "P4",
+              "correct": true,
+              "window_votes": {
+                "VACIO": 0,
+                "P1": 0,
+                "P2": 0,
+                "P3": 2,
+                "P4": 29
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}
