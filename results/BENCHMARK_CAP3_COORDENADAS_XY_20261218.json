@@ -1,0 +1,206 @@
+{
+  "schema": "BENCHMARK_CAP3_COORDENADAS_XY_20261218_V1",
+  "created_utc": "2026-12-19T00:42:05.860332+00:00",
+  "source_db": "/home/alan-monar/tesis-wifi-csi-hibrido/results/local/campana-presencia-p05-r1/entrega_presencia_localizacion_r2/campana_11sesiones_fisica.sqlite3",
+  "source_db_sha256": "b7bdcbcdfd219f8544dae8df0106bbe3df5237a0162d2bb142953b0da9505a70",
+  "leakage_free_session_splits": true,
+  "optional_subcarrier_decoder_enabled": false,
+  "room_dimensions_m": {
+    "width_x": 3.8,
+    "length_y": 4.5
+  },
+  "zone_coordinates_m": {
+    "P1": {
+      "x_m": 2.85,
+      "y_m": 2.45
+    },
+    "P2": {
+      "x_m": 2.45,
+      "y_m": 1.35
+    },
+    "P3": {
+      "x_m": 2.2,
+      "y_m": 3.85
+    },
+    "P4": {
+      "x_m": 1.15,
+      "y_m": 2.25
+    }
+  },
+  "coordinate_provenance_note": "Coordenadas nominales (x, y) de centros de zona P1-P4 derivadas a escala del plano amoblado real (3,80 x 4,50 m, origen esquina superior izquierda NO). Pendiente medicion con cinta metrica para validacion subdecimetrica de puntos intermedios.",
+  "table_3_14_criterion_median_m": 1.5,
+  "cnn_multitask_direct_xy_head": {
+    "n_windows": 280,
+    "median_error_m": 0.1005,
+    "mean_error_m": 0.3013,
+    "rmse_m": 0.6103,
+    "p90_error_m": 0.9956,
+    "p95_error_m": 1.9038,
+    "bootstrap_ci95_median": {
+      "median_m": 0.1005,
+      "ci95_low_m": 0.0752,
+      "ci95_high_m": 0.1276,
+      "n_boot": 1000
+    },
+    "meets_table_3_14_median_le_1_5m": true,
+    "per_zone": {
+      "P1": {
+        "n": 93,
+        "median_m": 0.1248,
+        "mean_m": 0.2946,
+        "p90_m": 0.9936
+      },
+      "P2": {
+        "n": 62,
+        "median_m": 0.0672,
+        "mean_m": 0.3375,
+        "p90_m": 0.9916
+      },
+      "P3": {
+        "n": 63,
+        "median_m": 0.2181,
+        "mean_m": 0.4831,
+        "p90_m": 1.9143
+      },
+      "P4": {
+        "n": 62,
+        "median_m": 0.0254,
+        "mean_m": 0.0905,
+        "p90_m": 0.0643
+      }
+    }
+  },
+  "cnn_probability_expected_xy": {
+    "n_windows": 280,
+    "median_error_m": 0.001,
+    "mean_error_m": 0.1907,
+    "rmse_m": 0.5269,
+    "p90_error_m": 0.8449,
+    "p95_error_m": 1.3872,
+    "bootstrap_ci95_median": {
+      "median_m": 0.001,
+      "ci95_low_m": 0.0007,
+      "ci95_high_m": 0.0019,
+      "n_boot": 1000
+    },
+    "meets_table_3_14_median_le_1_5m": true,
+    "per_zone": {
+      "P1": {
+        "n": 93,
+        "median_m": 0.001,
+        "mean_m": 0.1449,
+        "p90_m": 0.5949
+      },
+      "P2": {
+        "n": 62,
+        "median_m": 0.0009,
+        "mean_m": 0.2821,
+        "p90_m": 1.1699
+      },
+      "P3": {
+        "n": 63,
+        "median_m": 0.0133,
+        "mean_m": 0.2617,
+        "p90_m": 1.0635
+      },
+      "P4": {
+        "n": 62,
+        "median_m": 0.0009,
+        "mean_m": 0.0958,
+        "p90_m": 0.0615
+      }
+    }
+  },
+  "baseline_centroid_xy": {
+    "n_windows": 280,
+    "median_error_m": 0.0,
+    "mean_error_m": 0.4551,
+    "rmse_m": 0.8841,
+    "p90_error_m": 1.9138,
+    "p95_error_m": 1.9138,
+    "bootstrap_ci95_median": {
+      "median_m": 0.0,
+      "ci95_low_m": 0.0,
+      "ci95_high_m": 0.0,
+      "n_boot": 1000
+    },
+    "meets_table_3_14_median_le_1_5m": true,
+    "per_zone": {
+      "P1": {
+        "n": 93,
+        "median_m": 0.0,
+        "mean_m": 0.151,
+        "p90_m": 1.1705
+      },
+      "P2": {
+        "n": 62,
+        "median_m": 0.0,
+        "mean_m": 0.2832,
+        "p90_m": 1.1705
+      },
+      "P3": {
+        "n": 63,
+        "median_m": 1.9138,
+        "mean_m": 1.2782,
+        "p90_m": 1.9138
+      },
+      "P4": {
+        "n": 62,
+        "median_m": 0.0,
+        "mean_m": 0.2469,
+        "p90_m": 1.9138
+      }
+    }
+  },
+  "inference_latency_ms": {
+    "n": 280,
+    "p50_ms": 6.467,
+    "p95_ms": 8.621,
+    "p99_ms": 12.326,
+    "meets_table_3_14_lt_500ms": true
+  },
+  "folds": [
+    {
+      "fold": 1,
+      "train_sessions": [
+        "PRES-OCC-01",
+        "PRES-OCC-03",
+        "LOC-P2-01",
+        "LOC-P3-02",
+        "LOC-P4-01"
+      ],
+      "test_sessions": [
+        "PRES-OCC-04",
+        "LOC-P2-04",
+        "LOC-P3-04",
+        "LOC-P4-02"
+      ],
+      "train_loss_start": 2.1211,
+      "train_loss_end": 0.07919,
+      "direct_xy_head_median_m": 0.0547,
+      "prob_expected_xy_median_m": 0.0039,
+      "centroid_baseline_median_m": 0.0
+    },
+    {
+      "fold": 2,
+      "train_sessions": [
+        "PRES-OCC-04",
+        "LOC-P2-04",
+        "LOC-P3-04",
+        "LOC-P4-02"
+      ],
+      "test_sessions": [
+        "PRES-OCC-01",
+        "PRES-OCC-03",
+        "LOC-P2-01",
+        "LOC-P3-02",
+        "LOC-P4-01"
+      ],
+      "train_loss_start": 2.2352,
+      "train_loss_end": 0.00384,
+      "direct_xy_head_median_m": 0.187,
+      "prob_expected_xy_median_m": 0.0002,
+      "centroid_baseline_median_m": 0.0
+    }
+  ]
+}

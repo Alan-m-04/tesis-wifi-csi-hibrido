@@ -1,0 +1,2429 @@
+#!/usr/bin/env python3
+"""Real-time WiFi-CSI Dual-RX -> TrainableCNN -> Mosquitto MQTT -> SQLite -> Live Heatmap (SSE).
+
+Supports two live streaming input sources over the EXACT same TCSI v1 binary
+decoder, window assembler, TrainableCNN inference engine, Table 3-13 MQTT
+publisher, anonymous SQLite aggregate store, and SSE real-time web UI:
+
+  1) --source uart   : Live dual ESP32-S3 RX-01 (5C93199744) + RX-02 (5C93200689)
+                       at 921600 8N1 CLOCAL with ZERO RTS/DTR reset pulses.
+  2) --source replay : Real-time replay of the 11 strictly admitted physical
+                       TCSI v1 sessions from SQLite (for hardware-free testing
+                       and live defense backup).
+
+Privacy-by-Design: exports and stores ONLY anonymized spatial aggregates
+(zero raw CSI exposed via API/MQTT/live-DB, zero video/audio, zero PII).
+Optional subcarrier decoder remains OFF (raw int8 byte-pairs only).
+"""
+import argparse
+import base64
+import collections
+import datetime
+import fcntl
+import glob
+import hashlib
+import hmac
+import http.server
+import json
+import math
+import os
+import queue
+import re
+import select
+import shutil
+import signal
+import sqlite3
+import statistics
+import struct
+import subprocess
+import sys
+import termios
+import threading
+import time
+import urllib.parse
+import zlib
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+DEFAULT_ARTIFACT = REPO / 'results/modelo_cnn_5clases_fisico_20261218.json'
+DEFAULT_CALIBRATED_ARTIFACT = REPO / 'results/local/modelo_cnn_calibrado_vivo.json'
+DEFAULT_REPLAY_DB = REPO / 'results/local/campana-presencia-p05-r1/entrega_presencia_localizacion_r2/campana_11sesiones_fisica.sqlite3'
+DEFAULT_LIVE_DB = REPO / 'results/local/live_oe3_aggregates.sqlite3'
+DEFAULT_PLAN = REPO / 'results/figuras_hito_fisico_20261215/plano_habitacion_amoblado_20261215.png'
+
+# Hardware contract (frozen ESP-IDF v5.4 dual-RX setup)
+DEFAULT_SERIALS = {'RX-01': '5C93199744', 'RX-02': '5C93200689'}
+DEFAULT_NODE_IDS = {'RX-01': 1, 'RX-02': 2}
+DEFAULT_FILTER_MAC = '10:20:ba:70:ca:65'
+UART_BAUD = 921600
+
+# TCSI v1 binary wire format (exact parity with mesh_csi_wire.py)
+TCSI_HEADER = struct.Struct('<4sBBBBIHH')
+TCSI_META = struct.Struct('<19q')
+TCSI_META_NAMES = (
+    'rssi', 'rate', 'sig_mode', 'mcs', 'bandwidth', 'smoothing',
+    'not_sounding', 'aggregation', 'stbc', 'fec_coding', 'sgi',
+    'noise_floor', 'ampdu_cnt', 'channel', 'secondary_channel',
+    'local_timestamp', 'ant', 'sig_len', 'rx_state',
+)
+TCSI_MAX_PAYLOAD = 186 + 1024
+
+FORBIDDEN_PII_KEYS = frozenset({
+    'nombre', 'name', 'cedula', 'dni', 'telefono', 'phone', 'email',
+    'client_mac', 'mac_cliente', 'source_mac', 'node_mac', 'parent_mac',
+    'image', 'video', 'audio', 'face', 'rostro', 'raw_csi', 'csi_bytes',
+})
+
+ZONE_META = {
+    'P1': {'label': 'P1 · Escritorio (Este)', 'short': 'Escritorio', 'observed': True, 'box_pct': [66, 44, 24, 30], 'center_pct': [78, 59], 'xy_m': [2.85, 2.45]},
+    'P2': {'label': 'P2 · Lado Cama / TX-RX1 (NE)', 'short': 'Lado Cama', 'observed': True, 'box_pct': [52, 16, 26, 26], 'center_pct': [65, 29], 'xy_m': [2.45, 1.35]},
+    'P3': {'label': 'P3 · Sofá (Sur)', 'short': 'Sofá', 'observed': True, 'box_pct': [34, 74, 44, 18], 'center_pct': [56, 83], 'xy_m': [2.20, 3.85]},
+    'P4': {'label': 'P4 · Mesa Plástico (Oeste)', 'short': 'Mesa Oeste', 'observed': True, 'box_pct': [10, 34, 26, 28], 'center_pct': [23, 48], 'xy_m': [1.15, 2.25]},
+    'Z_NO_OBS': {'label': 'Zona sin observación (NO)', 'short': 'Sin obs.', 'observed': False, 'box_pct': [10, 14, 22, 18], 'center_pct': [21, 23], 'xy_m': None},
+}
+
+SESSION_ZONE_MAP = {
+    'PRES-VAC-01': 'VACIO', 'PRES-VAC-03': 'VACIO',
+    'PRES-OCC-01': 'P1',    'PRES-OCC-03': 'P1',    'PRES-OCC-04': 'P1',
+    'LOC-P2-01':   'P2',    'LOC-P2-04':   'P2',
+    'LOC-P3-02':   'P3',    'LOC-P3-04':   'P3',
+    'LOC-P4-01':   'P4',    'LOC-P4-02':   'P4',
+}
+
+TOUR_ORDER = ['PRES-VAC-01', 'PRES-OCC-01', 'LOC-P2-01', 'LOC-P3-04', 'LOC-P4-01', 'PRES-VAC-03', 'PRES-OCC-04', 'LOC-P2-04', 'LOC-P3-02', 'LOC-P4-02']
+
+
+def now_utc_iso() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+def check_zero_pii(obj) -> list:
+    found = []
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k.lower() in FORBIDDEN_PII_KEYS:
+                found.append(k)
+            found.extend(check_zero_pii(v))
+    elif isinstance(obj, list):
+        for item in obj:
+            found.extend(check_zero_pii(item))
+    return found
+
+
+# ---------------------------------------------------------------------------
+# 1. TCSI v1 binary wire decoder & incremental framer
+# ---------------------------------------------------------------------------
+def decode_tcsi_frame(frame: bytes) -> dict:
+    if not isinstance(frame, (bytes, bytearray)) or len(frame) < 20:
+        raise ValueError('truncated frame')
+    magic, version, kind, node, flags, seq, length, reserved = TCSI_HEADER.unpack_from(frame)
+    if magic != b'TCSI' or version != 1 or kind not in (1, 2) or node > 2 or flags or reserved:
+        raise ValueError('unsupported header')
+    if length > TCSI_MAX_PAYLOAD or len(frame) != 20 + length:
+        raise ValueError('frame length mismatch')
+    if zlib.crc32(frame[:-4]) != struct.unpack_from('<I', frame, len(frame) - 4)[0]:
+        raise ValueError('CRC mismatch')
+    payload = frame[16:-4]
+    res = {
+        'node_id': node,
+        'frame_seq': seq,
+        'kind': 'csi' if kind == 1 else 'event',
+    }
+    if kind == 2:
+        if not 1 <= length <= 256 or any(c < 32 or c > 126 for c in payload):
+            raise ValueError('invalid event payload')
+        res['event'] = payload.decode('ascii')
+        return res
+    if length < 188:
+        raise ValueError('truncated CSI payload')
+    csi_len = struct.unpack_from('<H', payload, 183)[0]
+    if not 2 <= csi_len <= 1024 or csi_len % 2 or length != 186 + csi_len or payload[185] > 1:
+        raise ValueError('invalid CSI size or flags')
+    callback, drops, epoch = struct.unpack_from('<III', payload)
+    res.update(
+        callback_id=callback,
+        queue_drops=drops,
+        topology_epoch=epoch,
+        layer=payload[12],
+        first_word_invalid=bool(payload[185]),
+        csi_bytes=bytes(payload[186:]),
+        len=csi_len,
+    )
+    for name, off in (('source_mac', 13), ('node_mac', 19), ('parent_mac', 25)):
+        res[name] = payload[off:off + 6].hex(':')
+    res.update(zip(TCSI_META_NAMES, TCSI_META.unpack_from(payload, 31)))
+    return res
+
+
+def is_good_ht256_csi(d: dict, expected_node: int, filter_mac: str = DEFAULT_FILTER_MAC, *, allow_nonzero_drops: bool = True) -> bool:
+    if d.get('kind') != 'csi':
+        return False
+    if d['node_id'] != expected_node:
+        return False
+    if not (d['channel'] == 11 and d['bandwidth'] == 0 and d['secondary_channel'] == 0 and d['stbc'] == 0):
+        return False
+    if not (d['len'] == 256 and d['sig_mode'] == 1):
+        return False
+    if not (0 <= d['mcs'] <= 7 and d['sgi'] in (0, 1)):
+        return False
+    if d['rx_state'] != 0 or d['first_word_invalid'] or (not allow_nonzero_drops and d['queue_drops'] != 0):
+        return False
+    if d['layer'] != 2:
+        return False
+    if filter_mac and (d['source_mac'] != filter_mac or d['parent_mac'] != filter_mac):
+        return False
+    return True
+
+
+class IncrementalTCSIFramer:
+    """Resynchronizing bounded framer for live UART or raw TCSI binary streams."""
+
+    def __init__(self, max_buffer: int = 32768):
+        self.buf = bytearray()
+        self.max_buffer = max_buffer
+        self.crc_errors = 0
+        self.residue_bytes = 0
+
+    def feed(self, chunk: bytes) -> list:
+        if not chunk:
+            return []
+        self.buf.extend(chunk)
+        if len(self.buf) > self.max_buffer:
+            drop = len(self.buf) - self.max_buffer
+            del self.buf[:drop]
+            self.residue_bytes += drop
+        out = []
+        while self.buf:
+            pos = self.buf.find(b'TCSI')
+            if pos < 0:
+                keep = min(3, len(self.buf))
+                drop = len(self.buf) - keep
+                if drop:
+                    del self.buf[:drop]
+                    self.residue_bytes += drop
+                break
+            if pos > 0:
+                del self.buf[:pos]
+                self.residue_bytes += pos
+            if len(self.buf) < 16:
+                break
+            _, v, k, node, flags, _, length, reserved = TCSI_HEADER.unpack_from(self.buf)
+            if v != 1 or k not in (1, 2) or node > 2 or flags or reserved or length > TCSI_MAX_PAYLOAD:
+                del self.buf[:1]
+                self.residue_bytes += 1
+                continue
+            total = 20 + length
+            if len(self.buf) < total:
+                break
+            raw = bytes(self.buf[:total])
+            try:
+                out.append(decode_tcsi_frame(raw))
+                del self.buf[:total]
+            except ValueError:
+                self.crc_errors += 1
+                del self.buf[:1]
+        return out
+
+
+# ---------------------------------------------------------------------------
+# 2. Raw int8 feature extraction + standalone TrainableCNN inference engine
+# ---------------------------------------------------------------------------
+def extract_raw_pairs(csi_bytes: bytes, rssi_dbm: int, dt_us: int, n_pairs: int = 8, max_gap_us: int = 200000):
+    total_pairs = len(csi_bytes) // 2
+    step = total_pairs / n_pairs
+    rssi_n = max(0.0, min(1.0, (rssi_dbm + 100.0) / 100.0))
+    dt_n = max(0.0, min(1.0, dt_us / float(max_gap_us)))
+    row = []
+    amps = []
+    for p in range(n_pairs):
+        idx = int(p * step) * 2
+        im, re_val = struct.unpack_from('<bb', csi_bytes, idx)
+        re_n = max(-1.0, min(1.0, re_val / 128.0))
+        im_n = max(-1.0, min(1.0, im / 128.0))
+        amp = math.hypot(re_n, im_n) / math.sqrt(2.0)
+        amps.append(amp)
+        row.append([re_n, im_n, min(1.0, amp), rssi_n, dt_n, 1.0])
+    return row, (sum(amps) / len(amps))
+
+
+def _partial_conv_forward(x, mask, weight, bias):
+    times, pairs, outputs = len(x), len(x[0]), len(bias)
+    result = [[[0.0] * outputs for _ in range(pairs)] for _ in range(times)]
+    for t in range(times):
+        for p in range(pairs):
+            if not mask[t][p]:
+                continue
+            sup = [(k, t + k - 1) for k in range(3) if 0 <= t + k - 1 < times and mask[t + k - 1][p]]
+            scale = 3.0 / len(sup)
+            for o in range(outputs):
+                wo = weight[o]
+                val = 0.0
+                for k, tt in sup:
+                    wk = wo[k]
+                    xtt = x[tt][p]
+                    for c in range(len(wk)):
+                        val += wk[c] * xtt[c]
+                z = val * scale + bias[o]
+                result[t][p][o] = z if z > 0.0 else 0.0
+    return result
+
+
+def _dense_forward(x, weights, bias):
+    return [sum(w * v for w, v in zip(row, x)) + b for row, b in zip(weights, bias)]
+
+
+class LiveCNNModel:
+    """Standalone exact-parity forward engine for exported TrainableCNN artifacts."""
+
+    def __init__(self, artifact: dict):
+        if artifact.get('schema') != 'tesis-cnn-live-artifact-v1':
+            raise ValueError(f'Unsupported artifact schema: {artifact.get("schema")}')
+        self.artifact = artifact
+        self.class_names = list(artifact['class_names'])
+        cfg = artifact['config']
+        self.frames = int(cfg['frames'])
+        self.pairs = int(cfg['pairs'])
+        self.receivers = int(cfg['receivers'])
+        self.max_people = int(cfg['max_people'])
+        self.hidden1 = int(cfg['hidden1'])
+        self.hidden2 = int(cfg['hidden2'])
+        self.max_gap_us = int(cfg['max_gap_us'])
+        norm = artifact['normalization']
+        self.means = [float(v) for v in norm['means']]
+        self.stds = [float(v) for v in norm['stds']]
+        self.clip_min = float(norm.get('clip_min', -5.0))
+        self.clip_max = float(norm.get('clip_max', 5.0))
+        self.weights = artifact['weights']
+        self.weights_sha256 = artifact.get('weights_sha256', '')
+        self.parameters = int(artifact.get('parameters', 0))
+
+    @classmethod
+    def from_file(cls, path: Path) -> 'LiveCNNModel':
+        return cls(json.loads(Path(path).read_text(encoding='utf-8')))
+
+    def _normalize_x(self, x_raw):
+        lo, hi = self.clip_min, self.clip_max
+        means, stds = self.means, self.stds
+        return [
+            [
+                [max(lo, min(hi, (cell[c] - means[c]) / stds[c])) for c in range(5)] + [cell[5]]
+                for cell in row
+            ]
+            for row in x_raw
+        ]
+
+    def _encode_receiver(self, x_norm, mask, present: bool, partial: bool = False):
+        if not present:
+            return None
+        positions = [(t, p) for t in range(self.frames) for p in range(self.pairs) if mask[t][p]]
+        if not positions:
+            return None
+        w = self.weights
+        h = _partial_conv_forward(x_norm, mask, w['conv1'], w['bias1'])
+        h = _partial_conv_forward(h, mask, w['conv2'], w['bias2'])
+        n_pos = len(positions)
+        pooled = [sum(h[t][p][c] for t, p in positions) / n_pos for c in range(self.hidden2)]
+        return pooled + [
+            n_pos / (self.frames * self.pairs),
+            float(partial),
+            len({t for t, _ in positions}) / self.frames,
+        ]
+
+    def predict_window(self, receivers_raw: list) -> dict:
+        """receivers_raw: list of dicts {'x': [T][P][6], 'mask': [T][P], 'present': bool}."""
+        t0_ns = time.perf_counter_ns()
+        encoded = []
+        for r in receivers_raw:
+            if not r.get('present'):
+                continue
+            xn = self._normalize_x(r['x'])
+            enc = self._encode_receiver(xn, r['mask'], True, bool(r.get('partial', False)))
+            if enc is not None:
+                encoded.append(enc)
+
+        if not encoded:
+            return {
+                'status': 'abstain_no_observations',
+                'active_receivers': 0,
+                'pred_index': None,
+                'pred_class': None,
+                'confidence': 0.0,
+                'class_probs': {c: 0.0 for c in self.class_names},
+                'latency_ms': round((time.perf_counter_ns() - t0_ns) / 1e6, 3),
+            }
+
+        fused = [sum(e[i] for e in encoded) / len(encoded) for i in range(self.hidden2 + 3)]
+        fused.append(len(encoded) / self.receivers)
+        hidden = [max(0.0, v) for v in _dense_forward(fused, self.weights['fusion'], self.weights['fusion_bias'])]
+        logits = _dense_forward(hidden, self.weights['count'], self.weights['count_bias'])
+        m = max(logits)
+        exps = [math.exp(v - m) for v in logits]
+        s = sum(exps)
+        probs_all = [v / s for v in exps]
+
+        k = len(self.class_names)
+        # Class probabilities across the 5 trained physical classes (VACIO, P1..P4)
+        cls_probs = probs_all[:k]
+        pred_idx = max(range(k), key=lambda i: cls_probs[i])
+        latency_ms = (time.perf_counter_ns() - t0_ns) / 1e6
+        return {
+            'status': 'ok',
+            'active_receivers': len(encoded),
+            'pred_index': pred_idx,
+            'pred_class': self.class_names[pred_idx],
+            'confidence': round(cls_probs[pred_idx], 4),
+            'class_probs': {self.class_names[i]: round(cls_probs[i], 4) for i in range(k)},
+            'overflow_prob': round(probs_all[k], 4) if len(probs_all) > k else 0.0,
+            'latency_ms': round(latency_ms, 3),
+        }
+
+
+class TemporalSmoother:
+    """EMA + sliding-window majority smoother to prevent live heatmap flicker."""
+
+    def __init__(self, class_names: list, window_size: int = 5, alpha: float = 0.45):
+        self.class_names = list(class_names)
+        self.window_size = max(1, int(window_size))
+        self.alpha = float(alpha)
+        self.ema = None
+        self.recent_preds = collections.deque(maxlen=self.window_size)
+
+    def reset(self):
+        self.ema = None
+        self.recent_preds.clear()
+
+    def update(self, class_probs: dict) -> dict:
+        if self.ema is None:
+            self.ema = {c: float(class_probs.get(c, 0.0)) for c in self.class_names}
+        else:
+            a = self.alpha
+            for c in self.class_names:
+                self.ema[c] = a * float(class_probs.get(c, 0.0)) + (1.0 - a) * self.ema[c]
+        total = sum(self.ema.values()) or 1.0
+        norm_ema = {c: round(self.ema[c] / total, 4) for c in self.class_names}
+        ema_top = max(self.class_names, key=lambda c: norm_ema[c])
+        self.recent_preds.append(ema_top)
+        counts = collections.Counter(self.recent_preds)
+        stable_cls = max(counts.keys(), key=lambda c: (counts[c], norm_ema[c]))
+        return {
+            'smoothed_class': stable_cls,
+            'smoothed_confidence': norm_ema[stable_cls],
+            'smoothed_probs': norm_ema,
+            'window_votes': dict(counts),
+        }
+
+
+# ---------------------------------------------------------------------------
+# 3. Anonymous SQLite Live Aggregates Store (WAL mode, 0 PII)
+# ---------------------------------------------------------------------------
+class LiveSQLiteStore:
+    def __init__(self, db_path: Path):
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+        self.conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
+        self.conn.row_factory = sqlite3.Row
+        with self._lock:
+            self.conn.execute('PRAGMA journal_mode=WAL')
+            self.conn.execute('PRAGMA synchronous=NORMAL')
+            self.conn.execute("""
+                CREATE TABLE IF NOT EXISTS live_inferences (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ts_utc TEXT NOT NULL,
+                    source_mode TEXT NOT NULL,
+                    system_state TEXT NOT NULL,
+                    raw_class TEXT,
+                    smoothed_class TEXT,
+                    presence INTEGER,
+                    confidence REAL,
+                    probs_json TEXT NOT NULL,
+                    latency_ms REAL,
+                    active_receivers INTEGER NOT NULL,
+                    degraded_single_rx INTEGER NOT NULL,
+                    rx1_rate_hz REAL,
+                    rx2_rate_hz REAL,
+                    rx1_rssi_dbm REAL,
+                    rx2_rssi_dbm REAL,
+                    replay_session_id TEXT,
+                    replay_true_zone TEXT,
+                    pii_fields_detected INTEGER NOT NULL DEFAULT 0
+                )
+            """)
+            self.conn.commit()
+        self.rows_written = 0
+
+    def record(self, snap: dict):
+        if check_zero_pii(snap):
+            raise ValueError('Refusing to persist snapshot containing forbidden PII keys')
+        rx1 = snap['receivers']['RX-01']
+        rx2 = snap['receivers']['RX-02']
+        inf = snap['inference']
+        rep = snap.get('replay') or {}
+        with self._lock:
+            self.conn.execute("""
+                INSERT INTO live_inferences (
+                    ts_utc, source_mode, system_state, raw_class, smoothed_class,
+                    presence, confidence, probs_json, latency_ms, active_receivers,
+                    degraded_single_rx, rx1_rate_hz, rx2_rate_hz, rx1_rssi_dbm,
+                    rx2_rssi_dbm, replay_session_id, replay_true_zone, pii_fields_detected
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+            """, (
+                snap['timestamp_utc'],
+                snap['source_mode'],
+                snap['system_state'],
+                inf.get('raw_class'),
+                inf.get('smoothed_class'),
+                inf.get('presence'),
+                inf.get('smoothed_confidence'),
+                json.dumps(inf.get('smoothed_probs') or {}, ensure_ascii=False),
+                inf.get('latency_ms'),
+                inf.get('active_receivers', 0),
+                1 if snap.get('degraded_single_rx') else 0,
+                rx1.get('rate_hz'),
+                rx2.get('rate_hz'),
+                rx1.get('rssi_median_dbm'),
+                rx2.get('rssi_median_dbm'),
+                rep.get('session_id'),
+                rep.get('true_zone'),
+            ))
+            self.conn.commit()
+            self.rows_written += 1
+
+    def get_history(self, limit: int = 60) -> list:
+        limit = max(1, min(500, int(limit)))
+        with self._lock:
+            rows = self.conn.execute(
+                'SELECT * FROM live_inferences ORDER BY id DESC LIMIT ?', (limit,)
+            ).fetchall()
+        out = []
+        for r in reversed(rows):
+            d = dict(r)
+            d['probs'] = json.loads(d.pop('probs_json'))
+            out.append(d)
+        return out
+
+    def close(self):
+        with self._lock:
+            self.conn.close()
+
+
+# ---------------------------------------------------------------------------
+# 4. Table 3-13 Live MQTT Publisher (non-blocking background thread, 0 PII)
+# ---------------------------------------------------------------------------
+def build_live_mqtt_messages(snap: dict, local_id: str = 'piloto_riobamba') -> list:
+    ts = snap['timestamp_utc']
+    inf = snap['inference']
+    s_probs = inf.get('smoothed_probs') or {}
+    obs_mask = {z: meta['observed'] for z, meta in ZONE_META.items()}
+    zone_vec = {
+        z: (round(float(s_probs.get(z, 0.0)), 4) if meta['observed'] else None)
+        for z, meta in ZONE_META.items()
+    }
+    presence = inf.get('presence')
+    smoothed_cls = inf.get('smoothed_class')
+    if presence is None:
+        nivel = 'sin_observacion'
+    elif presence == 0:
+        nivel = 'vacio_0p'
+    else:
+        nivel = 'ocupado_1p_piloto'
+
+    rx1 = snap['receivers']['RX-01']
+    rx2 = snap['receivers']['RX-02']
+
+    msgs = [
+        {
+            'topic': f'mipyme/{local_id}/ocupacion/nivel',
+            'qos': 1,
+            'payload': {
+                'timestamp_utc': ts,
+                'timezone': 'America/Guayaquil',
+                'modo_fuente': snap['source_mode'],
+                'estado_sistema': snap['system_state'],
+                'nivel_estimado': nivel,
+                'presencia_detectada': presence,
+                'zona_activa': smoothed_cls if presence == 1 else None,
+                'confianza_suavizada': inf.get('smoothed_confidence'),
+                'n_personas_rango_validado': [0, 1],
+            },
+        },
+        {
+            'topic': f'mipyme/{local_id}/ocupacion/zonas',
+            'qos': 1,
+            'payload': {
+                'timestamp_utc': ts,
+                'vector_ocupacion_zonas': zone_vec,
+                'mascara_zonas_observadas': obs_mask,
+                'probabilidad_vacio': round(float(s_probs.get('VACIO', 0.0)), 4) if s_probs else None,
+                'coordenada_estimada_m': (
+                    {'x_m': inf['estimated_xy_m']['x_m'], 'y_m': inf['estimated_xy_m']['y_m']}
+                    if inf.get('estimated_xy_m') else None
+                ),
+                'unidad': 'probabilidad_suavizada_0_a_1',
+            },
+        },
+        {
+            'topic': f'mipyme/{local_id}/agregado/vivo',
+            'qos': 1,
+            'payload': {
+                'timestamp_utc': ts,
+                'periodo': 'ventana_deslizante_T16',
+                'zona_estable': smoothed_cls,
+                'confianza': inf.get('smoothed_confidence'),
+                'latencia_inferencia_ms': inf.get('latency_ms'),
+                'ventanas_procesadas': snap.get('inferences_total', 0),
+                'degradado_un_rx': bool(snap.get('degraded_single_rx', False)),
+            },
+        },
+        {
+            'topic': f'mipyme/{local_id}/sistema/estado',
+            'qos': 0,
+            'payload': {
+                'timestamp_utc': ts,
+                'estado_sistema': snap['system_state'],
+                'rx1_estado': rx1.get('status'),
+                'rx1_tasa_hz': rx1.get('rate_hz'),
+                'rx1_p95_ms': rx1.get('p95_ms'),
+                'rx1_queue_drops': rx1.get('queue_drops'),
+                'rx2_estado': rx2.get('status'),
+                'rx2_tasa_hz': rx2.get('rate_hz'),
+                'rx2_p95_ms': rx2.get('p95_ms'),
+                'rx2_queue_drops': rx2.get('queue_drops'),
+                'pii_fields_detected': 0,
+            },
+        },
+    ]
+    for m in msgs:
+        leaks = check_zero_pii(m['payload'])
+        if leaks:
+            raise ValueError(f'PII leak in MQTT topic {m["topic"]}: {leaks}')
+    return msgs
+
+
+class AsyncMQTTPublisher:
+    def __init__(self, *, enabled: bool = True, host: str = '127.0.0.1', port: int = 1883, local_id: str = 'piloto_riobamba', min_interval_s: float = 1.0):
+        self.enabled = enabled
+        self.host = host
+        self.port = int(port)
+        self.local_id = local_id
+        self.min_interval_s = max(0.2, float(min_interval_s))
+        self.pub_bin = shutil.which('mosquitto_pub')
+        self._lock = threading.Lock()
+        self._pending = None
+        self._ev = threading.Event()
+        self._stop = threading.Event()
+        self._last_pub_mono = 0.0
+        self.published_batches = 0
+        self.failed_batches = 0
+        self.last_publish_utc = None
+        self.last_error = None
+        self.last_messages = []
+        self._thread = threading.Thread(target=self._worker, name='mqtt-pub', daemon=True)
+        self._thread.start()
+
+    def submit(self, snap: dict, force: bool = False):
+        msgs = build_live_mqtt_messages(snap, self.local_id)
+        with self._lock:
+            self.last_messages = msgs
+        if not self.enabled or not self.pub_bin:
+            return
+        now_m = time.monotonic()
+        if not force and (now_m - self._last_pub_mono) < self.min_interval_s:
+            return
+        with self._lock:
+            self._pending = msgs
+        self._ev.set()
+
+    def _worker(self):
+        while not self._stop.is_set():
+            self._ev.wait(timeout=0.5)
+            self._ev.clear()
+            with self._lock:
+                msgs = self._pending
+                self._pending = None
+            if not msgs or not self.enabled or not self.pub_bin:
+                continue
+            ok = True
+            err = None
+            for m in msgs:
+                try:
+                    proc = subprocess.run(
+                        [
+                            self.pub_bin, '-h', self.host, '-p', str(self.port),
+                            '-q', str(m['qos']), '-t', m['topic'],
+                            '-m', json.dumps(m['payload'], ensure_ascii=False),
+                        ],
+                        capture_output=True, text=True, timeout=3,
+                    )
+                    if proc.returncode != 0:
+                        ok = False
+                        err = proc.stderr.strip() or f'rc={proc.returncode}'
+                except Exception as exc:
+                    ok = False
+                    err = str(exc)
+            with self._lock:
+                self._last_pub_mono = time.monotonic()
+                if ok:
+                    self.published_batches += 1
+                    self.last_publish_utc = now_utc_iso()
+                    self.last_error = None
+                else:
+                    self.failed_batches += 1
+                    self.last_error = err
+
+    def stats(self) -> dict:
+        with self._lock:
+            return {
+                'enabled': self.enabled and bool(self.pub_bin),
+                'broker': f'{self.host}:{self.port}',
+                'published_batches': self.published_batches,
+                'failed_batches': self.failed_batches,
+                'last_publish_utc': self.last_publish_utc,
+                'last_error': self.last_error,
+                'topics_count': len(self.last_messages),
+            }
+
+    def get_last_messages(self) -> list:
+        with self._lock:
+            return list(self.last_messages)
+
+    def stop(self):
+        self._stop.set()
+        self._ev.set()
+        self._thread.join(timeout=2.0)
+
+
+# ---------------------------------------------------------------------------
+# 5. Dual-RX Window Assembler & Live State Hub (with SSE broadcast)
+# ---------------------------------------------------------------------------
+class ReceiverBuffer:
+    def __init__(self, rx_id: str, frames_req: int = 16, n_pairs: int = 8, max_gap_us: int = 200000):
+        self.rx_id = rx_id
+        self.frames_req = frames_req
+        self.n_pairs = n_pairs
+        self.max_gap_us = max_gap_us
+        self.features = collections.deque(maxlen=max(64, frames_req * 4))
+        self.rssis = collections.deque(maxlen=64)
+        self.amps = collections.deque(maxlen=64)
+        self.dts_us = collections.deque(maxlen=120)
+        self.prev_driver_ts = None
+        self.last_host_mono = None
+        self.frames_total = 0
+        self.frames_since_emit = 0
+        self.events_total = 0
+        self.queue_drops = 0
+        self.layer = None
+        self.connected = None
+        self.port_path = None
+        self.crc_errors = 0
+
+    def reset_stream(self):
+        self.features.clear()
+        self.rssis.clear()
+        self.amps.clear()
+        self.dts_us.clear()
+        self.prev_driver_ts = None
+        self.frames_since_emit = 0
+
+    def push_csi(self, decoded: dict, host_mono: float):
+        ts_us = int(decoded['local_timestamp'])
+        if self.prev_driver_ts is None:
+            dt_us = 0
+        else:
+            dt_us = (ts_us - self.prev_driver_ts) & 0xffffffff
+            if 0 < dt_us < 1_000_000:
+                self.dts_us.append(dt_us)
+        self.prev_driver_ts = ts_us
+        feat_row, mean_amp = extract_raw_pairs(
+            decoded['csi_bytes'], int(decoded['rssi']), dt_us, self.n_pairs, self.max_gap_us
+        )
+        self.features.append(feat_row)
+        self.rssis.append(int(decoded['rssi']))
+        self.amps.append(mean_amp)
+        self.queue_drops = int(decoded.get('queue_drops', 0))
+        self.layer = int(decoded.get('layer', 2))
+        self.connected = True
+        self.last_host_mono = host_mono
+        self.frames_total += 1
+        self.frames_since_emit += 1
+
+    def push_event(self, text: str, host_mono: float):
+        self.events_total += 1
+        self.last_host_mono = host_mono
+        if text.startswith('STATUS '):
+            kv = dict(re.findall(r'(?:^| )([A-Za-z_]+)=([^ ]+)', text))
+            if 'layer' in kv and kv['layer'].isdigit():
+                self.layer = int(kv['layer'])
+            if 'queue_drops' in kv and kv['queue_drops'].isdigit():
+                self.queue_drops = int(kv['queue_drops'])
+            if 'connected' in kv:
+                self.connected = (kv['connected'] == '1')
+
+    def is_fresh(self, now_mono: float, max_age_s: float = 2.5) -> bool:
+        return self.last_host_mono is not None and (now_mono - self.last_host_mono) <= max_age_s
+
+    def latest_window(self):
+        if len(self.features) < self.frames_req:
+            return None
+        x_mat = list(self.features)[-self.frames_req:]
+        m_mat = [[True] * self.n_pairs for _ in range(self.frames_req)]
+        return {'x': x_mat, 'mask': m_mat, 'present': True, 'partial': False}
+
+    def telemetry(self, now_mono: float) -> dict:
+        age = None if self.last_host_mono is None else round(now_mono - self.last_host_mono, 2)
+        if age is None:
+            status = 'OFFLINE'
+        elif age <= 2.5 and len(self.features) >= self.frames_req:
+            status = 'ONLINE'
+        elif age <= 5.0:
+            status = 'WARMUP' if len(self.features) < self.frames_req else 'STALE'
+        else:
+            status = 'OFFLINE'
+
+        rate_hz = None
+        p95_ms = None
+        if len(self.dts_us) >= 5:
+            mean_dt = sum(self.dts_us) / len(self.dts_us)
+            if mean_dt > 0:
+                rate_hz = round(1_000_000.0 / mean_dt, 2)
+            s_dt = sorted(self.dts_us)
+            idx = int(0.95 * (len(s_dt) - 1))
+            p95_ms = round(s_dt[idx] / 1000.0, 2)
+
+        return {
+            'status': status,
+            'frames_total': self.frames_total,
+            'buffer_fill': f'{min(len(self.features), self.frames_req)}/{self.frames_req}',
+            'rate_hz': rate_hz,
+            'p95_ms': p95_ms,
+            'rssi_median_dbm': round(statistics.median(self.rssis), 1) if self.rssis else None,
+            'amp_mean': round(sum(self.amps) / len(self.amps), 4) if self.amps else None,
+            'queue_drops': self.queue_drops,
+            'layer': self.layer,
+            'crc_errors': self.crc_errors,
+            'last_seen_age_s': age,
+            'port_connected': bool(self.port_path),
+        }
+
+
+class LiveCalibrationManager:
+    """In-browser live quick-calibration manager: capture 5 zones -> train TrainableCNN -> hot-swap."""
+
+    def __init__(self, engine: 'LiveCSIEngine', *, base_model_path: Path, calibrated_out: Path = DEFAULT_CALIBRATED_ARTIFACT):
+        self.engine = engine
+        self.base_model_path = Path(base_model_path)
+        self.calibrated_out = Path(calibrated_out)
+        self._lock = threading.Lock()
+        self.state = 'IDLE'  # IDLE | COUNTDOWN | RECORDING | TRAINING | READY | ERROR
+        self.target_zone = None
+        self.countdown_end_mono = 0.0
+        self.record_end_mono = 0.0
+        self.duration_s = 8.0
+        self.last_capture_mono = 0.0
+        self.min_capture_gap_s = 0.18
+        self.buffers = {c: [] for c in engine.model.class_names}
+        self.message = 'Listo para calibrar. Graba ~8 s en cada zona (VACIO, P1–P4) y pulsa Recalibrar CNN.'
+        self.last_training = None
+        self.using_calibrated = False
+        self._train_thread = None
+
+    def start_zone(self, zone: str, countdown_s: float = 5.0, duration_s: float = 8.0) -> dict:
+        with self._lock:
+            if self.state == 'TRAINING':
+                raise ValueError('Entrenamiento en curso; espera unos segundos.')
+            if zone not in self.buffers:
+                raise ValueError(f'Zona inválida: {zone}')
+            countdown_s = max(0.0, min(30.0, float(countdown_s)))
+            duration_s = max(3.0, min(30.0, float(duration_s)))
+            self.buffers[zone] = []  # Reemplaza captura previa de esa zona
+            self.target_zone = zone
+            self.duration_s = duration_s
+            now_m = time.monotonic()
+            if countdown_s > 0.0:
+                self.state = 'COUNTDOWN'
+                self.countdown_end_mono = now_m + countdown_s
+                self.record_end_mono = self.countdown_end_mono + duration_s
+                self.message = f'Ubícate en {zone}... la captura inicia en {countdown_s:.0f} s'
+            else:
+                self.state = 'RECORDING'
+                self.countdown_end_mono = now_m
+                self.record_end_mono = now_m + duration_s
+                self.message = f'Grabando {zone} en vivo ({duration_s:.0f} s)...'
+            self.last_capture_mono = 0.0
+            return self.status_locked(now_m)
+
+    def cancel(self) -> dict:
+        with self._lock:
+            if self.state in ('COUNTDOWN', 'RECORDING'):
+                self.state = 'IDLE'
+                self.target_zone = None
+                self.message = 'Captura cancelada.'
+            return self.status_locked(time.monotonic())
+
+    def clear(self, zone: str | None = None) -> dict:
+        with self._lock:
+            if self.state == 'TRAINING':
+                raise ValueError('No se puede limpiar mientras entrena.')
+            if zone:
+                if zone not in self.buffers:
+                    raise ValueError(f'Zona inválida: {zone}')
+                self.buffers[zone] = []
+                self.message = f'Muestras de {zone} borradas.'
+            else:
+                for k in self.buffers:
+                    self.buffers[k] = []
+                self.message = 'Todas las muestras de calibración fueron borradas.'
+            if self.state in ('READY', 'ERROR'):
+                self.state = 'IDLE'
+            return self.status_locked(time.monotonic())
+
+    def observe_window(self, w1: dict, w2: dict, now_m: float):
+        """Called from LiveCSIEngine whenever a fresh dual-RX window arrives."""
+        with self._lock:
+            if self.state == 'COUNTDOWN':
+                if now_m >= self.countdown_end_mono:
+                    self.state = 'RECORDING'
+                    self.message = f'Grabando {self.target_zone} en vivo... quédate quieto en esa zona.'
+                else:
+                    rem = max(0.0, self.countdown_end_mono - now_m)
+                    self.message = f'Ubícate en {self.target_zone}... iniciando en {rem:.1f} s'
+                    return
+            if self.state != 'RECORDING':
+                return
+            if now_m >= self.record_end_mono:
+                n = len(self.buffers[self.target_zone])
+                z_done = self.target_zone
+                self.state = 'IDLE'
+                self.target_zone = None
+                ready = sum(1 for ws in self.buffers.values() if len(ws) >= 4)
+                if ready < 2:
+                    self.message = f'¡{z_done} capturada ({n} vent.)! Falta grabar al menos otra zona (ej. VACIO) para habilitar Recalibrar CNN.'
+                elif ready < len(self.buffers):
+                    self.message = f'¡{z_done} capturada ({n} vent.)! Tienes {ready}/{len(self.buffers)} zonas listas. Graba las demás o pulsa Recalibrar CNN ahora.'
+                else:
+                    self.message = f'¡Las {len(self.buffers)} zonas capturadas! Pulsa el botón verde «Recalibrar CNN ahora».'
+                return
+            if not (w1.get('present') and w2.get('present')):
+                return
+            if (now_m - self.last_capture_mono) < self.min_capture_gap_s:
+                return
+            self.last_capture_mono = now_m
+            # Deep-copy raw dual-RX window (frames x pairs x 6)
+            win_copy = {
+                'receivers': [
+                    {'x': [[cell[:] for cell in row] for row in w1['x']], 'mask': [row[:] for row in w1['mask']], 'present': True, 'partial': False},
+                    {'x': [[cell[:] for cell in row] for row in w2['x']], 'mask': [row[:] for row in w2['mask']], 'present': True, 'partial': False},
+                ],
+                'zone': self.target_zone,
+            }
+            self.buffers[self.target_zone].append(win_copy)
+            rem = max(0.0, self.record_end_mono - now_m)
+            self.message = f'Grabando {self.target_zone}... {rem:.1f} s restantes ({len(self.buffers[self.target_zone])} ventanas)'
+
+    def start_training(self, *, epochs: int = 22, lr: float = 0.025, max_per_zone: int = 28) -> dict:
+        with self._lock:
+            if self.state == 'TRAINING':
+                raise ValueError('Ya hay un entrenamiento en curso.')
+            populated = {z: list(ws) for z, ws in self.buffers.items() if len(ws) >= 4}
+            if len(populated) < 2:
+                raise ValueError('Captura al menos 2 zonas (mínimo 4 ventanas por zona) antes de recalibrar.')
+            self.state = 'TRAINING'
+            self.target_zone = None
+            self.message = f'Recalibrando TrainableCNN sobre {len(populated)} zonas ({sum(len(v) for v in populated.values())} ventanas)...'
+            st = self.status_locked(time.monotonic())
+
+        self._train_thread = threading.Thread(
+            target=self._run_training,
+            args=(populated, max(5, min(50, int(epochs))), float(lr), max(6, min(40, int(max_per_zone)))),
+            name='cnn-live-calib',
+            daemon=True,
+        )
+        self._train_thread.start()
+        return st
+
+    def _run_training(self, populated: dict, epochs: int, lr: float, max_per_zone: int):
+        t0 = time.monotonic()
+        try:
+            trainer_src = REPO / 'results/local/entrenador-cnn-offline-r1/src'
+            for d in (trainer_src, trainer_src / 'reused'):
+                if str(d) not in sys.path:
+                    sys.path.insert(0, str(d))
+            import trainer as base_trainer
+            from contract import Config
+
+            class_names = list(self.engine.model.class_names)
+            zone_to_idx = {c: i for i, c in enumerate(class_names)}
+
+            # Subsample evenly up to max_per_zone per recorded zone
+            raw_items = []
+            for z, ws in populated.items():
+                if len(ws) > max_per_zone:
+                    step = len(ws) / max_per_zone
+                    ws = [ws[int(i * step)] for i in range(max_per_zone)]
+                for w in ws:
+                    raw_items.append((w, zone_to_idx[z]))
+
+            # Fit z-score normalization on today's captured windows
+            sums = [0.0] * 5
+            sq = [0.0] * 5
+            cnt = 0
+            for w, _ in raw_items:
+                for rx in w['receivers']:
+                    for row in rx['x']:
+                        for cell in row:
+                            for c in range(5):
+                                v = cell[c]
+                                sums[c] += v
+                                sq[c] += v * v
+                            cnt += 1
+            means = [s / cnt for s in sums]
+            stds = [max(1e-6, math.sqrt(max(0.0, sq[c] / cnt - means[c] ** 2))) for c in range(5)]
+
+            # Build normalized TrainableCNN examples
+            norm_by_c = {i: [] for i in range(len(class_names))}
+            all_norm = []
+            for idx, (w, cls_i) in enumerate(raw_items):
+                rxs = []
+                for rx in w['receivers']:
+                    x2 = [
+                        [[max(-5.0, min(5.0, (cell[c] - means[c]) / stds[c])) for c in range(5)] + [cell[5]] for cell in row]
+                        for row in rx['x']
+                    ]
+                    rxs.append({'x': x2, 'mask': rx['mask'], 'present': True, 'partial': False})
+                ex = {
+                    'id': f'calib-{idx:04d}',
+                    'session_id': f'calib_{class_names[cls_i]}',
+                    'evidence_type': 'physical_live_calibration',
+                    'receivers': rxs,
+                    'target_count': cls_i,
+                    'target_xy': [],
+                }
+                norm_by_c[cls_i].append(ex)
+                all_norm.append(ex)
+
+            max_n = max(len(v) for v in norm_by_c.values() if v)
+            balanced = []
+            for cls_i, vs in norm_by_c.items():
+                if not vs:
+                    continue
+                reps = (max_n + len(vs) - 1) // len(vs)
+                balanced.extend((vs * reps)[:max_n])
+
+            cfg = Config(
+                frames=self.engine.model.frames,
+                pairs=self.engine.model.pairs,
+                receivers=self.engine.model.receivers,
+                max_people=len(class_names) - 1,
+                hidden1=self.engine.model.hidden1,
+                hidden2=self.engine.model.hidden2,
+                seed=20261218,
+                max_gap_us=self.engine.model.max_gap_us,
+            )
+
+            prev_allowed = base_trainer.ALLOWED_TRAINING_EVIDENCE
+            base_trainer.ALLOWED_TRAINING_EVIDENCE = ('physical_live_calibration',)
+            try:
+                cnn = base_trainer.TrainableCNN(cfg)
+                hist = []
+                for ep_i in range(epochs):
+                    h = cnn.fit(balanced, val_examples=None, epochs=1, lr=lr, batch_size=16, seed=2026 + ep_i)
+                    loss_val = h[-1]['train_loss']
+                    hist.append(loss_val)
+                    with self._lock:
+                        self.message = f'Entrenando CNN en vivo: época {ep_i + 1}/{epochs} (loss {loss_val:.3f})...'
+                    self.engine.push_calibration_update()
+            finally:
+                base_trainer.ALLOWED_TRAINING_EVIDENCE = prev_allowed
+
+            # Build artifact & evaluate in-sample fit
+            w_sha = hashlib.sha256(json.dumps(cnn.weights, sort_keys=True, allow_nan=False).encode('utf-8')).hexdigest()
+            artifact = {
+                'schema': 'tesis-cnn-live-artifact-v1',
+                'created_utc': now_utc_iso(),
+                'status': 'CALIBRATED_LIVE_SESSION',
+                'scope_honest': {
+                    'validated_people_range': [0, 1],
+                    'validated_zones': sorted(populated.keys()),
+                    'unobserved_zones': ['Z_NO_OBS'],
+                    'optional_subcarrier_decoder_enabled': False,
+                    'interpolation_enabled': False,
+                    'live_calibrated_today': True,
+                },
+                'class_names': class_names,
+                'config': cfg.to_dict(),
+                'normalization': {
+                    'method': 'z_score_clipped',
+                    'channels_normalized': 5,
+                    'means': [round(v, 8) for v in means],
+                    'stds': [round(v, 8) for v in stds],
+                    'clip_min': -5.0,
+                    'clip_max': 5.0,
+                },
+                'parameters': cnn.parameter_count,
+                'weights_sha256': w_sha,
+                'weights': cnn.weights,
+            }
+            new_model = LiveCNNModel(artifact)
+
+            correct = 0
+            for w, cls_i in raw_items:
+                p = new_model.predict_window(w['receivers'])
+                if p['pred_index'] == cls_i:
+                    correct += 1
+            in_acc = round(correct / len(raw_items), 4) if raw_items else 0.0
+            dur_s = round(time.monotonic() - t0, 2)
+
+            artifact['calibration_summary'] = {
+                'zones_calibrated': sorted(populated.keys()),
+                'windows_per_zone': {z: len(ws) for z, ws in populated.items()},
+                'windows_used': len(raw_items),
+                'epochs': epochs,
+                'train_loss_start': round(hist[0], 5),
+                'train_loss_end': round(hist[-1], 5),
+                'in_sample_accuracy': in_acc,
+                'duration_s': dur_s,
+            }
+
+            self.calibrated_out.parent.mkdir(parents=True, exist_ok=True)
+            self.calibrated_out.write_text(
+                json.dumps(artifact, ensure_ascii=False, indent=2, allow_nan=False) + '\n',
+                encoding='utf-8',
+            )
+            self.engine.replace_model(new_model)
+
+            with self._lock:
+                self.state = 'READY'
+                self.using_calibrated = True
+                self.last_training = {
+                    **artifact['calibration_summary'],
+                    'weights_sha256': w_sha[:16],
+                    'saved_path': str(self.calibrated_out),
+                }
+                self.message = (
+                    f'¡Modelo recalibrado y activo! {len(populated)} zonas · '
+                    f'ajuste {in_acc * 100:.1f}% ({len(raw_items)} ventanas en {dur_s:.1f} s)'
+                )
+            self.engine.push_calibration_update()
+        except Exception as exc:
+            with self._lock:
+                self.state = 'ERROR'
+                self.message = f'Error al recalibrar: {exc}'
+            self.engine.push_calibration_update()
+
+    def restore_base_model(self) -> dict:
+        with self._lock:
+            if self.state == 'TRAINING':
+                raise ValueError('Espera a que termine el entrenamiento actual.')
+        base_model = LiveCNNModel.from_file(self.base_model_path)
+        self.engine.replace_model(base_model)
+        with self._lock:
+            self.using_calibrated = False
+            self.state = 'IDLE'
+            self.message = 'Modelo base del 15 dic restaurado.'
+            return self.status_locked(time.monotonic())
+
+    def load_saved_calibrated(self) -> dict:
+        with self._lock:
+            if self.state == 'TRAINING':
+                raise ValueError('Espera a que termine el entrenamiento actual.')
+        if not self.calibrated_out.is_file():
+            raise ValueError('No existe un modelo calibrado guardado todavía.')
+        cal_model = LiveCNNModel.from_file(self.calibrated_out)
+        self.engine.replace_model(cal_model)
+        with self._lock:
+            self.using_calibrated = True
+            self.state = 'READY'
+            self.message = 'Modelo calibrado guardado cargado y activo.'
+            return self.status_locked(time.monotonic())
+
+    def status_locked(self, now_m: float) -> dict:
+        cd_left = round(max(0.0, self.countdown_end_mono - now_m), 1) if self.state == 'COUNTDOWN' else 0.0
+        rec_left = round(max(0.0, self.record_end_mono - now_m), 1) if self.state == 'RECORDING' else 0.0
+        counts = {z: len(ws) for z, ws in self.buffers.items()}
+        ready_zones = sum(1 for n in counts.values() if n >= 4)
+        return {
+            'state': self.state,
+            'target_zone': self.target_zone,
+            'countdown_left_s': cd_left,
+            'record_left_s': rec_left,
+            'samples_per_zone': counts,
+            'ready_zones_count': ready_zones,
+            'can_train': ready_zones >= 2 and self.state not in ('TRAINING', 'COUNTDOWN', 'RECORDING'),
+            'using_calibrated': self.using_calibrated,
+            'has_saved_calibrated': self.calibrated_out.is_file(),
+            'message': self.message,
+            'last_training': self.last_training,
+        }
+
+    def status(self) -> dict:
+        with self._lock:
+            return self.status_locked(time.monotonic())
+
+
+class LiveCSIEngine:
+    """Central thread-safe real-time hub connecting source -> CNN -> MQTT -> SQLite -> SSE."""
+
+    def __init__(
+        self,
+        model: LiveCNNModel,
+        source_mode: str,
+        *,
+        mqtt_pub: AsyncMQTTPublisher,
+        live_store: LiveSQLiteStore | None = None,
+        smooth_window: int = 5,
+        smooth_alpha: float = 0.45,
+        step_frames: int = 16,
+        emit_interval_s: float = 0.35,
+    ):
+        self.model = model
+        self.source_mode = source_mode
+        self.mqtt_pub = mqtt_pub
+        self.live_store = live_store
+        self.step_frames = max(1, int(step_frames))
+        self.emit_interval_s = max(0.05, float(emit_interval_s))
+        self.smoother = TemporalSmoother(model.class_names, window_size=smooth_window, alpha=smooth_alpha)
+        self.rxs = {
+            'RX-01': ReceiverBuffer('RX-01', model.frames, model.pairs, model.max_gap_us),
+            'RX-02': ReceiverBuffer('RX-02', model.frames, model.pairs, model.max_gap_us),
+        }
+        self._lock = threading.Lock()
+        self._last_emit_mono = 0.0
+        self._inferences_total = 0
+        self._last_smoothed_class = None
+        self._replay_meta = None
+        self.calibration: LiveCalibrationManager | None = None
+        self._sse_clients = set()
+        self._history_mem = collections.deque(maxlen=90)
+        self._latest_snapshot = self._make_idle_snapshot()
+
+    def attach_calibration(self, cal: LiveCalibrationManager):
+        with self._lock:
+            self.calibration = cal
+            self._latest_snapshot['calibration'] = cal.status()
+
+    def replace_model(self, new_model: LiveCNNModel):
+        with self._lock:
+            self.model = new_model
+            self.smoother = TemporalSmoother(
+                new_model.class_names,
+                window_size=self.smoother.window_size,
+                alpha=self.smoother.alpha,
+            )
+            self._last_smoothed_class = None
+
+    def push_calibration_update(self):
+        with self._lock:
+            snap = dict(self._latest_snapshot)
+            snap['timestamp_utc'] = now_utc_iso()
+            snap['model_info'] = {
+                'weights_sha256': self.model.weights_sha256[:16],
+                'parameters': self.model.parameters,
+                'class_names': self.model.class_names,
+                'cv_reference': self.model.artifact.get('cross_validated_reference'),
+                'status': self.model.artifact.get('status'),
+            }
+            if self.calibration is not None:
+                snap['calibration'] = self.calibration.status()
+            self._latest_snapshot = snap
+            self._broadcast_locked(snap)
+
+    def _make_idle_snapshot(self) -> dict:
+        now_m = time.monotonic()
+        return {
+            'schema': 'tesis-oe3-live-snapshot-v1',
+            'timestamp_utc': now_utc_iso(),
+            'timezone': 'America/Guayaquil',
+            'source_mode': self.source_mode,
+            'system_state': 'ESPERANDO_SENAL',
+            'degraded_single_rx': False,
+            'inferences_total': self._inferences_total,
+            'scope_honest': self.model.artifact.get('scope_honest', {}),
+            'model_info': {
+                'weights_sha256': self.model.weights_sha256[:16],
+                'parameters': self.model.parameters,
+                'class_names': self.model.class_names,
+                'cv_reference': self.model.artifact.get('cross_validated_reference'),
+            },
+            'receivers': {rx: buf.telemetry(now_m) for rx, buf in self.rxs.items()},
+            'inference': {
+                'status': 'waiting_for_frames',
+                'active_receivers': 0,
+                'raw_class': None,
+                'smoothed_class': None,
+                'presence': None,
+                'raw_confidence': 0.0,
+                'smoothed_confidence': 0.0,
+                'raw_probs': {c: 0.0 for c in self.model.class_names},
+                'smoothed_probs': {c: 0.0 for c in self.model.class_names},
+                'latency_ms': None,
+            },
+            'zones': {
+                z: {
+                    'label': meta['label'],
+                    'short': meta['short'],
+                    'observed': meta['observed'],
+                    'box_pct': meta['box_pct'],
+                    'center_pct': meta['center_pct'],
+                    'prob': None if not meta['observed'] else 0.0,
+                    'active': False,
+                }
+                for z, meta in ZONE_META.items()
+            },
+            'replay': self._replay_meta,
+            'calibration': self.calibration.status() if self.calibration is not None else None,
+            'mqtt': self.mqtt_pub.stats(),
+            'sqlite_rows_written': self.live_store.rows_written if self.live_store else 0,
+            'privacy_by_design': {
+                'raw_csi_exposed': False,
+                'images_or_audio': False,
+                'pii_fields_detected': 0,
+            },
+        }
+
+    def set_replay_meta(self, meta: dict | None, reset_buffers: bool = False):
+        with self._lock:
+            self._replay_meta = meta
+            if reset_buffers:
+                for buf in self.rxs.values():
+                    buf.reset_stream()
+                self.smoother.reset()
+
+    def set_port_state(self, rx_id: str, port_path: str | None):
+        with self._lock:
+            self.rxs[rx_id].port_path = port_path
+
+    def ingest_frame(self, rx_id: str, decoded: dict, *, crc_errors: int = 0, filter_mac: str = DEFAULT_FILTER_MAC):
+        now_m = time.monotonic()
+        with self._lock:
+            buf = self.rxs[rx_id]
+            buf.crc_errors = crc_errors
+            if decoded.get('kind') == 'event':
+                buf.push_event(decoded.get('event', ''), now_m)
+                return None
+            if not is_good_ht256_csi(decoded, DEFAULT_NODE_IDS[rx_id], filter_mac):
+                return None
+            buf.push_csi(decoded, now_m)
+            return self._maybe_infer_locked(now_m)
+
+    def tick_heartbeat(self):
+        """Emit updated idle/degraded status if no inference happened recently."""
+        now_m = time.monotonic()
+        snap = None
+        with self._lock:
+            if now_m - self._last_emit_mono >= 1.5:
+                snap = self._maybe_infer_locked(now_m, force_idle_emit=True)
+        return snap
+
+    def _maybe_infer_locked(self, now_m: float, force_idle_emit: bool = False):
+        rx1, rx2 = self.rxs['RX-01'], self.rxs['RX-02']
+        f1 = rx1.is_fresh(now_m) and len(rx1.features) >= self.model.frames
+        f2 = rx2.is_fresh(now_m) and len(rx2.features) >= self.model.frames
+
+        if not f1 and not f2:
+            if not force_idle_emit:
+                return None
+            self._last_emit_mono = now_m
+            snap = self._make_idle_snapshot()
+            self._latest_snapshot = snap
+            self._broadcast_locked(snap)
+            self.mqtt_pub.submit(snap)
+            return snap
+
+        # Require enough new frames and respect minimum emit interval
+        ready_both = f1 and f2
+        new_enough = (
+            (rx1.frames_since_emit >= self.step_frames and rx2.frames_since_emit >= self.step_frames)
+            if ready_both
+            else (
+                (f1 and rx1.frames_since_emit >= self.step_frames and not rx2.is_fresh(now_m))
+                or (f2 and rx2.frames_since_emit >= self.step_frames and not rx1.is_fresh(now_m))
+            )
+        )
+        if not new_enough or (now_m - self._last_emit_mono) < self.emit_interval_s:
+            return None
+
+        degraded = not ready_both
+        w1 = rx1.latest_window() if f1 else {'x': [], 'mask': [], 'present': False}
+        w2 = rx2.latest_window() if f2 else {'x': [], 'mask': [], 'present': False}
+        rx1.frames_since_emit = 0
+        rx2.frames_since_emit = 0
+        self._last_emit_mono = now_m
+
+        if self.calibration is not None and not degraded:
+            self.calibration.observe_window(w1, w2, now_m)
+
+        pred = self.model.predict_window([w1, w2])
+        sm = self.smoother.update(pred['class_probs'])
+        self._inferences_total += 1
+
+        s_cls = sm['smoothed_class']
+        presence = 0 if s_cls == 'VACIO' else 1
+        state_changed = (s_cls != self._last_smoothed_class)
+        self._last_smoothed_class = s_cls
+
+        # Continuous (x, y) estimate in meters weighted by observed-zone probabilities (1-person scope)
+        estimated_xy = None
+        if presence == 1:
+            obs_zones = [z for z, m in ZONE_META.items() if m['observed'] and m.get('xy_m')]
+            ws = [float(sm['smoothed_probs'].get(z, 0.0)) for z in obs_zones]
+            sw = sum(ws)
+            if sw > 1e-6:
+                xm = sum((w / sw) * ZONE_META[z]['xy_m'][0] for z, w in zip(obs_zones, ws))
+                ym = sum((w / sw) * ZONE_META[z]['xy_m'][1] for z, w in zip(obs_zones, ws))
+                xp = sum((w / sw) * ZONE_META[z]['center_pct'][0] for z, w in zip(obs_zones, ws))
+                yp = sum((w / sw) * ZONE_META[z]['center_pct'][1] for z, w in zip(obs_zones, ws))
+                estimated_xy = {
+                    'x_m': round(xm, 2),
+                    'y_m': round(ym, 2),
+                    'x_pct': round(xp, 1),
+                    'y_pct': round(yp, 1),
+                    'room_m': [3.80, 4.50],
+                }
+
+        snap = self._make_idle_snapshot()
+        snap['system_state'] = 'DEGRADADO_UN_RX' if degraded else 'EN_LINEA_DUAL_RX'
+        snap['degraded_single_rx'] = degraded
+        snap['inferences_total'] = self._inferences_total
+        snap['inference'] = {
+            'status': pred['status'],
+            'active_receivers': pred['active_receivers'],
+            'raw_class': pred['pred_class'],
+            'smoothed_class': s_cls,
+            'presence': presence,
+            'raw_confidence': pred['confidence'],
+            'smoothed_confidence': sm['smoothed_confidence'],
+            'raw_probs': pred['class_probs'],
+            'smoothed_probs': sm['smoothed_probs'],
+            'window_votes': sm['window_votes'],
+            'estimated_xy_m': estimated_xy,
+            'latency_ms': pred['latency_ms'],
+        }
+        for z, meta in ZONE_META.items():
+            if meta['observed']:
+                p_val = float(sm['smoothed_probs'].get(z, 0.0))
+                snap['zones'][z]['prob'] = round(p_val, 4)
+                snap['zones'][z]['active'] = (s_cls == z)
+        self._latest_snapshot = snap
+        self._history_mem.append({
+            'ts_utc': snap['timestamp_utc'],
+            'smoothed_class': s_cls,
+            'raw_class': pred['pred_class'],
+            'presence': presence,
+            'confidence': sm['smoothed_confidence'],
+            'latency_ms': pred['latency_ms'],
+            'true_zone': (self._replay_meta or {}).get('true_zone'),
+        })
+
+        if self.live_store is not None:
+            self.live_store.record(snap)
+            snap['sqlite_rows_written'] = self.live_store.rows_written
+
+        self.mqtt_pub.submit(snap, force=state_changed)
+        snap['mqtt'] = self.mqtt_pub.stats()
+        self._broadcast_locked(snap)
+        return snap
+
+    def _broadcast_locked(self, snap: dict):
+        payload = json.dumps(snap, ensure_ascii=False)
+        dead = []
+        for q in self._sse_clients:
+            try:
+                q.put_nowait(payload)
+            except queue.Full:
+                try:
+                    q.get_nowait()
+                    q.put_nowait(payload)
+                except Exception:
+                    dead.append(q)
+        for q in dead:
+            self._sse_clients.discard(q)
+
+    def subscribe_sse(self) -> queue.Queue:
+        q = queue.Queue(maxsize=8)
+        with self._lock:
+            self._sse_clients.add(q)
+            q.put_nowait(json.dumps(self._latest_snapshot, ensure_ascii=False))
+        return q
+
+    def unsubscribe_sse(self, q: queue.Queue):
+        with self._lock:
+            self._sse_clients.discard(q)
+
+    def snapshot(self) -> dict:
+        with self._lock:
+            return dict(self._latest_snapshot)
+
+    def recent_history(self, limit: int = 60) -> list:
+        if self.live_store is not None:
+            return self.live_store.get_history(limit)
+        with self._lock:
+            return list(self._history_mem)[-limit:]
+
+
+# ---------------------------------------------------------------------------
+# 6. Input Sources: (A) Real Dual-RX UART (zero RTS/DTR), (B) Real SQLite Replay
+# ---------------------------------------------------------------------------
+def configure_uart_no_reset(fd: int):
+    """Exact parity with RX-01.py: B921600 8N1 CLOCAL, NO HUPCL, NO RTS/CTS."""
+    attrs = termios.tcgetattr(fd)
+    attrs[0] = attrs[1] = attrs[3] = 0
+    attrs[2] = termios.CS8 | termios.CREAD | termios.CLOCAL
+    attrs[4] = attrs[5] = termios.B921600
+    attrs[6][termios.VMIN] = 0
+    attrs[6][termios.VTIME] = 0
+    termios.tcsetattr(fd, termios.TCSANOW, attrs)
+
+
+def discover_serial_ports(rx1_override: str | None = None, rx2_override: str | None = None) -> dict:
+    found = {'RX-01': rx1_override, 'RX-02': rx2_override}
+    by_id = sorted(glob.glob('/dev/serial/by-id/*'))
+    for rx, serial_str in DEFAULT_SERIALS.items():
+        if found[rx]:
+            continue
+        for p in by_id:
+            if serial_str in p:
+                found[rx] = p
+                break
+    return found
+
+
+class UARTLiveSource:
+    """Continuous dual-RX POSIX UART reader (zero RTS/DTR resets, auto-reconnect)."""
+
+    def __init__(self, engine: LiveCSIEngine, *, rx1_port: str | None = None, rx2_port: str | None = None, filter_mac: str = DEFAULT_FILTER_MAC):
+        self.engine = engine
+        self.rx1_override = rx1_port
+        self.rx2_override = rx2_port
+        self.filter_mac = filter_mac
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name='uart-live', daemon=True)
+
+    def start(self):
+        self._thread.start()
+
+    def stop(self):
+        self._stop.set()
+        self._thread.join(timeout=3.0)
+
+    def _try_open_missing(self, fds: dict, framers: dict):
+        ports = discover_serial_ports(self.rx1_override, self.rx2_override)
+        for rx in ('RX-01', 'RX-02'):
+            if rx in fds:
+                continue
+            path = ports.get(rx)
+            if not path or not os.path.exists(path):
+                self.engine.set_port_state(rx, None)
+                continue
+            try:
+                fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK | os.O_CLOEXEC)
+                try:
+                    fcntl.ioctl(fd, termios.TIOCEXCL)
+                    configure_uart_no_reset(fd)
+                except Exception:
+                    os.close(fd)
+                    raise
+                fds[rx] = fd
+                framers[rx] = IncrementalTCSIFramer()
+                self.engine.set_port_state(rx, path)
+                print(f'[UART] Conectado {rx} -> {path} (921600 8N1 sin reset)', flush=True)
+            except OSError as exc:
+                self.engine.set_port_state(rx, None)
+                print(f'[UART] No se pudo abrir {rx} ({path}): {exc}', flush=True)
+
+    def _close_rx(self, rx: str, fds: dict):
+        fd = fds.pop(rx, None)
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        self.engine.set_port_state(rx, None)
+
+    def _run(self):
+        fds = {}
+        framers = {}
+        last_scan = 0.0
+        try:
+            while not self._stop.is_set():
+                now_m = time.monotonic()
+                if len(fds) < 2 and (now_m - last_scan) >= 2.0:
+                    last_scan = now_m
+                    self._try_open_missing(fds, framers)
+
+                if not fds:
+                    self.engine.tick_heartbeat()
+                    time.sleep(0.25)
+                    continue
+
+                time.sleep(0.002)
+                try:
+                    ready, _, _ = select.select(list(fds.values()), [], [], 0.05)
+                except (OSError, ValueError):
+                    for rx in list(fds):
+                        self._close_rx(rx, fds)
+                    continue
+
+                # Phase 1: drain all ready os.read() before decoding
+                staged = []
+                for rx, fd in list(fds.items()):
+                    if fd not in ready:
+                        continue
+                    try:
+                        chunk = os.read(fd, 16384)
+                    except BlockingIOError:
+                        continue
+                    except OSError:
+                        self._close_rx(rx, fds)
+                        continue
+                    if not chunk:
+                        self._close_rx(rx, fds)
+                        continue
+                    staged.append((rx, chunk))
+
+                # Phase 2: decode and feed live engine
+                for rx, chunk in staged:
+                    framer = framers[rx]
+                    for frame in framer.feed(chunk):
+                        self.engine.ingest_frame(rx, frame, crc_errors=framer.crc_errors, filter_mac=self.filter_mac)
+
+                self.engine.tick_heartbeat()
+        finally:
+            for rx in list(fds):
+                self._close_rx(rx, fds)
+
+
+class SQLiteReplaySource:
+    """Streams REAL raw TCSI v1 binary frames from the 11 admitted physical SQLite sessions."""
+
+    def __init__(self, engine: LiveCSIEngine, db_path: Path, *, speed: float = 1.0, dwell_s: float = 8.0):
+        self.engine = engine
+        self.db_path = Path(db_path).resolve()
+        self._lock = threading.Lock()
+        self.speed = max(0.25, min(10.0, float(speed)))
+        self.dwell_s = max(2.0, float(dwell_s))
+        self.paused = False
+        self.tour_mode = True
+        self.sessions = self._load_raw_sessions()
+        self.session_ids = [s for s in TOUR_ORDER if s in self.sessions] + [
+            s for s in sorted(self.sessions) if s not in TOUR_ORDER
+        ]
+        if not self.session_ids:
+            raise RuntimeError(f'No admitted dual-RX TCSI sessions found in {self.db_path}')
+        self.current_idx = 0
+        self._switch_requested = True
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name='sqlite-replay', daemon=True)
+
+    def _load_raw_sessions(self) -> dict:
+        conn = sqlite3.connect(self.db_path.as_uri() + '?mode=ro', uri=True)
+        conn.row_factory = sqlite3.Row
+        data = {}
+        try:
+            conn.execute('PRAGMA query_only=ON')
+            for ses in conn.execute('SELECT session_id FROM sessions ORDER BY session_id'):
+                sid = ses['session_id']
+                if sid not in SESSION_ZONE_MAP:
+                    continue
+                rx_rows = {
+                    r['receiver_id']: dict(r)
+                    for r in conn.execute('SELECT * FROM session_receiver_summary WHERE session_id=?', (sid,))
+                }
+                if set(rx_rows) != {'RX-01', 'RX-02'}:
+                    continue
+                if not all(rx_rows[rx]['strict_quality_ok'] == 1 for rx in ('RX-01', 'RX-02')):
+                    continue
+                streams = {}
+                for rx in ('RX-01', 'RX-02'):
+                    dkey = rx_rows[rx]['device_key']
+                    rows = conn.execute(
+                        'SELECT original_fields_json, raw_line FROM csi_samples '
+                        'WHERE session_id=? AND device_key=? ORDER BY line_1based',
+                        (sid, dkey),
+                    ).fetchall()
+                    streams[rx] = [
+                        bytes(r['raw_line'])
+                        for r in rows
+                        if json.loads(r['original_fields_json']).get('window_bucket') == 'inside'
+                    ]
+                n_min = min(len(streams['RX-01']), len(streams['RX-02']))
+                if n_min >= 32:
+                    data[sid] = {'RX-01': streams['RX-01'][:n_min], 'RX-02': streams['RX-02'][:n_min]}
+        finally:
+            conn.close()
+        return data
+
+    def control(self, payload: dict) -> dict:
+        with self._lock:
+            if 'paused' in payload:
+                self.paused = bool(payload['paused'])
+            if 'tour_mode' in payload:
+                self.tour_mode = bool(payload['tour_mode'])
+            if 'speed' in payload:
+                self.speed = max(0.25, min(10.0, float(payload['speed'])))
+            if 'session_id' in payload and payload['session_id'] in self.sessions:
+                self.current_idx = self.session_ids.index(payload['session_id'])
+                self.tour_mode = False
+                self._switch_requested = True
+            return self.meta_locked()
+
+    def meta_locked(self) -> dict:
+        sid = self.session_ids[self.current_idx]
+        return {
+            'session_id': sid,
+            'true_zone': SESSION_ZONE_MAP[sid],
+            'tour_mode': self.tour_mode,
+            'paused': self.paused,
+            'speed': self.speed,
+            'available_sessions': [
+                {'session_id': s, 'zone': SESSION_ZONE_MAP[s]} for s in self.session_ids
+            ],
+        }
+
+    def start(self):
+        self._thread.start()
+
+    def stop(self):
+        self._stop.set()
+        self._thread.join(timeout=3.0)
+
+    def _run(self):
+        framers = {'RX-01': IncrementalTCSIFramer(), 'RX-02': IncrementalTCSIFramer()}
+        self.engine.set_port_state('RX-01', 'replay:sqlite')
+        self.engine.set_port_state('RX-02', 'replay:sqlite')
+        frame_pos = 0
+        dwell_start = time.monotonic()
+
+        while not self._stop.is_set():
+            with self._lock:
+                if self._switch_requested:
+                    self._switch_requested = False
+                    frame_pos = 0
+                    dwell_start = time.monotonic()
+                    framers = {'RX-01': IncrementalTCSIFramer(), 'RX-02': IncrementalTCSIFramer()}
+                    meta = self.meta_locked()
+                    self.engine.set_replay_meta(meta, reset_buffers=True)
+                paused = self.paused
+                speed = self.speed
+                tour = self.tour_mode
+                sid = self.session_ids[self.current_idx]
+                streams = self.sessions[sid]
+                n_frames = len(streams['RX-01'])
+
+            if paused:
+                time.sleep(0.1)
+                continue
+
+            # Feed a 4-frame burst (~40 ms of 98 Hz real CSI) per loop tick
+            burst = 4
+            for _ in range(burst):
+                if frame_pos >= n_frames:
+                    frame_pos = 0
+                for rx in ('RX-01', 'RX-02'):
+                    raw_blob = streams[rx][frame_pos]
+                    for dec in framers[rx].feed(raw_blob):
+                        self.engine.ingest_frame(rx, dec, crc_errors=framers[rx].crc_errors)
+                frame_pos += 1
+
+            # Advance to next session automatically in tour mode
+            if tour and (time.monotonic() - dwell_start) >= (self.dwell_s / speed):
+                with self._lock:
+                    self.current_idx = (self.current_idx + 1) % len(self.session_ids)
+                    self._switch_requested = True
+
+            time.sleep(max(0.005, (burst * 0.0102) / speed))
+
+
+# ---------------------------------------------------------------------------
+# 7. Real-Time SSE Live Heatmap Web UI (100% self-contained offline HTML)
+# ---------------------------------------------------------------------------
+def render_live_heatmap_html(plan_path: Path, source_mode: str, token: str) -> str:
+    b64 = base64.b64encode(Path(plan_path).read_bytes()).decode('ascii')
+    is_replay = (source_mode == 'replay')
+    return f"""<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mapa de Calor en Vivo · WiFi-CSI Dual-RX + TrainableCNN</title>
+<style>
+:root{{--bg:#0b1120;--panel:#111c33;--border:#243451;--text:#e2e8f0;--muted:#94a3b8;--ok:#22c55e;--warn:#f59e0b;--hot:#ef4444;--cool:#3b82f6}}
+*{{box-sizing:border-box}}
+body{{font-family:Inter,system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:16px}}
+.wrap{{max-width:1280px;margin:0 auto}}
+.topbar{{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;padding:12px 16px;background:var(--panel);border:1px solid var(--border);border-radius:14px}}
+.title h1{{margin:0;font-size:19px;color:#fff;display:flex;align-items:center;gap:10px}}
+.title .sub{{font-size:12px;color:var(--muted);margin-top:3px}}
+.pulse{{width:10px;height:10px;border-radius:50%;background:var(--ok);display:inline-block;box-shadow:0 0 0 0 rgba(34,197,94,.7);animation:pulse 1.8s infinite}}
+@keyframes pulse{{0%{{box-shadow:0 0 0 0 rgba(34,197,94,.7)}}70%{{box-shadow:0 0 0 10px rgba(34,197,94,0)}}100%{{box-shadow:0 0 0 0 rgba(34,197,94,0)}}}}
+.badges{{display:flex;gap:8px;flex-wrap:wrap;align-items:center}}
+.badge{{padding:5px 10px;border-radius:999px;font-size:11.5px;font-weight:700;border:1px solid transparent}}
+.b-live{{background:rgba(34,197,94,.16);color:#86efac;border-color:rgba(34,197,94,.35)}}
+.b-replay{{background:rgba(59,130,246,.18);color:#93c5fd;border-color:rgba(59,130,246,.4)}}
+.b-pii{{background:rgba(16,185,129,.14);color:#6ee7b7;border-color:rgba(16,185,129,.35)}}
+.b-warn{{background:rgba(245,158,11,.16);color:#fcd34d;border-color:rgba(245,158,11,.4)}}
+.hero{{display:grid;grid-template-columns:1.35fr .65fr .65fr .65fr;gap:12px;margin-bottom:14px}}
+@media(max-width:960px){{.hero{{grid-template-columns:1fr 1fr}}}}
+.kpi{{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 14px}}
+.kpi .lbl{{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}}
+.kpi .val{{font-size:21px;font-weight:800;margin-top:4px;color:#fff}}
+.kpi .det{{font-size:12px;color:var(--muted);margin-top:2px}}
+.grid{{display:grid;grid-template-columns:1.28fr .72fr;gap:14px}}
+@media(max-width:940px){{.grid{{grid-template-columns:1fr}}}}
+.card{{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:14px}}
+.card h2{{margin:0 0 10px;font-size:14.5px;color:#f8fafc;display:flex;justify-content:space-between;align-items:center}}
+.map-box{{position:relative;width:100%;border-radius:10px;overflow:hidden;border:1px solid #334155;background:#020617}}
+.map-box img{{width:100%;display:block;opacity:.92}}
+.heat-glow{{position:absolute;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);transition:all .35s ease;filter:blur(18px)}}
+.zone{{position:absolute;border-radius:10px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;font-weight:700;font-size:12px;padding:4px;transition:all .28s ease;text-shadow:0 1px 4px rgba(0,0,0,.85)}}
+.zone .zp{{font-size:15px;font-weight:800}}
+.zone .zs{{font-size:11px;opacity:.95}}
+.zone.active{{transform:scale(1.02);box-shadow:0 0 24px rgba(239,68,68,.55)}}
+.zone.unobs{{background:repeating-linear-gradient(45deg,rgba(100,116,139,.58),rgba(100,116,139,.58) 8px,rgba(30,41,59,.72) 8px,rgba(30,41,59,.72) 16px);border:2px dashed #cbd5e1;color:#f1f5f9}}
+.node-pin{{position:absolute;transform:translate(-50%,-50%);background:#0f172a;border:1.5px solid #94a3b8;color:#fff;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;display:flex;align-items:center;gap:5px;box-shadow:0 2px 8px rgba(0,0,0,.6)}}
+.xy-pin{{position:absolute;transform:translate(-50%,-50%);pointer-events:none;z-index:20;display:none;transition:left .3s ease,top .3s ease}}
+.xy-pin .ring{{width:22px;height:22px;border-radius:50%;border:3px solid #fef08a;background:rgba(239,68,68,.85);box-shadow:0 0 18px rgba(254,240,138,.9);margin:0 auto}}
+.xy-pin .tag{{margin-top:3px;background:rgba(15,23,42,.92);color:#fef08a;border:1px solid #facc15;border-radius:6px;padding:1px 6px;font-size:10.5px;font-weight:800;white-space:nowrap}}
+.dot-sm{{width:7px;height:7px;border-radius:50%;display:inline-block}}
+.legend{{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;margin-top:10px;color:#cbd5e1}}
+.dot{{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:middle;margin-right:4px}}
+.prob-row{{display:grid;grid-template-columns:72px 1fr 48px;align-items:center;gap:8px;margin-bottom:8px;font-size:12.5px}}
+.bar-bg{{height:12px;background:#0f172a;border-radius:999px;overflow:hidden;border:1px solid #1e293b}}
+.bar-fg{{height:100%;border-radius:999px;transition:width .25s ease}}
+.rx-grid{{display:grid;grid-template-columns:1fr 1fr;gap:8px}}
+.rx-box{{background:#0b1326;border:1px solid #1e293b;border-radius:10px;padding:9px;font-size:12px;line-height:1.55}}
+.replay-bar{{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;background:#0b1326;border:1px solid #1e3a5f;border-radius:10px;margin-bottom:12px;font-size:12.5px}}
+select,button{{background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:8px;padding:6px 10px;font-size:12.5px;cursor:pointer}}
+button:hover{{border-color:#93c5fd}}
+button.primary{{background:#1d4ed8;border-color:#3b82f6}}
+button.ok{{background:#15803d;border-color:#22c55e}}
+button.danger{{background:#991b1b;border-color:#ef4444}}
+button:disabled{{opacity:.45;cursor:not-allowed}}
+.calib-card{{border-color:#2563eb;background:linear-gradient(180deg,#111c33,#0d172b)}}
+.calib-grid{{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0}}
+@media(max-width:640px){{.calib-grid{{grid-template-columns:repeat(2,1fr)}}}}
+.zbtn{{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border-radius:10px;border:1px solid #334155;background:#0b1326;color:#f8fafc}}
+.zbtn .zn{{font-weight:800;font-size:13px}}
+.zbtn .zc{{font-size:11px;color:#94a3b8}}
+.zbtn.has{{border-color:#22c55e;background:rgba(21,128,61,.16)}}
+.zbtn.rec{{border-color:#ef4444;background:rgba(239,68,68,.24);animation:pulse 1.2s infinite}}
+.calib-msg{{padding:8px 10px;border-radius:8px;background:#070d1b;border:1px solid #1e293b;font-size:12.5px;color:#fcd34d;margin-bottom:8px}}
+.calib-actions{{display:flex;flex-wrap:wrap;gap:8px;align-items:center}}
+pre{{background:#070d1b;padding:10px;border-radius:8px;overflow:auto;font-size:11px;color:#93c5fd;max-height:190px;margin:0}}
+.timeline-wrap{{width:100%;height:78px;background:#070d1b;border-radius:8px;border:1px solid #1e293b;padding:4px}}
+</style></head><body><div class="wrap">
+
+<div class="topbar">
+  <div class="title">
+    <h1><span class="pulse" id="connDot"></span>Mapa de Calor WiFi-CSI en Tiempo Real · OE3</h1>
+    <div class="sub">Dual-RX ESP32-S3 (TCSI v1, pares int8 crudos) → TrainableCNN (5 clases) → Mosquitto MQTT → SQLite · Alcance validado: 0–1 persona, 4 zonas</div>
+  </div>
+  <div class="badges">
+    <span class="badge {'b-replay' if is_replay else 'b-live'}" id="modeBadge">{'REPLAY FÍSICO REAL' if is_replay else 'EN VIVO · UART DUAL-RX'}</span>
+    <span class="badge b-warn" id="stateBadge">CONECTANDO...</span>
+    <span class="badge b-pii">Privacy-by-Design · 0 PII</span>
+  </div>
+</div>
+
+<div id="replayBar" class="replay-bar" style="display:{'flex' if is_replay else 'none'}">
+  <b>Control Replay Físico (11 sesiones reales):</b>
+  <select id="repSel"></select>
+  <button id="btnTour" class="primary">Auto-Tour: ON</button>
+  <button id="btnPause">Pausar</button>
+  <select id="repSpeed">
+    <option value="0.5">0.5× lento</option>
+    <option value="1" selected>1.0× tiempo real</option>
+    <option value="2">2.0× rápido</option>
+    <option value="4">4.0× turbo</option>
+  </select>
+  <span id="repTruth" style="margin-left:auto;color:#fcd34d;font-weight:700"></span>
+</div>
+
+<div class="hero">
+  <div class="kpi">
+    <div class="lbl">Estado de Ocupación (suavizado)</div>
+    <div class="val" id="kpiOcc">Esperando señal...</div>
+    <div class="det" id="kpiOccDet">Ventana deslizante T=16 · Sin interpolación</div>
+  </div>
+  <div class="kpi">
+    <div class="lbl">Confianza CNN</div>
+    <div class="val" id="kpiConf">—</div>
+    <div class="det" id="kpiRaw">Instantánea: —</div>
+  </div>
+  <div class="kpi">
+    <div class="lbl">Latencia Edge CNN</div>
+    <div class="val" id="kpiLat">—</div>
+    <div class="det">Meta Tabla 3-14: &lt; 500 ms</div>
+  </div>
+  <div class="kpi">
+    <div class="lbl">MQTT + SQLite (0 PII)</div>
+    <div class="val" id="kpiMqtt">—</div>
+    <div class="det" id="kpiDb">Filas anónimas: 0</div>
+  </div>
+</div>
+
+<div class="grid">
+  <div>
+    <div class="card">
+      <h2>Mapa de calor sobre plano real (3,80 × 4,50 m) <span id="tsLbl" style="font-size:11.5px;color:#94a3b8;font-weight:500"></span></h2>
+      <div class="map-box" id="mapBox">
+        <img src="data:image/png;base64,{b64}" alt="Plano habitación amoblada"/>
+        <div class="node-pin" style="left:60%;top:11%"><span class="dot-sm" style="background:#38bdf8"></span>TX-01</div>
+        <div class="node-pin" style="left:88%;top:43%"><span class="dot-sm" id="pinRx1" style="background:#64748b"></span>RX-01</div>
+        <div class="node-pin" style="left:88%;top:70%"><span class="dot-sm" id="pinRx2" style="background:#64748b"></span>RX-02</div>
+        <div class="xy-pin" id="xyPin"><div class="ring"></div><div class="tag" id="xyTag">(x, y)</div></div>
+      </div>
+      <div class="legend">
+        <span><i class="dot" style="background:rgba(239,68,68,.75)"></i>Alta prob. ocupación (&gt;60%)</span>
+        <span><i class="dot" style="background:rgba(245,158,11,.55)"></i>Actividad media (25–60%)</span>
+        <span><i class="dot" style="background:rgba(37,99,235,.32)"></i>Observada · baja/libre</span>
+        <span><i class="dot" style="background:#64748b"></i>Sin observación (gris rayado, Sec. 3.7.2)</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Línea temporal en vivo (últimas 60 ventanas)</h2>
+      <div class="timeline-wrap"><svg id="timelineSvg" width="100%" height="100%" viewBox="0 0 600 68" preserveAspectRatio="none"></svg></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="card calib-card">
+      <h2>Calibración Rápida en Vivo <span id="calBadge" class="badge b-warn" style="font-size:10.5px">MODELO BASE 15 DIC</span></h2>
+      <div class="calib-msg" id="calMsg">Graba ~8 s por cada zona (VACIO, P1–P4) con las placas en su posición actual y pulsa Recalibrar CNN.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;color:#cbd5e1">
+        <label>Cuenta regresiva: <select id="calCd"><option value="2">2 s (P1)</option><option value="5" selected>5 s</option><option value="8">8 s (caminar/salir)</option></select></label>
+        <label>Captura: <select id="calDur"><option value="6">6 s</option><option value="8" selected>8 s</option><option value="12">12 s</option></select></label>
+        <label style="margin-left:auto"><input type="checkbox" id="calBeep" checked> Pitido guía</label>
+      </div>
+      <div class="calib-grid" id="calZones">
+        <button class="zbtn" data-z="VACIO"><span class="zn">VACIO</span><span class="zc" id="zc-VACIO">0 vent.</span></button>
+        <button class="zbtn" data-z="P1"><span class="zn">P1 · Escr.</span><span class="zc" id="zc-P1">0 vent.</span></button>
+        <button class="zbtn" data-z="P2"><span class="zn">P2 · Cama</span><span class="zc" id="zc-P2">0 vent.</span></button>
+        <button class="zbtn" data-z="P3"><span class="zn">P3 · Sofá</span><span class="zc" id="zc-P3">0 vent.</span></button>
+        <button class="zbtn" data-z="P4"><span class="zn">P4 · Mesa</span><span class="zc" id="zc-P4">0 vent.</span></button>
+      </div>
+      <div class="calib-actions">
+        <button id="btnCalTrain" class="ok" disabled>Recalibrar CNN ahora</button>
+        <button id="btnCalCancel" class="danger" style="display:none">Cancelar</button>
+        <button id="btnCalClear">Limpiar muestras</button>
+        <button id="btnCalLoad" style="display:none">Cargar calibrado</button>
+        <button id="btnCalRestore" style="display:none">Restaurar 15 dic</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Probabilidades CNN suavizadas (5 clases)</h2>
+      <div id="probBars"></div>
+    </div>
+
+    <div class="card">
+      <h2>Telemetría Dual-RX (ESP32-S3 · TCSI v1)</h2>
+      <div class="rx-grid">
+        <div class="rx-box" id="rx1Box">RX-01: —</div>
+        <div class="rx-box" id="rx2Box">RX-02: —</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Último lote MQTT (Tabla 3-13 · Mosquitto)</h2>
+      <pre id="mqttPre">Esperando publicación MQTT...</pre>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+const TOKEN = {json.dumps(token)};
+const CLASSES = ['VACIO', 'P1', 'P2', 'P3', 'P4'];
+const COLORS = {{ VACIO:'#38bdf8', P1:'#ef4444', P2:'#f97316', P3:'#eab308', P4:'#a855f7' }};
+const timeline = [];
+let replayPopulated = false;
+let currentReplay = null;
+let lastCalState = 'IDLE';
+
+function beep(freq, ms) {{
+  if (!document.getElementById('calBeep')?.checked) return;
+  try {{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = freq;
+    gain.gain.value = 0.12;
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start();
+    setTimeout(() => {{ osc.stop(); ctx.close(); }}, ms);
+  }} catch (e) {{}}
+}}
+
+function renderCalibration(cal) {{
+  if (!cal) return;
+  if (lastCalState === 'COUNTDOWN' && cal.state === 'RECORDING') beep(880, 220);
+  if (lastCalState === 'RECORDING' && cal.state === 'IDLE') {{ beep(660, 140); setTimeout(() => beep(990, 220), 170); }}
+  if (lastCalState === 'TRAINING' && cal.state === 'READY') {{ beep(784, 150); setTimeout(() => beep(1046, 260), 180); }}
+  lastCalState = cal.state;
+
+  const badge = document.getElementById('calBadge');
+  badge.textContent = cal.using_calibrated ? 'CALIBRADO EN VIVO' : 'MODELO BASE 15 DIC';
+  badge.className = 'badge ' + (cal.using_calibrated ? 'b-live' : 'b-warn');
+  document.getElementById('calMsg').textContent = cal.message || '';
+
+  const busy = (cal.state === 'COUNTDOWN' || cal.state === 'RECORDING' || cal.state === 'TRAINING');
+  document.querySelectorAll('#calZones .zbtn').forEach(btn => {{
+    const z = btn.dataset.z;
+    const n = (cal.samples_per_zone || {{}})[z] || 0;
+    document.getElementById('zc-' + z).textContent = `${{n}} vent.`;
+    btn.className = 'zbtn' + (cal.target_zone === z ? ' rec' : (n >= 4 ? ' has' : ''));
+    btn.disabled = busy;
+  }});
+  document.getElementById('btnCalTrain').disabled = !cal.can_train;
+  document.getElementById('btnCalCancel').style.display = (cal.state === 'COUNTDOWN' || cal.state === 'RECORDING') ? 'inline-block' : 'none';
+  document.getElementById('btnCalClear').disabled = busy;
+  document.getElementById('btnCalLoad').style.display = (cal.has_saved_calibrated && !cal.using_calibrated) ? 'inline-block' : 'none';
+  document.getElementById('btnCalRestore').style.display = cal.using_calibrated ? 'inline-block' : 'none';
+}}
+
+async function calPost(endpoint, body) {{
+  const r = await fetch(endpoint, {{
+    method: 'POST',
+    headers: {{ 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN }},
+    body: JSON.stringify(body || {{}}),
+  }});
+  const d = await r.json();
+  if (!r.ok) {{
+    document.getElementById('calMsg').textContent = 'Aviso: ' + (d.error || 'Error');
+  }} else if (d.calibration) {{
+    renderCalibration(d.calibration);
+  }}
+}}
+
+function heatRgba(p) {{
+  if (p >= 0.60) return `rgba(239, 68, 68, ${{(0.42 + 0.36 * p).toFixed(2)}})`;
+  if (p >= 0.25) return `rgba(245, 158, 11, ${{(0.28 + 0.35 * p).toFixed(2)}})`;
+  return `rgba(37, 99, 235, ${{(0.16 + 0.20 * p).toFixed(2)}})`;
+}}
+
+function renderSnapshot(s) {{
+  const inf = s.inference || {{}};
+  const st = s.system_state || 'ESPERANDO_SENAL';
+  const stBadge = document.getElementById('stateBadge');
+  stBadge.textContent = st;
+  stBadge.className = 'badge ' + (st === 'EN_LINEA_DUAL_RX' ? 'b-live' : 'b-warn');
+  document.getElementById('tsLbl').textContent = (s.timestamp_utc || '').replace('T', ' ').slice(0, 19) + ' UTC';
+
+  const kpiOcc = document.getElementById('kpiOcc');
+  const kpiOccDet = document.getElementById('kpiOccDet');
+  if (inf.smoothed_class === null || inf.smoothed_class === undefined) {{
+    kpiOcc.textContent = 'Esperando señal CSI...';
+    kpiOcc.style.color = '#fcd34d';
+    kpiOccDet.textContent = s.source_mode === 'uart' ? 'Conecta RX-01 y RX-02 por USB (sin reset)' : 'Cargando flujo físico...';
+  }} else if (inf.smoothed_class === 'VACIO') {{
+    kpiOcc.textContent = 'VACÍO (0 personas)';
+    kpiOcc.style.color = '#38bdf8';
+    kpiOccDet.textContent = `Ventana #${{s.inferences_total}} · ${{inf.active_receivers}}/2 receptores activos`;
+  }} else {{
+    const zInfo = s.zones[inf.smoothed_class] || {{}};
+    const xy = inf.estimated_xy_m;
+    const xyTxt = xy ? ` · (${{xy.x_m.toFixed(2)}} m, ${{xy.y_m.toFixed(2)}} m)` : '';
+    kpiOcc.textContent = `OCUPADA · ${{zInfo.label || inf.smoothed_class}}`;
+    kpiOcc.style.color = '#f87171';
+    kpiOccDet.textContent = `1 persona (rango validado)${{xyTxt}} · Ventana #${{s.inferences_total}}`;
+  }}
+
+  const xyPin = document.getElementById('xyPin');
+  if (inf.estimated_xy_m) {{
+    xyPin.style.display = 'block';
+    xyPin.style.left = inf.estimated_xy_m.x_pct + '%';
+    xyPin.style.top = inf.estimated_xy_m.y_pct + '%';
+    document.getElementById('xyTag').textContent = `(${{inf.estimated_xy_m.x_m.toFixed(2)}}m, ${{inf.estimated_xy_m.y_m.toFixed(2)}}m)`;
+  }} else {{
+    xyPin.style.display = 'none';
+  }}
+
+  document.getElementById('kpiConf').textContent = inf.smoothed_confidence ? (inf.smoothed_confidence * 100).toFixed(1) + '%' : '—';
+  document.getElementById('kpiRaw').textContent = `Instantánea: ${{inf.raw_class || '—'}} (${{inf.raw_confidence ? (inf.raw_confidence*100).toFixed(0)+'%' : '—'}})`;
+  document.getElementById('kpiLat').textContent = inf.latency_ms !== null && inf.latency_ms !== undefined ? inf.latency_ms.toFixed(2) + ' ms' : '—';
+
+  const mq = s.mqtt || {{}};
+  document.getElementById('kpiMqtt').textContent = mq.enabled ? `${{mq.published_batches}} lotes OK` : 'MQTT apagado';
+  document.getElementById('kpiDb').textContent = `SQLite anónimo: ${{s.sqlite_rows_written || 0}} filas · 0 PII`;
+
+  // Map zones + radial heat glow
+  const mapBox = document.getElementById('mapBox');
+  mapBox.querySelectorAll('.zone,.heat-glow').forEach(e => e.remove());
+  Object.entries(s.zones || {{}}).forEach(([z, m]) => {{
+    const [l, t, w, h] = m.box_pct;
+    if (m.observed && (m.prob || 0) > 0.15) {{
+      const g = document.createElement('div');
+      g.className = 'heat-glow';
+      const sz = Math.round(90 + 130 * (m.prob || 0));
+      g.style.left = m.center_pct[0] + '%';
+      g.style.top = m.center_pct[1] + '%';
+      g.style.width = sz + 'px';
+      g.style.height = sz + 'px';
+      g.style.background = (m.prob >= 0.5)
+        ? `radial-gradient(circle, rgba(239,68,68,${{(0.68*m.prob).toFixed(2)}}), rgba(245,158,11,0.18) 55%, transparent 72%)`
+        : `radial-gradient(circle, rgba(245,158,11,${{(0.55*m.prob).toFixed(2)}}), transparent 70%)`;
+      mapBox.appendChild(g);
+    }}
+    const div = document.createElement('div');
+    div.style.left = l + '%'; div.style.top = t + '%';
+    div.style.width = w + '%'; div.style.height = h + '%';
+    if (!m.observed) {{
+      div.className = 'zone unobs';
+      div.innerHTML = `<span class="zp">${{z}}</span><span class="zs">Sin observación</span>`;
+    }} else {{
+      const p = m.prob || 0;
+      div.className = 'zone' + (m.active ? ' active' : '');
+      div.style.background = heatRgba(p);
+      div.style.border = m.active ? '2.5px solid #fecaca' : '1.5px solid rgba(147,197,253,.45)';
+      div.innerHTML = `<span class="zp">${{z}} · ${{(p*100).toFixed(0)}}%</span><span class="zs">${{m.short}}${{m.active ? ' · ACTIVA' : ''}}</span>`;
+    }}
+    mapBox.appendChild(div);
+  }});
+
+  // Probability bars
+  const sp = inf.smoothed_probs || {{}};
+  document.getElementById('probBars').innerHTML = CLASSES.map(c => {{
+    const p = (sp[c] || 0) * 100;
+    const isTop = inf.smoothed_class === c;
+    return `<div class="prob-row"><b style="color:${{isTop ? '#fff' : '#94a3b8'}}">${{c}}</b>` +
+      `<div class="bar-bg"><div class="bar-fg" style="width:${{p.toFixed(1)}}%;background:${{COLORS[c]}}"></div></div>` +
+      `<span style="text-align:right;font-weight:${{isTop ? '800' : '500'}}">${{p.toFixed(1)}}%</span></div>`;
+  }}).join('');
+
+  // RX telemetry + hardware pins
+  ['RX-01', 'RX-02'].forEach((rx, i) => {{
+    const r = (s.receivers || {{}})[rx] || {{}};
+    const col = r.status === 'ONLINE' ? '#22c55e' : (r.status === 'OFFLINE' ? '#ef4444' : '#f59e0b');
+    document.getElementById(i === 0 ? 'pinRx1' : 'pinRx2').style.background = col;
+    document.getElementById(i === 0 ? 'rx1Box' : 'rx2Box').innerHTML =
+      `<b style="color:${{col}}">● ${{rx}} (${{r.status || '—'}})</b><br>` +
+      `Tasa: <b>${{r.rate_hz ?? '—'}} Hz</b> · p95: <b>${{r.p95_ms ?? '—'}} ms</b><br>` +
+      `RSSI: <b>${{r.rssi_median_dbm ?? '—'}} dBm</b> · Amp: ${{r.amp_mean ?? '—'}}<br>` +
+      `Frames: ${{r.frames_total ?? 0}} · Drops: ${{r.queue_drops ?? 0}} · Buf: ${{r.buffer_fill ?? '0/16'}}`;
+  }});
+
+  // Timeline
+  if (inf.smoothed_class) {{
+    timeline.push({{ cls: inf.smoothed_class, conf: inf.smoothed_confidence || 0 }});
+    if (timeline.length > 60) timeline.shift();
+    renderTimeline();
+  }}
+
+  // Calibration panel sync
+  if (s.calibration) renderCalibration(s.calibration);
+
+  // Replay controls sync
+  if (s.replay) {{
+    currentReplay = s.replay;
+    const sel = document.getElementById('repSel');
+    if (!replayPopulated && s.replay.available_sessions) {{
+      sel.innerHTML = s.replay.available_sessions.map(x => `<option value="${{x.session_id}}">${{x.session_id}} (${{x.zone}})</option>`).join('');
+      replayPopulated = true;
+    }}
+    if (sel.value !== s.replay.session_id) sel.value = s.replay.session_id;
+    document.getElementById('btnTour').textContent = 'Auto-Tour: ' + (s.replay.tour_mode ? 'ON' : 'OFF');
+    document.getElementById('btnPause').textContent = s.replay.paused ? 'Reanudar' : 'Pausar';
+    const match = inf.smoothed_class ? (inf.smoothed_class === s.replay.true_zone ? ' ✓ COINCIDE' : ' (transición)') : '';
+    document.getElementById('repTruth').textContent = `Sesión real: ${{s.replay.session_id}} · Real=${{s.replay.true_zone}}${{match}}`;
+  }}
+}}
+
+function renderTimeline() {{
+  const svg = document.getElementById('timelineSvg');
+  const n = timeline.length;
+  if (!n) return;
+  const bw = 600 / 60;
+  let html = '';
+  for (let i = 0; i < n; i++) {{
+    const item = timeline[i];
+    const h = Math.max(8, Math.round(item.conf * 58));
+    const x = (60 - n + i) * bw;
+    const y = 64 - h;
+    html += `<rect x="${{x.toFixed(1)}}" y="${{y}}" width="${{(bw-1.5).toFixed(1)}}" height="${{h}}" rx="2" fill="${{COLORS[item.cls] || '#64748b'}}"><title>${{item.cls}} (${{(item.conf*100).toFixed(0)}}%)</title></rect>`;
+  }}
+  svg.innerHTML = html;
+}}
+
+async function refreshMqtt() {{
+  try {{
+    const r = await fetch('/api/v1/mqtt/last', {{ headers: {{ Authorization: 'Bearer ' + TOKEN }} }});
+    if (r.ok) {{
+      const d = await r.json();
+      if (d.topics && d.topics.length) {{
+        document.getElementById('mqttPre').textContent = JSON.stringify(d.topics, null, 2);
+      }}
+    }}
+  }} catch (e) {{}}
+}}
+
+async function sendReplayCtrl(body) {{
+  await fetch('/api/v1/replay/control', {{
+    method: 'POST',
+    headers: {{ 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN }},
+    body: JSON.stringify(body),
+  }});
+}}
+
+document.getElementById('repSel').addEventListener('change', e => sendReplayCtrl({{ session_id: e.target.value }}));
+document.getElementById('btnTour').addEventListener('click', () => sendReplayCtrl({{ tour_mode: !(currentReplay && currentReplay.tour_mode) }}));
+document.getElementById('btnPause').addEventListener('click', () => sendReplayCtrl({{ paused: !(currentReplay && currentReplay.paused) }}));
+document.getElementById('repSpeed').addEventListener('change', e => sendReplayCtrl({{ speed: parseFloat(e.target.value) }}));
+
+document.querySelectorAll('#calZones .zbtn').forEach(btn => {{
+  btn.addEventListener('click', () => {{
+    const z = btn.dataset.z;
+    const cd = z === 'P1' ? Math.min(2, parseFloat(document.getElementById('calCd').value)) : parseFloat(document.getElementById('calCd').value);
+    const dur = parseFloat(document.getElementById('calDur').value);
+    beep(520, 120);
+    calPost('/api/v1/calibrate/start', {{ zone: z, countdown_s: cd, duration_s: dur }});
+  }});
+}});
+document.getElementById('btnCalTrain').addEventListener('click', () => calPost('/api/v1/calibrate/train', {{ epochs: 22, lr: 0.025 }}));
+document.getElementById('btnCalCancel').addEventListener('click', () => calPost('/api/v1/calibrate/cancel', {{}}));
+document.getElementById('btnCalClear').addEventListener('click', () => calPost('/api/v1/calibrate/clear', {{}}));
+document.getElementById('btnCalLoad').addEventListener('click', () => calPost('/api/v1/calibrate/load', {{}}));
+document.getElementById('btnCalRestore').addEventListener('click', () => calPost('/api/v1/calibrate/restore', {{}}));
+
+// Live SSE stream
+const es = new EventSource('/api/v1/stream');
+es.onmessage = ev => {{
+  document.getElementById('connDot').style.background = '#22c55e';
+  renderSnapshot(JSON.parse(ev.data));
+}};
+es.onerror = () => {{ document.getElementById('connDot').style.background = '#ef4444'; }};
+setInterval(refreshMqtt, 2000);
+refreshMqtt();
+</script></body></html>"""
+
+
+# ---------------------------------------------------------------------------
+# 8. HTTP Server (REST + SSE /api/v1/stream + Live UI)
+# ---------------------------------------------------------------------------
+def make_live_handler(engine: LiveCSIEngine, replay_src: SQLiteReplaySource | None, html_doc: str, token: str):
+    class LiveHandler(http.server.BaseHTTPRequestHandler):
+        protocol_version = 'HTTP/1.1'
+
+        def log_message(self, fmt, *args):
+            return
+
+        def _send_json(self, code: int, payload: dict):
+            raw = json.dumps(payload, ensure_ascii=False, indent=2).encode('utf-8')
+            self.send_response(code)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Content-Length', str(len(raw)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def _auth_ok(self) -> bool:
+            hdr = self.headers.get('Authorization', '')
+            if not hdr.startswith('Bearer '):
+                return False
+            return hmac.compare_digest(hdr[7:].strip(), token)
+
+        def do_GET(self):
+            parsed = urllib.parse.urlparse(self.path)
+            path = parsed.path
+            if path in ('/', '/index.html'):
+                raw = html_doc.encode('utf-8')
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/html; charset=utf-8')
+                self.send_header('Content-Length', str(len(raw)))
+                self.send_header('Cache-Control', 'no-store')
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+
+            if path == '/api/v1/health':
+                s = engine.snapshot()
+                self._send_json(200, {
+                    'status': 'ok',
+                    'schema': 'tesis-oe3-live-health-v1',
+                    'source_mode': s['source_mode'],
+                    'system_state': s['system_state'],
+                    'inferences_total': s['inferences_total'],
+                    'model_weights_sha256': s['model_info']['weights_sha256'],
+                    'mqtt': s['mqtt'],
+                    'sqlite_rows_written': s['sqlite_rows_written'],
+                    'pii_fields_detected': 0,
+                })
+                return
+
+            if path == '/api/v1/stream':
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/event-stream; charset=utf-8')
+                self.send_header('Cache-Control', 'no-cache')
+                self.send_header('Connection', 'keep-alive')
+                self.end_headers()
+                q = engine.subscribe_sse()
+                try:
+                    while True:
+                        try:
+                            payload = q.get(timeout=5.0)
+                            msg = f'data: {payload}\n\n'.encode('utf-8')
+                        except queue.Empty:
+                            msg = b': keepalive\n\n'
+                        self.wfile.write(msg)
+                        self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError, OSError):
+                    pass
+                finally:
+                    engine.unsubscribe_sse(q)
+                return
+
+            if not self._auth_ok():
+                self._send_json(401, {'error': 'unauthorized', 'message': 'Bearer token requerido'})
+                return
+
+            if path == '/api/v1/live':
+                self._send_json(200, engine.snapshot())
+                return
+
+            if path == '/api/v1/history':
+                qs = urllib.parse.parse_qs(parsed.query)
+                limit = int(qs.get('limit', ['60'])[0])
+                self._send_json(200, {'history': engine.recent_history(limit), 'pii_fields_detected': 0})
+                return
+
+            if path == '/api/v1/mqtt/last':
+                self._send_json(200, {'topics': engine.mqtt_pub.get_last_messages(), 'stats': engine.mqtt_pub.stats()})
+                return
+
+            self._send_json(404, {'error': 'not_found'})
+
+        def do_POST(self):
+            path = urllib.parse.urlparse(self.path).path
+            if not self._auth_ok():
+                self._send_json(401, {'error': 'unauthorized'})
+                return
+            length = int(self.headers.get('Content-Length', '0') or '0')
+            body = json.loads(self.rfile.read(length).decode('utf-8')) if length else {}
+
+            if path == '/api/v1/replay/control':
+                if replay_src is None:
+                    self._send_json(400, {'error': 'not_in_replay_mode'})
+                    return
+                self._send_json(200, {'status': 'ok', 'replay': replay_src.control(body)})
+                return
+
+            cal = engine.calibration
+            if path.startswith('/api/v1/calibrate/'):
+                if cal is None:
+                    self._send_json(400, {'error': 'calibration_not_enabled'})
+                    return
+                try:
+                    if path == '/api/v1/calibrate/start':
+                        st = cal.start_zone(
+                            body.get('zone', ''),
+                            countdown_s=body.get('countdown_s', 5.0),
+                            duration_s=body.get('duration_s', 8.0),
+                        )
+                    elif path == '/api/v1/calibrate/cancel':
+                        st = cal.cancel()
+                    elif path == '/api/v1/calibrate/clear':
+                        st = cal.clear(body.get('zone'))
+                    elif path == '/api/v1/calibrate/train':
+                        st = cal.start_training(
+                            epochs=body.get('epochs', 22),
+                            lr=body.get('lr', 0.025),
+                        )
+                    elif path == '/api/v1/calibrate/load':
+                        st = cal.load_saved_calibrated()
+                    elif path == '/api/v1/calibrate/restore':
+                        st = cal.restore_base_model()
+                    else:
+                        self._send_json(404, {'error': 'not_found'})
+                        return
+                    engine.push_calibration_update()
+                    self._send_json(200, {'status': 'ok', 'calibration': st})
+                except ValueError as exc:
+                    self._send_json(400, {'error': str(exc)})
+                return
+
+            self._send_json(404, {'error': 'not_found'})
+
+    return LiveHandler
+
+
+def build_runtime(args):
+    model = LiveCNNModel.from_file(args.model)
+    live_store = None if args.no_sqlite else LiveSQLiteStore(args.live_db)
+    mqtt_pub = AsyncMQTTPublisher(
+        enabled=not args.no_mqtt,
+        host=args.mqtt_host,
+        port=args.mqtt_port,
+        local_id=args.local_id,
+        min_interval_s=args.mqtt_interval,
+    )
+    engine = LiveCSIEngine(
+        model,
+        args.source,
+        mqtt_pub=mqtt_pub,
+        live_store=live_store,
+        smooth_window=args.smooth_window,
+        smooth_alpha=args.smooth_alpha,
+        step_frames=args.step_frames,
+        emit_interval_s=args.emit_interval,
+    )
+    cal_out = getattr(args, 'calibrated_model_out', DEFAULT_CALIBRATED_ARTIFACT)
+    engine.attach_calibration(LiveCalibrationManager(engine, base_model_path=args.model, calibrated_out=cal_out))
+    replay_src = None
+    if args.source == 'replay':
+        source = SQLiteReplaySource(engine, args.replay_db, speed=args.replay_speed, dwell_s=args.replay_dwell)
+        replay_src = source
+    else:
+        source = UARTLiveSource(engine, rx1_port=args.rx1_port, rx2_port=args.rx2_port, filter_mac=args.filter_mac)
+    html_doc = render_live_heatmap_html(args.plan, args.source, args.token)
+    server = http.server.ThreadingHTTPServer((args.host, args.port), make_live_handler(engine, replay_src, html_doc, args.token))
+    server.daemon_threads = True
+    return model, engine, source, mqtt_pub, live_store, server
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--source', choices=('replay', 'uart'), default='replay')
+    p.add_argument('--model', type=Path, default=DEFAULT_ARTIFACT)
+    p.add_argument('--replay-db', type=Path, default=DEFAULT_REPLAY_DB)
+    p.add_argument('--replay-speed', type=float, default=1.0)
+    p.add_argument('--replay-dwell', type=float, default=8.0)
+    p.add_argument('--rx1-port', default=None)
+    p.add_argument('--rx2-port', default=None)
+    p.add_argument('--filter-mac', default=DEFAULT_FILTER_MAC)
+    p.add_argument('--live-db', type=Path, default=DEFAULT_LIVE_DB)
+    p.add_argument('--no-sqlite', action='store_true')
+    p.add_argument('--mqtt-host', default='127.0.0.1')
+    p.add_argument('--mqtt-port', type=int, default=1883)
+    p.add_argument('--local-id', default='piloto_riobamba')
+    p.add_argument('--mqtt-interval', type=float, default=1.0)
+    p.add_argument('--no-mqtt', action='store_true')
+    p.add_argument('--smooth-window', type=int, default=5)
+    p.add_argument('--smooth-alpha', type=float, default=0.45)
+    p.add_argument('--step-frames', type=int, default=16)
+    p.add_argument('--emit-interval', type=float, default=0.35)
+    p.add_argument('--plan', type=Path, default=DEFAULT_PLAN)
+    p.add_argument('--host', default='127.0.0.1')
+    p.add_argument('--port', type=int, default=8790)
+    p.add_argument('--token', default='tesis-csi-vivo-2026')
+    args = p.parse_args(argv)
+
+    _, engine, source, mqtt_pub, live_store, server = build_runtime(args)
+    source.start()
+    print(f'Mapa de calor EN VIVO ({args.source.upper()}) -> http://{args.host}:{args.port}/', flush=True)
+    print(f'MQTT broker: {args.mqtt_host}:{args.mqtt_port} (enabled={not args.no_mqtt}) | SQLite: {args.live_db}', flush=True)
+
+    def _shutdown(signum=None, frame=None):
+        threading.Thread(target=server.shutdown, daemon=True).start()
+
+    signal.signal(signal.SIGINT, _shutdown)
+    signal.signal(signal.SIGTERM, _shutdown)
+    try:
+        server.serve_forever()
+    finally:
+        source.stop()
+        mqtt_pub.stop()
+        if live_store is not None:
+            live_store.close()
+        server.server_close()
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

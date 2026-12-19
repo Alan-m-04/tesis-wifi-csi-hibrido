@@ -1,0 +1,72 @@
+{
+  "schema": "VERIFICACION_OE1_OE3_TABLA_3_14_VIVO_V1",
+  "started_utc": "2026-12-19T00:41:47.082256+00:00",
+  "finished_utc": "2026-12-19T00:42:17.171148+00:00",
+  "source_mode_observed": "uart",
+  "observation_duration_s": 30.0,
+  "sse_snapshots_observed": 87,
+  "sse_errors": [],
+  "table_3_14_live_checks": {
+    "tasa_efectiva_muestreo_hz": {
+      "criterion": ">= 95 Hz",
+      "rx1_median_hz": 100.0,
+      "rx2_median_hz": 100.0,
+      "rx1_p95_interval_ms_median": 11.47,
+      "rx2_p95_interval_ms_median": 12.49,
+      "max_queue_drops_observed": 0,
+      "pass": true
+    },
+    "disponibilidad_continua": {
+      "criterion": ">= 95 %",
+      "valid_dual_rx_ticks": 87,
+      "total_ticks": 87,
+      "availability_pct": 100.0,
+      "pass": true
+    },
+    "latencia_inferencia_borde": {
+      "criterion": "< 500 ms (P95)",
+      "n": 87,
+      "p50_ms": 4.151,
+      "p95_ms": 10.902,
+      "p99_ms": 13.507,
+      "pass": true
+    },
+    "latencia_extremo_a_extremo": {
+      "criterion": "<= 2000 ms (P95)",
+      "n": 87,
+      "p50_ms": 14.942,
+      "p95_ms": 32.07,
+      "p99_ms": 84.217,
+      "note": "Suma en vivo de edad de la ultima trama CSI recibida por UART + inferencia CNN + entrega SSE al navegador.",
+      "pass": true
+    },
+    "interoperabilidad_rest_bi": {
+      "criterion": ">= 99 %",
+      "requests_sent": 200,
+      "requests_ok_200": 200,
+      "requests_failed": 0,
+      "success_rate_pct": 100.0,
+      "http_p50_ms": 1.059,
+      "http_p95_ms": 2.13,
+      "http_p99_ms": 4.56,
+      "pass": true
+    },
+    "minimizacion_datos_pii": {
+      "criterion": "0 campos identificables",
+      "pii_fields_detected": 0,
+      "mqtt_live_check": {
+        "checked": true,
+        "received_topics": [
+          "mipyme/piloto_riobamba/agregado/vivo",
+          "mipyme/piloto_riobamba/ocupacion/nivel",
+          "mipyme/piloto_riobamba/ocupacion/zonas",
+          "mipyme/piloto_riobamba/sistema/estado"
+        ],
+        "pii_leaks": [],
+        "returncode": 0,
+        "received_count": 4
+      },
+      "pass": true
+    }
+  }
+}
