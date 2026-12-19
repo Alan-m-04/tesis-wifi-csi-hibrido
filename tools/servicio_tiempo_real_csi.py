@@ -18,7 +18,6 @@ Optional subcarrier decoder remains OFF (raw int8 byte-pairs only).
 import argparse
 import base64
 import collections
-import copy
 import datetime
 import fcntl
 import glob
@@ -26,6 +25,7 @@ import hashlib
 import hmac
 import http.server
 import importlib.util
+import itertools
 import json
 import math
 import os
@@ -50,9 +50,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 if __package__:
-    from .bosque_csi import SimpleRandomForest, extract_rf_features
+    from .bosque_csi import SimpleRandomForest, stereo_features, train_stereo_forest as _train_forest
 else:
-    from bosque_csi import SimpleRandomForest, extract_rf_features
+    from bosque_csi import SimpleRandomForest, stereo_features, train_stereo_forest as _train_forest
 
 REPO = Path(__file__).resolve().parents[1]
 DEFAULT_ARTIFACT = REPO / 'results/modelo_cnn_5clases_fisico_20261218.json'
@@ -291,14 +291,6 @@ def _partial_conv_forward(x, mask, weight, bias):
 
 def _dense_forward(x, weights, bias):
     return [sum(w * v for w, v in zip(row, x)) + b for row, b in zip(weights, bias)]
-
-
-def stereo_features(receivers):
-    """Ordered RX-01, RX-02 descriptors from unnormalized ht_256 pairs."""
-    features = extract_rf_features({'receivers': receivers})
-    half = len(features) // 2
-    differences = [a - b for a, b in zip(features[:half], features[half:])]
-    return features + differences
 
 
 class LiveCNNModel:
@@ -945,11 +937,55 @@ def _train_epochs(trainer, cnn, examples, epochs, lr):
         yield total_loss / len(examples), rate, step
 
 
-def _train_forest(items, n_classes):
-    forest = SimpleRandomForest(n_trees=65, seed=20261218)
-    features = [stereo_features(w['receivers']) for w, _ in items]
-    forest.fit(features, [label for _, label in items], n_classes)
-    return forest
+def _prepare_cnn(trainer, cfg, artifact, items, evidence):
+    """Fit channel statistics only on the samples available to this training stage."""
+    sums = [0.0] * 5
+    squares = [0.0] * 5
+    count = 0
+    for window, _ in items:
+        for rx in window['receivers']:
+            for row in rx['x']:
+                for cell in row:
+                    for channel in range(5):
+                        value = cell[channel]
+                        sums[channel] += value
+                        squares[channel] += value * value
+                    count += 1
+    means = [total / count for total in sums]
+    stds = [max(1e-6, math.sqrt(max(0.0, square / count - mean ** 2)))
+            for square, mean in zip(squares, means)]
+    cnn = trainer.TrainableCNN(cfg)
+    artifact['normalization'] = {
+        'method': 'z_score_clipped', 'channels_normalized': 5,
+        'means': means, 'stds': stds, 'clip_min': -5.0, 'clip_max': 5.0,
+    }
+    artifact['parameters'] = cnn.parameter_count
+    artifact['weights'] = cnn.weights
+    candidate = LiveCNNModel(artifact)
+    groups = [[] for _ in candidate.class_names]
+    for window, label in items:
+        receivers = [dict(rx, x=candidate._normalize_x(rx['x'])) for rx in window['receivers']]
+        groups[label].append({'evidence_type': evidence, 'receivers': receivers,
+                              'target_count': label, 'target_xy': []})
+    max_count = max(map(len, groups))
+    balanced = []
+    for group in groups:
+        if group:
+            balanced.extend(itertools.islice(itertools.cycle(group), max_count))
+    return cnn, candidate, balanced
+
+
+def _select_checkpoint(history):
+    """Prefer accuracy once geometric mean probability of the true label reaches 0.5."""
+    def priority(index):
+        entry = history[index]
+        loss = entry['val_loss']
+        accuracy = entry['val_accuracy']
+        if loss > math.log(2):
+            return (1, loss, -accuracy)
+        return (0, -accuracy, loss)
+
+    return 1 + min(range(len(history)), key=priority)
 
 
 def _validation_score(probabilities, labels):
@@ -1225,50 +1261,6 @@ class LiveCalibrationManager:
             trainer.ALLOWED_TRAINING_EVIDENCE = (evidence,)
             class_names = list(self.engine.allowed_classes)
             raw_items, validation = _temporal_split(populated, class_names, max_per_zone)
-            # Fit normalization and balance classes only on the earlier windows.
-            sums = [0.0] * 5
-            sq = [0.0] * 5
-            cnt = 0
-            for w, _ in raw_items:
-                for rx in w['receivers']:
-                    for row in rx['x']:
-                        for cell in row:
-                            for c in range(5):
-                                v = cell[c]
-                                sums[c] += v
-                                sq[c] += v * v
-                            cnt += 1
-            means = [s / cnt for s in sums]
-            stds = [max(1e-6, math.sqrt(max(0.0, sq[c] / cnt - means[c] ** 2))) for c in range(5)]
-
-            # Build normalized TrainableCNN examples
-            norm_by_c = {i: [] for i in range(len(class_names))}
-            for idx, (w, cls_i) in enumerate(raw_items):
-                rxs = []
-                for rx in w['receivers']:
-                    x2 = [
-                        [[max(-5.0, min(5.0, (cell[c] - means[c]) / stds[c])) for c in range(5)] + [cell[5]] for cell in row]
-                        for row in rx['x']
-                    ]
-                    rxs.append({'x': x2, 'mask': rx['mask'], 'present': True, 'partial': False})
-                ex = {
-                    'id': f'calib-{idx:04d}',
-                    'session_id': f'calib_{class_names[cls_i]}',
-                    'evidence_type': evidence,
-                    'receivers': rxs,
-                    'target_count': cls_i,
-                    'target_xy': [],
-                }
-                norm_by_c[cls_i].append(ex)
-
-            max_n = max(len(v) for v in norm_by_c.values() if v)
-            balanced = []
-            for cls_i, vs in norm_by_c.items():
-                if not vs:
-                    continue
-                reps = (max_n + len(vs) - 1) // len(vs)
-                balanced.extend((vs * reps)[:max_n])
-
             cfg = trainer.Config(
                 frames=self.engine.model.frames,
                 pairs=self.engine.model.pairs,
@@ -1280,7 +1272,6 @@ class LiveCalibrationManager:
                 max_gap_us=self.engine.model.max_gap_us,
             )
 
-            cnn = trainer.TrainableCNN(cfg)
             artifact = {
                 'schema': 'tesis-cnn-live-artifact-v1',
                 'created_utc': now_utc_iso(),
@@ -1296,20 +1287,9 @@ class LiveCalibrationManager:
                 },
                 'class_names': class_names,
                 'config': cfg.to_dict(),
-                'normalization': {
-                    'method': 'z_score_clipped',
-                    'channels_normalized': 5,
-                    'means': means,
-                    'stds': stds,
-                    'clip_min': -5.0,
-                    'clip_max': 5.0,
-                },
-                'parameters': cnn.parameter_count,
-                'weights': cnn.weights,
             }
-            candidate = LiveCNNModel(artifact)
+            cnn, candidate, balanced = _prepare_cnn(trainer, cfg, artifact, raw_items, evidence)
             labels = [label for _, label in validation]
-            best_score = (math.inf, math.inf)
             history = []
             rf_probs = None
             with ThreadPoolExecutor(max_workers=1) as pool:
@@ -1337,29 +1317,43 @@ class LiveCalibrationManager:
                     history.append({'lr': rate, 'step': step, 'train_loss': loss,
                                     'val_loss': val_loss, 'val_accuracy': -neg_accuracy,
                                     'rf_weight': weight})
-                    if (neg_accuracy, val_loss) < best_score:
-                        best_score = (neg_accuracy, val_loss)
-                        best_weights = copy.deepcopy(cnn.weights)
-                        best_epoch = len(history)
                     with self._lock:
                         self.message = (f'Época {len(history)}/{epochs} · '
                                         f'validación del ensamble {-neg_accuracy:.1%} · pérdida {val_loss:.3f}')
                     self.engine.push_calibration_update()
 
-            neg_accuracy, val_loss = best_score
-            rf_weight = history[best_epoch - 1]['rf_weight']
-            w_sha = hashlib.sha256(json.dumps(best_weights, sort_keys=True, allow_nan=False).encode()).hexdigest()
-            artifact['weights'] = best_weights
+            best_epoch = _select_checkpoint(history)
+            selected = history[best_epoch - 1]
+            rf_weight = selected['rf_weight']
+
+            # The cap limits model selection only. Refit from the same seed, with fresh
+            # Adam moments and the same prefix of the original cosine schedule.
+            all_items = [(w, label) for label, zone in enumerate(class_names)
+                         for w in populated.get(zone, [])]
+            cnn, _, balanced = _prepare_cnn(trainer, cfg, artifact, all_items, evidence)
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                future = pool.submit(_train_forest, all_items, len(class_names))
+                schedule = _train_epochs(trainer, cnn, balanced, epochs, lr)
+                for epoch, (loss, _, _) in enumerate(itertools.islice(schedule, best_epoch), 1):
+                    if not math.isfinite(loss):
+                        raise ValueError('Reajuste inestable.')
+                    with self._lock:
+                        self.message = f'Reajuste con {len(all_items)} ventanas · época {epoch}/{best_epoch}'
+                    self.engine.push_calibration_update()
+                forest = future.result()
+            w_sha = hashlib.sha256(json.dumps(cnn.weights, sort_keys=True, allow_nan=False).encode()).hexdigest()
             artifact['weights_sha256'] = w_sha
             artifact['stereo_rf'] = {'weight': rf_weight, 'trees': forest.trees}
             new_model = LiveCNNModel(artifact)
             correct = sum(new_model.predict_window(w['receivers'])['pred_index'] == label
-                          for w, label in raw_items)
+                          for w, label in all_items)
             dur_s = round(time.monotonic() - t0, 2)
             artifact['calibration_summary'] = {
                 'zones_calibrated': sorted(populated),
                 'windows_per_zone': {z: len(ws) for z, ws in populated.items()},
-                'windows_used': len(raw_items) + len(validation),
+                'windows_used': len(all_items),
+                'selection_windows': len(raw_items) + len(validation),
+                'refit_windows': len(all_items),
                 'training_windows': len(raw_items),
                 'validation_windows': len(validation),
                 'best_epoch': best_epoch,
@@ -1367,9 +1361,9 @@ class LiveCalibrationManager:
                 'rf_weight': rf_weight,
                 'train_loss_start': history[0]['train_loss'],
                 'train_loss_end': history[-1]['train_loss'],
-                'in_sample_accuracy': correct / len(raw_items),
-                'validation_accuracy': -neg_accuracy,
-                'validation_loss': val_loss,
+                'in_sample_accuracy': correct / len(all_items),
+                'validation_accuracy': selected['val_accuracy'],
+                'validation_loss': selected['val_loss'],
                 'duration_s': dur_s,
             }
             artifact['training_history'] = history
@@ -1385,7 +1379,8 @@ class LiveCalibrationManager:
                 }
                 self.message = (
                     f'¡Modelo recalibrado y activo! {len(populated)} zonas · '
-                    f'validación temporal {-neg_accuracy:.1%} ({len(validation)} ventanas en {dur_s:.1f} s)'
+                    f"validación temporal {selected['val_accuracy']:.1%} · "
+                    f"reajuste con {len(all_items)} ventanas · {dur_s:.1f} s"
                 )
             self.engine.push_calibration_update()
         except Exception as exc:

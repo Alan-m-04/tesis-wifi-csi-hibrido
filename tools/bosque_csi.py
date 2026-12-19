@@ -129,3 +129,18 @@ def extract_rf_features(w):
         var_r = sum((r - mean_r) ** 2 for r in rssis) / n_t
         vec.extend([mean_r, var_r])
     return vec
+
+
+def stereo_features(receivers):
+    """Ordered RX-01, RX-02 descriptors from unnormalized ht_256 pairs."""
+    features = extract_rf_features({'receivers': receivers})
+    half = len(features) // 2
+    differences = [a - b for a, b in zip(features[:half], features[half:])]
+    return features + differences
+
+
+def train_stereo_forest(items, n_classes):
+    forest = SimpleRandomForest(n_trees=65, seed=20261218)
+    features = [stereo_features(w['receivers']) for w, _ in items]
+    forest.fit(features, [label for _, label in items], n_classes)
+    return forest

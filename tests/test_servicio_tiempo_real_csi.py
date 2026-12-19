@@ -11,6 +11,7 @@ import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / 'tools'))
@@ -308,8 +309,11 @@ class TestServicioTiempoRealCSI(unittest.TestCase):
                 summary = st['last_training']
                 self.assertEqual(len(history), 6)
                 self.assertAlmostEqual(history[-1]['lr'], 0.03 * 0.05)
-                self.assertEqual(summary['best_epoch'], 1 + min(
-                    range(6), key=lambda i: (-history[i]['val_accuracy'], history[i]['val_loss'])))
+                selected = history[summary['best_epoch'] - 1]
+                self.assertEqual(selected['val_loss'], summary['validation_loss'])
+                self.assertEqual(selected['val_accuracy'], summary['validation_accuracy'])
+                self.assertEqual(selected['rf_weight'], saved.rf_weight)
+                self.assertEqual(summary['refit_windows'], sum(counts.values()))
                 for prev, curr in zip(history, history[1:]):
                     self.assertGreater(curr['step'], prev['step'])
                     self.assertLess(curr['lr'], prev['lr'])
@@ -344,7 +348,116 @@ def receiver(level):
     return buf.latest_window()
 
 
+def calibrated_stacking_control(cnn, forest, temperatures, weights):
+    """Offline ablation control. The deployed ensemble retains a scalar weight."""
+    def scale(probs, temperature):
+        values = [max(1e-6, p) ** (1 / temperature) for p in probs]
+        total = sum(values)
+        return [value / total for value in values]
+
+    left = scale(cnn, temperatures[0])
+    right = scale(forest, temperatures[1])
+    mixed = [(1 - w) * a + w * b for a, b, w in zip(left, right, weights, strict=True)]
+    total = sum(mixed)
+    return [p / total for p in mixed]
+
+
 class TestCalibration(unittest.TestCase):
+    def test_temperature_and_stacking_control_against_global_weight(self):
+        cnn, forest = [0.8, 0.2], [0.1, 0.9]
+        uniform = calibrated_stacking_control(cnn, forest, (1, 1), [0.3, 0.3])
+        self.assertAlmostEqual(uniform[0], 0.59)
+        self.assertAlmostEqual(uniform[1], 0.41)
+        # T=0.5 squares CNN probabilities. The two classes use distinct RF weights.
+        calibrated = calibrated_stacking_control(cnn, forest, (0.5, 1), [0.25, 0.75])
+        expected = [0.75 * 16 / 17 + 0.25 * 0.1, 0.25 / 17 + 0.75 * 0.9]
+        self.assertAlmostEqual(calibrated[0], expected[0] / sum(expected))
+        self.assertAlmostEqual(sum(calibrated), 1)
+        loss, accuracy = live._validation_score([uniform, calibrated], [0, 0])
+        self.assertEqual(accuracy, 1)
+        self.assertGreater(loss, live._validation_score([uniform], [0])[0])
+
+    def test_checkpoint_rejects_underconfident_early_peak(self):
+        history = [
+            {'val_loss': 1.35, 'val_accuracy': 0.61},
+            {'val_loss': 1.17, 'val_accuracy': 0.93},
+            {'val_loss': 0.72, 'val_accuracy': 0.86},
+            {'val_loss': 0.46, 'val_accuracy': 0.88},
+            {'val_loss': 0.38, 'val_accuracy': 0.88},
+        ]
+        self.assertEqual(live._select_checkpoint(history[:3]), 3)
+        self.assertEqual(live._select_checkpoint(history), 5)
+        history.append({'val_loss': 0.44, 'val_accuracy': 0.94})
+        self.assertEqual(live._select_checkpoint(history), 6)
+
+    def test_three_zone_calibration_refits_both_models_and_freezes_fusion(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = live.LiveCNNModel.from_file(live.DEFAULT_ARTIFACT)
+            pub = live.AsyncMQTTPublisher(enabled=False)
+            self.addCleanup(pub.stop)
+            engine = live.LiveCSIEngine(base, 'replay', mqtt_pub=pub, zone_meta=live.ZONE_LAYOUTS['3zonas'])
+            out = Path(td) / 'three.json'
+            cal = live.LiveCalibrationManager(engine, base_model_path=live.DEFAULT_ARTIFACT,
+                                              calibrated_out=out)
+            self.assertEqual(list(cal.buffers), ['VACIO', 'P1', 'P2', 'P3'])
+            for i, (zone, windows) in enumerate(cal.buffers.items()):
+                for j in range(8):
+                    windows.append({'zone': zone, 'receivers': [receiver(5 + i * 12 + j), receiver(25)]})
+            stages = []
+            train_epochs = live._train_epochs
+
+            def trace_epochs(trainer, cnn, examples, epochs, lr):
+                steps = []
+                stages.append((len(examples), steps))
+                for item in train_epochs(trainer, cnn, examples, epochs, lr):
+                    steps.append(item[2])
+                    yield item
+
+            with patch.object(live, '_train_epochs', trace_epochs), patch.object(
+                live, '_train_forest', wraps=live._train_forest
+            ) as forest:
+                cal._run_training(cal.buffers, epochs=5, lr=0.022, max_per_zone=6)
+            self.assertEqual(cal.state, 'READY', cal.message)
+            summary = cal.last_training
+            self.assertEqual((summary['training_windows'], summary['validation_windows']), (16, 8))
+            self.assertEqual(summary['refit_windows'], 32)
+            self.assertEqual([len(call.args[0]) for call in forest.call_args_list], [16, 32])
+            self.assertEqual([n for n, steps in stages], [16, 32])
+            self.assertEqual(stages[1][1], list(range(2, 2 * summary['best_epoch'] + 1, 2)))
+            all_windows = [w for windows in cal.buffers.values() for w in windows]
+            self.assertEqual([w for w, _ in forest.call_args_list[1].args[0]], all_windows)
+            saved = live.LiveCNNModel.from_file(out)
+            self.assertAlmostEqual(saved.means[0], (5 + 1.5 * 12 + 3.5 + 25) / (2 * 128))
+            checkpoint = saved.artifact['training_history'][summary['best_epoch'] - 1]
+            self.assertEqual(saved.rf_weight, checkpoint['rf_weight'])
+            self.assertEqual(saved.class_names, list(cal.buffers))
+            self.assertEqual(live.check_zero_pii(saved.artifact), [])
+            self.assertLess(out.stat().st_size, 5_000_000)
+            cal.load_saved_calibrated()
+            snap = engine._make_idle_snapshot()
+            self.assertNotIn('P4', snap['zones'])
+            self.assertNotIn('P4', json.dumps(live.build_live_mqtt_messages(snap)))
+            html = live.render_live_heatmap_html(live.DEFAULT_PLAN, 'replay', 'test',
+                                                 zone_meta=engine.zone_meta)
+            self.assertNotIn('data-z="P4"', html)
+            self.assertIn('data-z="P3"', html)
+
+    def test_legacy_artifacts_and_weighted_stereo_fallback(self):
+        base = live.LiveCNNModel.from_file(live.DEFAULT_ARTIFACT)
+        # The previous v1 artifact stores a global weight and JSON CART trees.
+        previous = dict(base.artifact, stereo_rf={'weight': 0.3, 'trees': [['leaf', 2]]})
+        legacy = live.LiveCNNModel(previous)
+        windows = [receiver(12), receiver(52)]
+        cnn = base.predict_window(windows, full_precision=True)
+        mixed = legacy.predict_window(windows, full_precision=True)
+        for zone, p in cnn['class_probs'].items():
+            self.assertAlmostEqual(mixed['class_probs'][zone], 0.7 * p + 0.3 * (zone == 'P2'))
+        for missing in (0, 1):
+            single = windows.copy()
+            single[missing] = {'present': False}
+            self.assertEqual(legacy.predict_window(single)['class_probs'],
+                             base.predict_window(single)['class_probs'])
+
     def test_adam_keeps_momentum_across_epochs(self):
         class Trainer:
             @staticmethod
