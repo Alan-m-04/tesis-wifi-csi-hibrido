@@ -11,23 +11,26 @@ publisher, anonymous SQLite aggregate store, and SSE real-time web UI:
                        TCSI v1 sessions from SQLite (for hardware-free testing
                        and live defense backup).
 
-Privacy-by-Design: exports and stores ONLY anonymized spatial aggregates
-(zero raw CSI exposed via API/MQTT/live-DB, zero video/audio, zero PII).
+Privacy-by-Design: API, MQTT and live SQLite contain only anonymous aggregates.
+Calibration saves numeric windows locally without wire metadata or identifiers.
 Optional subcarrier decoder remains OFF (raw int8 byte-pairs only).
 """
 import argparse
 import base64
 import collections
+import copy
 import datetime
 import fcntl
 import glob
 import hashlib
 import hmac
 import http.server
+import importlib.util
 import json
 import math
 import os
 import queue
+import random
 import re
 import select
 import shutil
@@ -37,16 +40,24 @@ import statistics
 import struct
 import subprocess
 import sys
+import tempfile
 import termios
 import threading
 import time
 import urllib.parse
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+if __package__:
+    from .bosque_csi import SimpleRandomForest, extract_rf_features
+else:
+    from bosque_csi import SimpleRandomForest, extract_rf_features
 
 REPO = Path(__file__).resolve().parents[1]
 DEFAULT_ARTIFACT = REPO / 'results/modelo_cnn_5clases_fisico_20261218.json'
 DEFAULT_CALIBRATED_ARTIFACT = REPO / 'results/local/modelo_cnn_calibrado_vivo.json'
+DEFAULT_DATASET = REPO / 'results/local/calibracion_viva_dataset.json'
 DEFAULT_REPLAY_DB = REPO / 'results/local/campana-presencia-p05-r1/entrega_presencia_localizacion_r2/campana_11sesiones_fisica.sqlite3'
 DEFAULT_LIVE_DB = REPO / 'results/local/live_oe3_aggregates.sqlite3'
 DEFAULT_PLAN = REPO / 'results/figuras_hito_fisico_20261215/plano_habitacion_amoblado_20261215.png'
@@ -272,6 +283,14 @@ def _dense_forward(x, weights, bias):
     return [sum(w * v for w, v in zip(row, x)) + b for row, b in zip(weights, bias)]
 
 
+def stereo_features(receivers):
+    """Ordered RX-01, RX-02 descriptors from unnormalized ht_256 pairs."""
+    features = extract_rf_features({'receivers': receivers})
+    half = len(features) // 2
+    differences = [a - b for a, b in zip(features[:half], features[half:])]
+    return features + differences
+
+
 class LiveCNNModel:
     """Standalone exact-parity forward engine for exported TrainableCNN artifacts."""
 
@@ -296,6 +315,14 @@ class LiveCNNModel:
         self.weights = artifact['weights']
         self.weights_sha256 = artifact.get('weights_sha256', '')
         self.parameters = int(artifact.get('parameters', 0))
+        self.forest = None
+        stereo = artifact.get('stereo_rf')
+        if stereo is not None:
+            self.rf_weight = float(stereo['weight'])
+            if not 0 < self.rf_weight < 1 or not stereo['trees']:
+                raise ValueError('Ensamble estéreo inválido.')
+            self.forest = SimpleRandomForest()
+            self.forest.trees = stereo['trees']
 
     @classmethod
     def from_file(cls, path: Path) -> 'LiveCNNModel':
@@ -329,7 +356,7 @@ class LiveCNNModel:
             len({t for t, _ in positions}) / self.frames,
         ]
 
-    def predict_window(self, receivers_raw: list) -> dict:
+    def predict_window(self, receivers_raw: list, *, full_precision=False) -> dict:
         """receivers_raw: list of dicts {'x': [T][P][6], 'mask': [T][P], 'present': bool}."""
         t0_ns = time.perf_counter_ns()
         encoded = []
@@ -364,6 +391,13 @@ class LiveCNNModel:
         k = len(self.class_names)
         # Class probabilities across the 5 trained physical classes (VACIO, P1..P4)
         cls_probs = probs_all[:k]
+        if self.forest is not None and len(encoded) == 2 and all(
+            not rx.get('partial') and all(map(all, rx['mask'])) for rx in receivers_raw
+        ):
+            rf_probs = self.forest.probabilities(stereo_features(receivers_raw), k)
+            cls_probs = [(1 - self.rf_weight) * cnn + self.rf_weight * rf
+                         for cnn, rf in zip(cls_probs, rf_probs)]
+            probs_all[k:] = [p * (1 - self.rf_weight) for p in probs_all[k:]]
         pred_idx = max(range(k), key=lambda i: cls_probs[i])
         latency_ms = (time.perf_counter_ns() - t0_ns) / 1e6
         return {
@@ -372,25 +406,34 @@ class LiveCNNModel:
             'pred_index': pred_idx,
             'pred_class': self.class_names[pred_idx],
             'confidence': round(cls_probs[pred_idx], 4),
-            'class_probs': {self.class_names[i]: round(cls_probs[i], 4) for i in range(k)},
+            'class_probs': {zone: p if full_precision else round(p, 4)
+                            for zone, p in zip(self.class_names, cls_probs)},
             'overflow_prob': round(probs_all[k], 4) if len(probs_all) > k else 0.0,
             'latency_ms': round(latency_ms, 3),
         }
 
 
 class TemporalSmoother:
-    """EMA + sliding-window majority smoother to prevent live heatmap flicker."""
+    """EMA + consecutive votes with a probability margin to prevent live heatmap flicker."""
 
-    def __init__(self, class_names: list, window_size: int = 5, alpha: float = 0.45):
+    def __init__(self, class_names: list, window_size: int = 5, alpha: float = 0.45,
+                 *, min_margin: float = 0.10, consecutive_votes: int = 2):
+        if not 0 <= min_margin <= 1 or consecutive_votes < 1:
+            raise ValueError('Parámetros de histéresis inválidos.')
+        self.min_margin = min_margin
+        self.consecutive_votes = consecutive_votes
         self.class_names = list(class_names)
         self.window_size = max(1, int(window_size))
         self.alpha = float(alpha)
-        self.ema = None
         self.recent_preds = collections.deque(maxlen=self.window_size)
+        self.reset()
 
     def reset(self):
         self.ema = None
         self.recent_preds.clear()
+        self.active = None
+        self.challenger = None
+        self.streak = 0
 
     def update(self, class_probs: dict) -> dict:
         if self.ema is None:
@@ -404,7 +447,20 @@ class TemporalSmoother:
         ema_top = max(self.class_names, key=lambda c: norm_ema[c])
         self.recent_preds.append(ema_top)
         counts = collections.Counter(self.recent_preds)
-        stable_cls = max(counts.keys(), key=lambda c: (counts[c], norm_ema[c]))
+        if self.active is None:
+            self.active = ema_top
+        margin = (self.ema[ema_top] - self.ema[self.active]) / total
+        if ema_top != self.active and margin >= self.min_margin:
+            self.streak = self.streak + 1 if self.challenger == ema_top else 1
+            self.challenger = ema_top
+            if self.streak >= self.consecutive_votes:
+                self.active = ema_top
+                self.challenger = None
+                self.streak = 0
+        else:
+            self.challenger = None
+            self.streak = 0
+        stable_cls = self.active
         return {
             'smoothed_class': stable_cls,
             'smoothed_confidence': norm_ema[stable_cls],
@@ -679,7 +735,7 @@ class AsyncMQTTPublisher:
                 'published_batches': self.published_batches,
                 'failed_batches': self.failed_batches,
                 'last_publish_utc': self.last_publish_utc,
-                'last_error': self.last_error,
+                'last_error': 'mqtt_publish_failed' if self.last_error else None,
                 'topics_count': len(self.last_messages),
             }
 
@@ -806,49 +862,216 @@ class ReceiverBuffer:
         }
 
 
+def _write_json_atomic(path, data, *, size_limit=None):
+    payload = json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode()
+    if size_limit and len(payload) >= size_limit:
+        raise ValueError('El artefacto supera el tamaño permitido.')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        try:
+            tmp.write(payload)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+            tmp.close()
+            os.replace(tmp.name, path)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+
+
+def _temporal_split(populated, class_names, max_per_zone):
+    train, validation = [], []
+    for label, zone in enumerate(class_names):
+        windows = populated.get(zone, [])
+        if len(windows) < 4:
+            continue
+        if len(windows) > max_per_zone:
+            windows = [windows[i * (len(windows) - 1) // (max_per_zone - 1)]
+                       for i in range(max_per_zone)]
+        cut = len(windows) * 4 // 5
+        train.extend((w, label) for w in windows[:cut])
+        validation.extend((w, label) for w in windows[cut:])
+    return train, validation
+
+
+def _adam_update(weights, gradients, first, second, step, lr):
+    for i, value in enumerate(weights):
+        if isinstance(value, list):
+            _adam_update(value, gradients[i], first[i], second[i], step, lr)
+            continue
+        grad = gradients[i]
+        first[i] = 0.9 * first[i] + 0.1 * grad
+        second[i] = 0.999 * second[i] + 0.001 * grad * grad
+        corrected_mean = first[i] / (1 - 0.9 ** step)
+        corrected_var = second[i] / (1 - 0.999 ** step)
+        weights[i] -= lr * corrected_mean / (math.sqrt(corrected_var) + 1e-8)
+
+
+def _train_epochs(trainer, cnn, examples, epochs, lr):
+    def zeros():
+        return {k: trainer._zeros_like(w) for k, w in cnn.weights.items()}
+
+    first, second = zeros(), zeros()
+    step = 0
+    rng = random.Random(2026)
+    for epoch in range(epochs):
+        # Cosine annealing down to 5% of the initial learning rate.
+        phase = math.pi * epoch / max(1, epochs - 1)
+        rate = lr * (0.05 + 0.475 * (1 + math.cos(phase)))
+        rng.shuffle(examples)
+        total_loss = 0.0
+        for start in range(0, len(examples), 16):
+            batch = examples[start:start + 16]
+            gradients = zeros()
+            for example in batch:
+                loss, grads, _ = cnn.forward_and_loss(example, obj_weight=0, xy_weight=0)
+                total_loss += loss
+                for key in gradients:
+                    trainer._add_inplace(gradients[key], grads[key])
+            step += 1
+            for key, weights in cnn.weights.items():
+                trainer._scale_inplace(gradients[key], 1 / len(batch))
+                _adam_update(weights, gradients[key], first[key], second[key], step, rate)
+        yield total_loss / len(examples), rate, step
+
+
+def _train_forest(items, n_classes):
+    forest = SimpleRandomForest(n_trees=65, seed=20261218)
+    features = [stereo_features(w['receivers']) for w, _ in items]
+    forest.fit(features, [label for _, label in items], n_classes)
+    return forest
+
+
+def _validation_score(probabilities, labels):
+    loss = 0.0
+    correct = 0
+    for probs, label in zip(probabilities, labels, strict=True):
+        loss -= math.log(max(1e-15, probs[label]))
+        correct += max(range(len(probs)), key=probs.__getitem__) == label
+    return loss / len(labels), correct / len(labels)
+
+
 class LiveCalibrationManager:
     """In-browser live quick-calibration manager: capture 5 zones -> train TrainableCNN -> hot-swap."""
 
-    def __init__(self, engine: 'LiveCSIEngine', *, base_model_path: Path, calibrated_out: Path = DEFAULT_CALIBRATED_ARTIFACT):
+    BUSY = ('COUNTDOWN', 'RECORDING', 'SAVING', 'TRAINING', 'LOADING')
+
+    def __init__(self, engine: 'LiveCSIEngine', *, base_model_path: Path,
+                 calibrated_out: Path = DEFAULT_CALIBRATED_ARTIFACT,
+                 dataset_path: Path | None = None):
         self.engine = engine
         self.base_model_path = Path(base_model_path)
         self.calibrated_out = Path(calibrated_out)
+        self.dataset_path = (Path(dataset_path) if dataset_path else
+                             self.calibrated_out.with_name(DEFAULT_DATASET.name))
+        self._pending = []
+        self._append = True
+        self._dataset_loaded = False
         self._lock = threading.Lock()
-        self.state = 'IDLE'  # IDLE | COUNTDOWN | RECORDING | TRAINING | READY | ERROR
+        self.state = 'IDLE'
         self.target_zone = None
         self.countdown_end_mono = 0.0
         self.record_end_mono = 0.0
-        self.duration_s = 8.0
+        self.duration_s = 60.0
         self.last_capture_mono = 0.0
         self.min_capture_gap_s = 0.18
+        self._last_frame_counts = None
         self.buffers = {c: [] for c in engine.model.class_names}
-        self.message = 'Listo para calibrar. Graba ~8 s en cada zona (VACIO, P1–P4) y pulsa Recalibrar CNN.'
+        self.message = 'Graba hasta 60 s por zona o carga las muestras guardadas para reentrenar.'
         self.last_training = None
         self.using_calibrated = False
         self._train_thread = None
 
-    def start_zone(self, zone: str, countdown_s: float = 5.0, duration_s: float = 8.0) -> dict:
+    def _require_available(self):
+        if self.state in self.BUSY:
+            raise ValueError('Espera a que termine la operación en curso.')
+
+    def _dataset_header(self):
+        model = self.engine.model
+        return {'schema': 'tesis-calibracion-viva-v1', 'source': self.engine.source_mode,
+                'geometry': 'ht_256', 'rx_order': ['RX-01', 'RX-02'],
+                'frames': model.frames, 'pairs': model.pairs, 'max_gap_us': model.max_gap_us}
+
+    def _save_dataset(self, buffers):
+        # Only full windows are captured. Store ordered numeric features, never wire metadata.
+        zones = {z: [[rx['x'] for rx in w['receivers']] for w in windows]
+                 for z, windows in buffers.items()}
+        _write_json_atomic(self.dataset_path, {**self._dataset_header(), 'zones': zones})
+
+    def _restore_receiver(self, rows):
+        model = self.engine.model
+        if not isinstance(rows, list) or len(rows) != model.frames:
+            raise ValueError
+        for row in rows:
+            if not isinstance(row, list) or len(row) != model.pairs:
+                raise ValueError
+            for cell in row:
+                if not isinstance(cell, list) or len(cell) != 6 or cell[5] != 1:
+                    raise ValueError
+                for i, value in enumerate(cell):
+                    lower = -1 if i < 2 else 0
+                    if type(value) not in (int, float) or not lower <= value <= 1:
+                        raise ValueError
+        return {'x': rows, 'mask': [[True] * model.pairs for _ in rows],
+                'present': True, 'partial': False}
+
+    def _read_dataset(self):
+        try:
+            doc = json.loads(self.dataset_path.read_bytes())
+            zones = doc.pop('zones')
+            if doc != self._dataset_header() or zones.keys() != self.buffers.keys():
+                raise ValueError
+            restored = {z: [] for z in self.buffers}
+            for z, windows in zones.items():
+                if not isinstance(windows, list):
+                    raise ValueError
+                for pair in windows:
+                    if not isinstance(pair, list) or len(pair) != 2:
+                        raise ValueError
+                    restored[z].append({'receivers': [self._restore_receiver(x) for x in pair],
+                                        'zone': z})
+            return restored
+        except (OSError, ValueError, TypeError, AttributeError, KeyError, RecursionError) as exc:
+            raise ValueError('Dataset ausente, dañado o incompatible con esta fuente.') from exc
+
+    def load_dataset(self):
         with self._lock:
-            if self.state == 'TRAINING':
-                raise ValueError('Entrenamiento en curso; espera unos segundos.')
+            self._require_available()
+            self.buffers = self._read_dataset()
+            self._dataset_loaded = True
+            self.state = 'IDLE'
+            self.message = 'Muestras guardadas cargadas. Puedes acumular más pasadas o reentrenar.'
+            return self.status_locked(time.monotonic())
+
+    def _restore_before_edit(self):
+        if not self._dataset_loaded and self.dataset_path.is_file():
+            self.buffers = self._read_dataset()
+            self._dataset_loaded = True
+
+    def start_zone(self, zone: str, countdown_s: float = 5.0, duration_s: float = 60.0, *, append: bool = True) -> dict:
+        with self._lock:
+            self._require_available()
             if zone not in self.buffers:
-                raise ValueError(f'Zona inválida: {zone}')
+                raise ValueError('Zona inválida.')
+            self._restore_before_edit()
             countdown_s = max(0.0, min(30.0, float(countdown_s)))
-            duration_s = max(3.0, min(30.0, float(duration_s)))
-            self.buffers[zone] = []  # Reemplaza captura previa de esa zona
+            duration_s = max(3.0, min(120.0, float(duration_s)))
+            self._append = append
+            self._pending = []
             self.target_zone = zone
             self.duration_s = duration_s
             now_m = time.monotonic()
+            prev_n = len(self.buffers[zone])
+            modo_txt = f'acumulando sobre {prev_n} vent.' if (append and prev_n > 0) else 'nueva captura'
             if countdown_s > 0.0:
                 self.state = 'COUNTDOWN'
                 self.countdown_end_mono = now_m + countdown_s
                 self.record_end_mono = self.countdown_end_mono + duration_s
-                self.message = f'Ubícate en {zone}... la captura inicia en {countdown_s:.0f} s'
+                self.message = f'Ubícate en {zone} ({modo_txt})... inicia en {countdown_s:.0f} s'
             else:
                 self.state = 'RECORDING'
                 self.countdown_end_mono = now_m
                 self.record_end_mono = now_m + duration_s
-                self.message = f'Grabando {zone} en vivo ({duration_s:.0f} s)...'
+                self.message = f'Grabando {zone} en vivo ({duration_s:.0f} s, {modo_txt})...'
             self.last_capture_mono = 0.0
             return self.status_locked(now_m)
 
@@ -857,27 +1080,67 @@ class LiveCalibrationManager:
             if self.state in ('COUNTDOWN', 'RECORDING'):
                 self.state = 'IDLE'
                 self.target_zone = None
+                self._pending = []
                 self.message = 'Captura cancelada.'
             return self.status_locked(time.monotonic())
 
     def clear(self, zone: str | None = None) -> dict:
         with self._lock:
-            if self.state == 'TRAINING':
-                raise ValueError('No se puede limpiar mientras entrena.')
-            if zone:
+            self._require_available()
+            if zone is not None:
                 if zone not in self.buffers:
-                    raise ValueError(f'Zona inválida: {zone}')
-                self.buffers[zone] = []
-                self.message = f'Muestras de {zone} borradas.'
+                    raise ValueError('Zona inválida.')
+                self._restore_before_edit()
+                updated = {**self.buffers, zone: []}
+                self._save_dataset(updated)
             else:
-                for k in self.buffers:
-                    self.buffers[k] = []
-                self.message = 'Todas las muestras de calibración fueron borradas.'
-            if self.state in ('READY', 'ERROR'):
-                self.state = 'IDLE'
+                updated = {z: [] for z in self.buffers}
+                self.dataset_path.unlink(missing_ok=True)
+            self.buffers = updated
+            self._dataset_loaded = True
+            self.message = f'Muestras de {zone} borradas.' if zone else 'Muestras guardadas borradas.'
+            self.state = 'IDLE'
             return self.status_locked(time.monotonic())
 
-    def observe_window(self, w1: dict, w2: dict, now_m: float):
+    def _finish_capture(self):
+        zone = self.target_zone
+        self.target_zone = None
+        if not self._pending:
+            self.state = 'ERROR'
+            self.message = 'La captura terminó sin ventanas duales completas.'
+            return
+        previous = self.buffers[zone] if self._append else []
+        updated = {**self.buffers, zone: previous + self._pending}
+        self._pending = []
+        self.state = 'SAVING'
+        self.message = f'Guardando muestras de {zone}...'
+        # Keep serialization and fsync outside the acquisition lock.
+        threading.Thread(target=self._commit_capture, args=(updated, zone),
+                         name='save-calibration', daemon=False).start()
+
+    def _commit_capture(self, updated, zone):
+        try:
+            self._save_dataset(updated)
+        except (OSError, ValueError):
+            with self._lock:
+                self.state = 'ERROR'
+                self.buffers = updated
+                self._dataset_loaded = True
+                self.message = 'Falló el guardado. Las muestras nuevas siguen en memoria.'
+        else:
+            with self._lock:
+                self.buffers = updated
+                self._dataset_loaded = True
+                self.state = 'IDLE'
+                self.message = f'{zone} guardada con {len(updated[zone])} ventanas.'
+        self.engine.push_calibration_update()
+
+    def check_deadline(self, now_m):
+        with self._lock:
+            if self.state in ('COUNTDOWN', 'RECORDING') and now_m >= self.record_end_mono:
+                self._finish_capture()
+
+    def observe_window(self, w1: dict, w2: dict, now_m: float, *, frame_counts=None):
         """Called from LiveCSIEngine whenever a fresh dual-RX window arrives."""
         with self._lock:
             if self.state == 'COUNTDOWN':
@@ -891,39 +1154,34 @@ class LiveCalibrationManager:
             if self.state != 'RECORDING':
                 return
             if now_m >= self.record_end_mono:
-                n = len(self.buffers[self.target_zone])
-                z_done = self.target_zone
-                self.state = 'IDLE'
-                self.target_zone = None
-                ready = sum(1 for ws in self.buffers.values() if len(ws) >= 4)
-                if ready < 2:
-                    self.message = f'¡{z_done} capturada ({n} vent.)! Falta grabar al menos otra zona (ej. VACIO) para habilitar Recalibrar CNN.'
-                elif ready < len(self.buffers):
-                    self.message = f'¡{z_done} capturada ({n} vent.)! Tienes {ready}/{len(self.buffers)} zonas listas. Graba las demás o pulsa Recalibrar CNN ahora.'
-                else:
-                    self.message = f'¡Las {len(self.buffers)} zonas capturadas! Pulsa el botón verde «Recalibrar CNN ahora».'
+                self._finish_capture()
                 return
-            if not (w1.get('present') and w2.get('present')):
+            if any(not w.get('present') or w.get('partial') or not all(map(all, w['mask']))
+                   for w in (w1, w2)):
                 return
             if (now_m - self.last_capture_mono) < self.min_capture_gap_s:
                 return
+            # Prevent sharing frames between calibration windows at slow replay speeds.
+            if frame_counts is not None and self._last_frame_counts is not None:
+                if any(new - old < self.engine.model.frames
+                       for new, old in zip(frame_counts, self._last_frame_counts)):
+                    return
+            self._last_frame_counts = frame_counts
             self.last_capture_mono = now_m
-            # Deep-copy raw dual-RX window (frames x pairs x 6)
-            win_copy = {
-                'receivers': [
-                    {'x': [[cell[:] for cell in row] for row in w1['x']], 'mask': [row[:] for row in w1['mask']], 'present': True, 'partial': False},
-                    {'x': [[cell[:] for cell in row] for row in w2['x']], 'mask': [row[:] for row in w2['mask']], 'present': True, 'partial': False},
-                ],
-                'zone': self.target_zone,
-            }
-            self.buffers[self.target_zone].append(win_copy)
+            receivers = [self._restore_receiver([[cell[:] for cell in row] for row in w['x']])
+                         for w in (w1, w2)]
+            self._pending.append({'receivers': receivers, 'zone': self.target_zone})
             rem = max(0.0, self.record_end_mono - now_m)
-            self.message = f'Grabando {self.target_zone}... {rem:.1f} s restantes ({len(self.buffers[self.target_zone])} ventanas)'
+            self.message = f'Grabando {self.target_zone}... {rem:.1f} s restantes ({len(self._pending)} ventanas)'
 
-    def start_training(self, *, epochs: int = 22, lr: float = 0.025, max_per_zone: int = 28) -> dict:
+    def start_training(self, *, epochs: int = 26, lr: float = 0.022, max_per_zone: int = 90) -> dict:
         with self._lock:
-            if self.state == 'TRAINING':
-                raise ValueError('Ya hay un entrenamiento en curso.')
+            self._require_available()
+            epochs = max(5, min(50, int(epochs)))
+            max_per_zone = max(6, min(120, int(max_per_zone)))
+            lr = float(lr)
+            if not math.isfinite(lr) or lr <= 0:
+                raise ValueError('Tasa de aprendizaje inválida.')
             populated = {z: list(ws) for z, ws in self.buffers.items() if len(ws) >= 4}
             if len(populated) < 2:
                 raise ValueError('Captura al menos 2 zonas (mínimo 4 ventanas por zona) antes de recalibrar.')
@@ -934,7 +1192,7 @@ class LiveCalibrationManager:
 
         self._train_thread = threading.Thread(
             target=self._run_training,
-            args=(populated, max(5, min(50, int(epochs))), float(lr), max(6, min(40, int(max_per_zone)))),
+            args=(populated, epochs, lr, max_per_zone),
             name='cnn-live-calib',
             daemon=True,
         )
@@ -948,22 +1206,15 @@ class LiveCalibrationManager:
             for d in (trainer_src, trainer_src / 'reused'):
                 if str(d) not in sys.path:
                     sys.path.insert(0, str(d))
-            import trainer as base_trainer
-            from contract import Config
-
+            # Private module instance keeps the offline trainer's evidence gate intact.
+            spec = importlib.util.spec_from_file_location('live_trainer', trainer_src / 'trainer.py')
+            trainer = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(trainer)
+            evidence = 'replay_calibration' if self.engine.source_mode == 'replay' else 'physical_live_calibration'
+            trainer.ALLOWED_TRAINING_EVIDENCE = (evidence,)
             class_names = list(self.engine.model.class_names)
-            zone_to_idx = {c: i for i, c in enumerate(class_names)}
-
-            # Subsample evenly up to max_per_zone per recorded zone
-            raw_items = []
-            for z, ws in populated.items():
-                if len(ws) > max_per_zone:
-                    step = len(ws) / max_per_zone
-                    ws = [ws[int(i * step)] for i in range(max_per_zone)]
-                for w in ws:
-                    raw_items.append((w, zone_to_idx[z]))
-
-            # Fit z-score normalization on today's captured windows
+            raw_items, validation = _temporal_split(populated, class_names, max_per_zone)
+            # Fit normalization and balance classes only on the earlier windows.
             sums = [0.0] * 5
             sq = [0.0] * 5
             cnt = 0
@@ -981,7 +1232,6 @@ class LiveCalibrationManager:
 
             # Build normalized TrainableCNN examples
             norm_by_c = {i: [] for i in range(len(class_names))}
-            all_norm = []
             for idx, (w, cls_i) in enumerate(raw_items):
                 rxs = []
                 for rx in w['receivers']:
@@ -993,13 +1243,12 @@ class LiveCalibrationManager:
                 ex = {
                     'id': f'calib-{idx:04d}',
                     'session_id': f'calib_{class_names[cls_i]}',
-                    'evidence_type': 'physical_live_calibration',
+                    'evidence_type': evidence,
                     'receivers': rxs,
                     'target_count': cls_i,
                     'target_xy': [],
                 }
                 norm_by_c[cls_i].append(ex)
-                all_norm.append(ex)
 
             max_n = max(len(v) for v in norm_by_c.values() if v)
             balanced = []
@@ -1009,7 +1258,7 @@ class LiveCalibrationManager:
                 reps = (max_n + len(vs) - 1) // len(vs)
                 balanced.extend((vs * reps)[:max_n])
 
-            cfg = Config(
+            cfg = trainer.Config(
                 frames=self.engine.model.frames,
                 pairs=self.engine.model.pairs,
                 receivers=self.engine.model.receivers,
@@ -1020,23 +1269,7 @@ class LiveCalibrationManager:
                 max_gap_us=self.engine.model.max_gap_us,
             )
 
-            prev_allowed = base_trainer.ALLOWED_TRAINING_EVIDENCE
-            base_trainer.ALLOWED_TRAINING_EVIDENCE = ('physical_live_calibration',)
-            try:
-                cnn = base_trainer.TrainableCNN(cfg)
-                hist = []
-                for ep_i in range(epochs):
-                    h = cnn.fit(balanced, val_examples=None, epochs=1, lr=lr, batch_size=16, seed=2026 + ep_i)
-                    loss_val = h[-1]['train_loss']
-                    hist.append(loss_val)
-                    with self._lock:
-                        self.message = f'Entrenando CNN en vivo: época {ep_i + 1}/{epochs} (loss {loss_val:.3f})...'
-                    self.engine.push_calibration_update()
-            finally:
-                base_trainer.ALLOWED_TRAINING_EVIDENCE = prev_allowed
-
-            # Build artifact & evaluate in-sample fit
-            w_sha = hashlib.sha256(json.dumps(cnn.weights, sort_keys=True, allow_nan=False).encode('utf-8')).hexdigest()
+            cnn = trainer.TrainableCNN(cfg)
             artifact = {
                 'schema': 'tesis-cnn-live-artifact-v1',
                 'created_utc': now_utc_iso(),
@@ -1047,48 +1280,89 @@ class LiveCalibrationManager:
                     'unobserved_zones': ['Z_NO_OBS'],
                     'optional_subcarrier_decoder_enabled': False,
                     'interpolation_enabled': False,
-                    'live_calibrated_today': True,
+                    'live_calibrated_today': self.engine.source_mode == 'uart',
+                    'calibration_source': self.engine.source_mode,
                 },
                 'class_names': class_names,
                 'config': cfg.to_dict(),
                 'normalization': {
                     'method': 'z_score_clipped',
                     'channels_normalized': 5,
-                    'means': [round(v, 8) for v in means],
-                    'stds': [round(v, 8) for v in stds],
+                    'means': means,
+                    'stds': stds,
                     'clip_min': -5.0,
                     'clip_max': 5.0,
                 },
                 'parameters': cnn.parameter_count,
-                'weights_sha256': w_sha,
                 'weights': cnn.weights,
             }
+            candidate = LiveCNNModel(artifact)
+            labels = [label for _, label in validation]
+            best_score = (math.inf, math.inf)
+            history = []
+            rf_probs = None
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                future = pool.submit(_train_forest, raw_items, len(class_names))
+                for loss, rate, step in _train_epochs(trainer, cnn, balanced, epochs, lr):
+                    predictions = [
+                        list(candidate.predict_window(w['receivers'], full_precision=True)['class_probs'].values())
+                        for w, _ in validation
+                    ]
+                    if rf_probs is None:
+                        forest = future.result()
+                        rf_probs = [forest.probabilities(stereo_features(w['receivers']), len(class_names))
+                                    for w, _ in validation]
+
+                    # Select the checkpoint and mixture jointly on the temporal holdout.
+                    scores = []
+                    for weight in (0.30, 0.50, 0.70):
+                        mixed = [[(1 - weight) * a + weight * b for a, b in zip(left, right)]
+                                 for left, right in zip(predictions, rf_probs)]
+                        val_loss, accuracy = _validation_score(mixed, labels)
+                        if not math.isfinite(val_loss + loss):
+                            raise ValueError('Entrenamiento inestable.')
+                        scores.append((-accuracy, val_loss, weight))
+                    neg_accuracy, val_loss, weight = min(scores)
+                    history.append({'lr': rate, 'step': step, 'train_loss': loss,
+                                    'val_loss': val_loss, 'val_accuracy': -neg_accuracy,
+                                    'rf_weight': weight})
+                    if (neg_accuracy, val_loss) < best_score:
+                        best_score = (neg_accuracy, val_loss)
+                        best_weights = copy.deepcopy(cnn.weights)
+                        best_epoch = len(history)
+                    with self._lock:
+                        self.message = (f'Época {len(history)}/{epochs} · '
+                                        f'validación del ensamble {-neg_accuracy:.1%} · pérdida {val_loss:.3f}')
+                    self.engine.push_calibration_update()
+
+            neg_accuracy, val_loss = best_score
+            rf_weight = history[best_epoch - 1]['rf_weight']
+            w_sha = hashlib.sha256(json.dumps(best_weights, sort_keys=True, allow_nan=False).encode()).hexdigest()
+            artifact['weights'] = best_weights
+            artifact['weights_sha256'] = w_sha
+            artifact['stereo_rf'] = {'weight': rf_weight, 'trees': forest.trees}
             new_model = LiveCNNModel(artifact)
-
-            correct = 0
-            for w, cls_i in raw_items:
-                p = new_model.predict_window(w['receivers'])
-                if p['pred_index'] == cls_i:
-                    correct += 1
-            in_acc = round(correct / len(raw_items), 4) if raw_items else 0.0
+            correct = sum(new_model.predict_window(w['receivers'])['pred_index'] == label
+                          for w, label in raw_items)
             dur_s = round(time.monotonic() - t0, 2)
-
             artifact['calibration_summary'] = {
-                'zones_calibrated': sorted(populated.keys()),
+                'zones_calibrated': sorted(populated),
                 'windows_per_zone': {z: len(ws) for z, ws in populated.items()},
-                'windows_used': len(raw_items),
+                'windows_used': len(raw_items) + len(validation),
+                'training_windows': len(raw_items),
+                'validation_windows': len(validation),
+                'best_epoch': best_epoch,
                 'epochs': epochs,
-                'train_loss_start': round(hist[0], 5),
-                'train_loss_end': round(hist[-1], 5),
-                'in_sample_accuracy': in_acc,
+                'rf_weight': rf_weight,
+                'train_loss_start': history[0]['train_loss'],
+                'train_loss_end': history[-1]['train_loss'],
+                'in_sample_accuracy': correct / len(raw_items),
+                'validation_accuracy': -neg_accuracy,
+                'validation_loss': val_loss,
                 'duration_s': dur_s,
             }
-
-            self.calibrated_out.parent.mkdir(parents=True, exist_ok=True)
-            self.calibrated_out.write_text(
-                json.dumps(artifact, ensure_ascii=False, indent=2, allow_nan=False) + '\n',
-                encoding='utf-8',
-            )
+            artifact['training_history'] = history
+            _write_json_atomic(self.calibrated_out, artifact, size_limit=5_000_000)
             self.engine.replace_model(new_model)
 
             with self._lock:
@@ -1097,49 +1371,49 @@ class LiveCalibrationManager:
                 self.last_training = {
                     **artifact['calibration_summary'],
                     'weights_sha256': w_sha[:16],
-                    'saved_path': str(self.calibrated_out),
                 }
                 self.message = (
                     f'¡Modelo recalibrado y activo! {len(populated)} zonas · '
-                    f'ajuste {in_acc * 100:.1f}% ({len(raw_items)} ventanas en {dur_s:.1f} s)'
+                    f'validación temporal {-neg_accuracy:.1%} ({len(validation)} ventanas en {dur_s:.1f} s)'
                 )
             self.engine.push_calibration_update()
         except Exception as exc:
             with self._lock:
                 self.state = 'ERROR'
-                self.message = f'Error al recalibrar: {exc}'
+                self.message = 'Error al recalibrar. Revisa los datos y el almacenamiento local.'
+                print(f'Error de calibración: {exc}', file=sys.stderr)
             self.engine.push_calibration_update()
 
     def restore_base_model(self) -> dict:
-        with self._lock:
-            if self.state == 'TRAINING':
-                raise ValueError('Espera a que termine el entrenamiento actual.')
-        base_model = LiveCNNModel.from_file(self.base_model_path)
-        self.engine.replace_model(base_model)
-        with self._lock:
-            self.using_calibrated = False
-            self.state = 'IDLE'
-            self.message = 'Modelo base del 15 dic restaurado.'
-            return self.status_locked(time.monotonic())
+        return self._activate_saved(self.base_model_path, calibrated=False)
 
     def load_saved_calibrated(self) -> dict:
+        return self._activate_saved(self.calibrated_out, calibrated=True)
+
+    def _activate_saved(self, path, *, calibrated):
+        # Reserve the operation before releasing the lock to access the engine.
         with self._lock:
-            if self.state == 'TRAINING':
-                raise ValueError('Espera a que termine el entrenamiento actual.')
-        if not self.calibrated_out.is_file():
-            raise ValueError('No existe un modelo calibrado guardado todavía.')
-        cal_model = LiveCNNModel.from_file(self.calibrated_out)
-        self.engine.replace_model(cal_model)
+            self._require_available()
+            if not path.is_file():
+                raise ValueError('No existe un modelo guardado.')
+            model = LiveCNNModel.from_file(path)
+            if model.class_names != list(self.buffers):
+                raise ValueError('Clases incompatibles.')
+            self.state = 'LOADING'
+        self.engine.replace_model(model)
         with self._lock:
-            self.using_calibrated = True
-            self.state = 'READY'
-            self.message = 'Modelo calibrado guardado cargado y activo.'
+            self.using_calibrated = calibrated
+            self.state = 'READY' if calibrated else 'IDLE'
+            self.message = 'Modelo calibrado activo.' if calibrated else 'Modelo base restaurado.'
             return self.status_locked(time.monotonic())
 
     def status_locked(self, now_m: float) -> dict:
         cd_left = round(max(0.0, self.countdown_end_mono - now_m), 1) if self.state == 'COUNTDOWN' else 0.0
         rec_left = round(max(0.0, self.record_end_mono - now_m), 1) if self.state == 'RECORDING' else 0.0
         counts = {z: len(ws) for z, ws in self.buffers.items()}
+        if self.target_zone:
+            previous = counts[self.target_zone] if self._append else 0
+            counts[self.target_zone] = previous + len(self._pending)
         ready_zones = sum(1 for n in counts.values() if n >= 4)
         return {
             'state': self.state,
@@ -1148,7 +1422,9 @@ class LiveCalibrationManager:
             'record_left_s': rec_left,
             'samples_per_zone': counts,
             'ready_zones_count': ready_zones,
-            'can_train': ready_zones >= 2 and self.state not in ('TRAINING', 'COUNTDOWN', 'RECORDING'),
+            'can_train': ready_zones >= 2 and self.state not in self.BUSY,
+            'busy': self.state in self.BUSY,
+            'has_saved_dataset': self.dataset_path.is_file(),
             'using_calibrated': self.using_calibrated,
             'has_saved_calibrated': self.calibrated_out.is_file(),
             'message': self.message,
@@ -1310,6 +1586,8 @@ class LiveCSIEngine:
         now_m = time.monotonic()
         snap = None
         with self._lock:
+            if self.calibration is not None:
+                self.calibration.check_deadline(now_m)
             if now_m - self._last_emit_mono >= 1.5:
                 snap = self._maybe_infer_locked(now_m, force_idle_emit=True)
         return snap
@@ -1320,6 +1598,7 @@ class LiveCSIEngine:
         f2 = rx2.is_fresh(now_m) and len(rx2.features) >= self.model.frames
 
         if not f1 and not f2:
+            self.smoother.reset()
             if not force_idle_emit:
                 return None
             self._last_emit_mono = now_m
@@ -1350,7 +1629,7 @@ class LiveCSIEngine:
         self._last_emit_mono = now_m
 
         if self.calibration is not None and not degraded:
-            self.calibration.observe_window(w1, w2, now_m)
+            self.calibration.observe_window(w1, w2, now_m, frame_counts=(rx1.frames_total, rx2.frames_total))
 
         pred = self.model.predict_window([w1, w2])
         sm = self.smoother.update(pred['class_probs'])
@@ -1515,7 +1794,7 @@ class UARTLiveSource:
                 self.engine.set_port_state(rx, None)
                 continue
             try:
-                fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK | os.O_CLOEXEC)
+                fd = os.open(path, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK | os.O_CLOEXEC)
                 try:
                     fcntl.ioctl(fd, termios.TIOCEXCL)
                     configure_uart_no_reset(fd)
@@ -1886,10 +2165,11 @@ pre{{background:#070d1b;padding:10px;border-radius:8px;overflow:auto;font-size:1
   <div>
     <div class="card calib-card">
       <h2>Calibración Rápida en Vivo <span id="calBadge" class="badge b-warn" style="font-size:10.5px">MODELO BASE 15 DIC</span></h2>
-      <div class="calib-msg" id="calMsg">Graba ~8 s por cada zona (VACIO, P1–P4) con las placas en su posición actual y pulsa Recalibrar CNN.</div>
+      <div class="calib-msg" id="calMsg">Graba hasta 60 s por cada zona (VACIO, P1–P4) con las placas en su posición actual y pulsa Recalibrar CNN.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;color:#cbd5e1">
-        <label>Cuenta regresiva: <select id="calCd"><option value="2">2 s (P1)</option><option value="5" selected>5 s</option><option value="8">8 s (caminar/salir)</option></select></label>
-        <label>Captura: <select id="calDur"><option value="6">6 s</option><option value="8" selected>8 s</option><option value="12">12 s</option></select></label>
+        <label>Cuenta regresiva: <select id="calCd"><option value="2">2 s (P1)</option><option value="5">5 s</option><option value="8" selected>8 s (caminar/salir)</option></select></label>
+        <label>Captura: <select id="calDur"><option value="8">8 s</option><option value="15">15 s</option><option value="30">30 s</option><option value="60" selected>60 s (1 min)</option></select></label>
+        <label><input type="checkbox" id="calAppend" checked> Acumular pasadas</label>
         <label style="margin-left:auto"><input type="checkbox" id="calBeep" checked> Pitido guía</label>
       </div>
       <div class="calib-grid" id="calZones">
@@ -1902,14 +2182,15 @@ pre{{background:#070d1b;padding:10px;border-radius:8px;overflow:auto;font-size:1
       <div class="calib-actions">
         <button id="btnCalTrain" class="ok" disabled>Recalibrar CNN ahora</button>
         <button id="btnCalCancel" class="danger" style="display:none">Cancelar</button>
-        <button id="btnCalClear">Limpiar muestras</button>
+        <button id="btnCalDataset" disabled>Cargar muestras guardadas</button>
+        <button id="btnCalClear">Borrar muestras guardadas</button>
         <button id="btnCalLoad" style="display:none">Cargar calibrado</button>
         <button id="btnCalRestore" style="display:none">Restaurar 15 dic</button>
       </div>
     </div>
 
     <div class="card">
-      <h2>Probabilidades CNN suavizadas (5 clases)</h2>
+      <h2>Probabilidades suavizadas (5 clases)</h2>
       <div id="probBars"></div>
     </div>
 
@@ -1955,7 +2236,7 @@ function beep(freq, ms) {{
 function renderCalibration(cal) {{
   if (!cal) return;
   if (lastCalState === 'COUNTDOWN' && cal.state === 'RECORDING') beep(880, 220);
-  if (lastCalState === 'RECORDING' && cal.state === 'IDLE') {{ beep(660, 140); setTimeout(() => beep(990, 220), 170); }}
+  if (lastCalState === 'SAVING' && cal.state === 'IDLE') {{ beep(660, 140); setTimeout(() => beep(990, 220), 170); }}
   if (lastCalState === 'TRAINING' && cal.state === 'READY') {{ beep(784, 150); setTimeout(() => beep(1046, 260), 180); }}
   lastCalState = cal.state;
 
@@ -1964,7 +2245,7 @@ function renderCalibration(cal) {{
   badge.className = 'badge ' + (cal.using_calibrated ? 'b-live' : 'b-warn');
   document.getElementById('calMsg').textContent = cal.message || '';
 
-  const busy = (cal.state === 'COUNTDOWN' || cal.state === 'RECORDING' || cal.state === 'TRAINING');
+  const busy = cal.busy;
   document.querySelectorAll('#calZones .zbtn').forEach(btn => {{
     const z = btn.dataset.z;
     const n = (cal.samples_per_zone || {{}})[z] || 0;
@@ -1975,6 +2256,9 @@ function renderCalibration(cal) {{
   document.getElementById('btnCalTrain').disabled = !cal.can_train;
   document.getElementById('btnCalCancel').style.display = (cal.state === 'COUNTDOWN' || cal.state === 'RECORDING') ? 'inline-block' : 'none';
   document.getElementById('btnCalClear').disabled = busy;
+  document.getElementById('btnCalDataset').disabled = busy || !cal.has_saved_dataset;
+  document.getElementById('btnCalLoad').disabled = busy;
+  document.getElementById('btnCalRestore').disabled = busy;
   document.getElementById('btnCalLoad').style.display = (cal.has_saved_calibrated && !cal.using_calibrated) ? 'inline-block' : 'none';
   document.getElementById('btnCalRestore').style.display = cal.using_calibrated ? 'inline-block' : 'none';
 }}
@@ -2172,13 +2456,17 @@ document.querySelectorAll('#calZones .zbtn').forEach(btn => {{
     const z = btn.dataset.z;
     const cd = z === 'P1' ? Math.min(2, parseFloat(document.getElementById('calCd').value)) : parseFloat(document.getElementById('calCd').value);
     const dur = parseFloat(document.getElementById('calDur').value);
+    const append = !!document.getElementById('calAppend')?.checked;
     beep(520, 120);
-    calPost('/api/v1/calibrate/start', {{ zone: z, countdown_s: cd, duration_s: dur }});
+    calPost('/api/v1/calibrate/start', {{ zone: z, countdown_s: cd, duration_s: dur, append: append }});
   }});
 }});
-document.getElementById('btnCalTrain').addEventListener('click', () => calPost('/api/v1/calibrate/train', {{ epochs: 22, lr: 0.025 }}));
+document.getElementById('btnCalTrain').addEventListener('click', () => calPost('/api/v1/calibrate/train', {{ epochs: 26, lr: 0.022, max_per_zone: 90 }}));
 document.getElementById('btnCalCancel').addEventListener('click', () => calPost('/api/v1/calibrate/cancel', {{}}));
-document.getElementById('btnCalClear').addEventListener('click', () => calPost('/api/v1/calibrate/clear', {{}}));
+document.getElementById('btnCalDataset').addEventListener('click', () => calPost('/api/v1/calibrate/dataset/load', {{}}));
+document.getElementById('btnCalClear').addEventListener('click', () => {{
+  if (confirm('¿Borrar las muestras de todas las zonas del disco y de la memoria?')) calPost('/api/v1/calibrate/clear', {{}});
+}});
 document.getElementById('btnCalLoad').addEventListener('click', () => calPost('/api/v1/calibrate/load', {{}}));
 document.getElementById('btnCalRestore').addEventListener('click', () => calPost('/api/v1/calibrate/restore', {{}}));
 
@@ -2314,7 +2602,8 @@ def make_live_handler(engine: LiveCSIEngine, replay_src: SQLiteReplaySource | No
                         st = cal.start_zone(
                             body.get('zone', ''),
                             countdown_s=body.get('countdown_s', 5.0),
-                            duration_s=body.get('duration_s', 8.0),
+                            duration_s=body.get('duration_s', 60.0),
+                            append=bool(body.get('append', True)),
                         )
                     elif path == '/api/v1/calibrate/cancel':
                         st = cal.cancel()
@@ -2322,9 +2611,12 @@ def make_live_handler(engine: LiveCSIEngine, replay_src: SQLiteReplaySource | No
                         st = cal.clear(body.get('zone'))
                     elif path == '/api/v1/calibrate/train':
                         st = cal.start_training(
-                            epochs=body.get('epochs', 22),
-                            lr=body.get('lr', 0.025),
+                            epochs=body.get('epochs', 26),
+                            lr=body.get('lr', 0.022),
+                            max_per_zone=body.get('max_per_zone', 90),
                         )
+                    elif path == '/api/v1/calibrate/dataset/load':
+                        st = cal.load_dataset()
                     elif path == '/api/v1/calibrate/load':
                         st = cal.load_saved_calibrated()
                     elif path == '/api/v1/calibrate/restore':
@@ -2334,8 +2626,8 @@ def make_live_handler(engine: LiveCSIEngine, replay_src: SQLiteReplaySource | No
                         return
                     engine.push_calibration_update()
                     self._send_json(200, {'status': 'ok', 'calibration': st})
-                except ValueError as exc:
-                    self._send_json(400, {'error': str(exc)})
+                except (ValueError, TypeError, OverflowError, OSError, KeyError):
+                    self._send_json(400, {'error': 'Revisa la operación, las muestras y el estado de calibración.'})
                 return
 
             self._send_json(404, {'error': 'not_found'})
@@ -2364,7 +2656,11 @@ def build_runtime(args):
         emit_interval_s=args.emit_interval,
     )
     cal_out = getattr(args, 'calibrated_model_out', DEFAULT_CALIBRATED_ARTIFACT)
-    engine.attach_calibration(LiveCalibrationManager(engine, base_model_path=args.model, calibrated_out=cal_out))
+    dataset = Path(cal_out).with_name(DEFAULT_DATASET.name)
+    if args.source == 'replay' and cal_out == DEFAULT_CALIBRATED_ARTIFACT:
+        dataset = dataset.with_name('calibracion_replay_dataset.json')
+    engine.attach_calibration(LiveCalibrationManager(
+        engine, base_model_path=args.model, calibrated_out=cal_out, dataset_path=dataset))
     replay_src = None
     if args.source == 'replay':
         source = SQLiteReplaySource(engine, args.replay_db, speed=args.replay_speed, dwell_s=args.replay_dwell)

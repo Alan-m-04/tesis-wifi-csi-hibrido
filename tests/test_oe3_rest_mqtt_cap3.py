@@ -63,6 +63,7 @@ class TestOE3RestMqttCap3(unittest.TestCase):
 
         with self.assertRaises(urllib.error.HTTPError) as ctx:
             self._get('/api/v1/aggregates')
+        ctx.exception.close()
         self.assertEqual(ctx.exception.code, 401)
 
         code2, body2 = self._get('/api/v1/aggregates', auth=f'Bearer {self.token}')

@@ -281,6 +281,15 @@ class TestServicioTiempoRealCSI(unittest.TestCase):
                     time.sleep(0.1)
                 self.assertGreaterEqual(engine.calibration.status()['samples_per_zone']['P1'], 4)
                 self.assertTrue(engine.calibration.status()['can_train'])
+                counts = engine.calibration.status()['samples_per_zone']
+                self.assertTrue((cal_out.parent / 'calibracion_viva_dataset.json').is_file())
+                fresh = live.LiveCalibrationManager(engine, base_model_path=live.DEFAULT_ARTIFACT,
+                                                    calibrated_out=cal_out)
+                engine.attach_calibration(fresh)
+                loaded = post('/api/v1/calibrate/dataset/load', {})['calibration']
+                self.assertEqual(loaded['samples_per_zone'], counts)
+                self.assertNotIn('receivers', loaded)
+                self.assertTrue(loaded['can_train'])
 
                 # 3) Train & hot-swap
                 orig_sha = engine.model.weights_sha256
@@ -292,6 +301,24 @@ class TestServicioTiempoRealCSI(unittest.TestCase):
                 self.assertEqual(st['state'], 'READY', f'Unexpected cal state: {st}')
                 self.assertTrue(st['using_calibrated'])
                 self.assertTrue(cal_out.is_file())
+                self.assertLess(cal_out.stat().st_size, 5_000_000)
+                saved = live.LiveCNNModel.from_file(cal_out)
+                self.assertTrue(saved.forest.trees)
+                history = saved.artifact['training_history']
+                summary = st['last_training']
+                self.assertEqual(len(history), 6)
+                self.assertAlmostEqual(history[-1]['lr'], 0.03 * 0.05)
+                self.assertEqual(summary['best_epoch'], 1 + min(
+                    range(6), key=lambda i: (-history[i]['val_accuracy'], history[i]['val_loss'])))
+                for prev, curr in zip(history, history[1:]):
+                    self.assertGreater(curr['step'], prev['step'])
+                    self.assertLess(curr['lr'], prev['lr'])
+                self.assertEqual(summary['training_windows'], sum(n * 4 // 5 for n in counts.values()))
+                self.assertEqual(summary['validation_windows'], sum(counts.values()) - summary['training_windows'])
+                self.assertNotIn(td, json.dumps(st))
+                receivers = fresh.buffers['P1'][0]['receivers']
+                self.assertEqual(saved.predict_window(receivers)['class_probs'],
+                                 engine.model.predict_window(receivers)['class_probs'])
                 self.assertNotEqual(engine.model.weights_sha256, orig_sha)
                 self.assertEqual(live.check_zero_pii(engine.snapshot()), [])
 
@@ -307,6 +334,128 @@ class TestServicioTiempoRealCSI(unittest.TestCase):
                     live_store.close()
                 server.server_close()
                 t_srv.join(timeout=2.0)
+
+
+def receiver(level):
+    buf = live.ReceiverBuffer('RX-01')
+    for i in range(16):
+        buf.push_csi({'csi_bytes': bytes([level, level]) * 128, 'rssi': -90 + level,
+                      'local_timestamp': i * 10_000}, i / 100)
+    return buf.latest_window()
+
+
+class TestCalibration(unittest.TestCase):
+    def test_adam_keeps_momentum_across_epochs(self):
+        class Trainer:
+            @staticmethod
+            def _zeros_like(weights):
+                return [0.0]
+
+            @staticmethod
+            def _add_inplace(dst, src):
+                dst[0] += src[0]
+
+            @staticmethod
+            def _scale_inplace(dst, scale):
+                dst[0] *= scale
+
+        class Model:
+            weights = {'bias': [0.0]}
+
+            def forward_and_loss(self, example, **kwargs):
+                gradient = 1.0 if self.weights['bias'][0] == 0 else 0.0
+                return 0.0, {'bias': [gradient]}, {}
+
+        model = Model()
+        epochs = live._train_epochs(Trainer, model, [{}], 2, 0.01)
+        self.assertEqual(next(epochs)[2], 1)
+        first_weight = model.weights['bias'][0]
+        self.assertEqual(next(epochs)[2], 2)
+        # The second gradient is zero. Only retained momentum can move the weight.
+        self.assertLess(model.weights['bias'][0], first_weight)
+
+    def test_stereo_order_ensemble_and_single_receiver_fallback(self):
+        left, right = receiver(10), receiver(60)
+        base = live.LiveCNNModel.from_file(live.DEFAULT_ARTIFACT)
+        windows = [({'receivers': [left, right]}, 1), ({'receivers': [right, left]}, 2)] * 6
+        rf = live._train_forest(windows, 5)
+        artifact = dict(base.artifact, stereo_rf={'weight': 0.7, 'trees': rf.trees})
+        model = live.LiveCNNModel(json.loads(json.dumps(artifact)))
+        for w, label in windows[:2]:
+            rxs = w['receivers']
+            cnn = base.predict_window(rxs)
+            probs = rf.probabilities(live.stereo_features(rxs), 5)
+            result = model.predict_window(rxs)
+            self.assertEqual(result['pred_index'], label)
+            for i, zone in enumerate(base.class_names):
+                expected = 0.3 * cnn['class_probs'][zone] + 0.7 * probs[i]
+                self.assertAlmostEqual(result['class_probs'][zone], expected, delta=0.0001)
+        degraded = [left, {'present': False}]
+        self.assertEqual(model.predict_window(degraded)['class_probs'],
+                         base.predict_window(degraded)['class_probs'])
+
+    def test_hysteresis_requires_margin_and_uninterrupted_votes(self):
+        smoother = live.TemporalSmoother(['P1', 'P2'], alpha=1.0)
+        def vote(p2):
+            return smoother.update({'P1': 1 - p2, 'P2': p2})['smoothed_class']
+        for p in [0.05, 0.52, 0.52, 0.9, 0.53, 0.95]:
+            self.assertEqual(vote(p), 'P1')
+        self.assertEqual(vote(0.9), 'P2')
+        self.assertEqual(vote(0.1), 'P2')
+        smoother.reset()
+        self.assertEqual(vote(0.1), 'P1')
+
+    def test_temporal_split_order_and_subsampling(self):
+        train, val = live._temporal_split({'P1': list(range(20)), 'P2': list(range(5))},
+                                          ['P1', 'P2'], 10)
+        self.assertEqual(len(train), 12)
+        self.assertEqual(val, [(16, 0), (19, 0), (4, 1)])
+        for label in (0, 1):
+            self.assertLess(max(i for i, c in train if c == label),
+                            min(i for i, c in val if c == label))
+
+    def test_dataset_persists_only_complete_numeric_features_and_rejects_corruption(self):
+        with tempfile.TemporaryDirectory() as td:
+            pub = live.AsyncMQTTPublisher(enabled=False)
+            self.addCleanup(pub.stop)
+            model = live.LiveCNNModel.from_file(live.DEFAULT_ARTIFACT)
+            engine = live.LiveCSIEngine(model, 'replay', mqtt_pub=pub)
+            def manager():
+                return live.LiveCalibrationManager(engine, base_model_path=live.DEFAULT_ARTIFACT,
+                                                   calibrated_out=Path(td) / 'model.json')
+            cal = manager()
+            a, b = receiver(20), receiver(30)
+            a['source_mac'] = 'forbidden'
+            cal.start_zone('P1', countdown_s=0, duration_s=3)
+            start = cal.countdown_end_mono
+            cal.observe_window(a, dict(b, partial=True), start)
+            for i in range(5):
+                cal.observe_window(a, b, start + i * 0.25)
+            cal.check_deadline(start + 4)
+            deadline = time.monotonic() + 3
+            while cal.status()['state'] == 'SAVING' and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertEqual(cal.status()['state'], 'IDLE')
+            path = cal.dataset_path
+            doc = json.loads(path.read_bytes())
+            self.assertEqual(live.check_zero_pii(doc), [])
+            self.assertNotIn('forbidden', str(doc))
+            fresh = manager()
+            for _ in range(2):
+                self.assertEqual(fresh.load_dataset()['samples_per_zone']['P1'], 5)
+            self.assertEqual(fresh.buffers, cal.buffers)
+            fresh.start_zone('P1', append=False)
+            with self.assertRaises(ValueError):
+                fresh.load_dataset()
+            fresh.cancel()
+            self.assertEqual(fresh.buffers, cal.buffers)
+            doc['zones']['P1'][0][0][0][0][0] = 'invalid'
+            path.write_text(json.dumps(doc))
+            with self.assertRaises(ValueError):
+                fresh.load_dataset()
+            self.assertEqual(fresh.buffers, cal.buffers)
+            fresh.clear()
+            self.assertFalse(path.exists())
 
 
 if __name__ == '__main__':
