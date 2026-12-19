@@ -6,6 +6,7 @@ import io
 import json
 from pathlib import Path
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -172,8 +173,20 @@ class DatabaseTests(unittest.TestCase):
                      'Audited historical pilot is local and is not distributed with Git')
 class HistoricalPilotTests(unittest.TestCase):
     def test_reaudit_exact_report_metrics_twice_no_UART_or_discovery_and_lossless_row(self):
+        # Historical journals verify versioned sources with local git show.
+        # Permit only that read, still rejecting discovery, audio and shells.
+        run = subprocess.run
+
+        def read_archive(args, **kwargs):
+            self.assertEqual(args[:4], ['git', '-C', str(ROOT), 'show'])
+            self.assertEqual(len(args), 5)
+            self.assertRegex(args[4], r'^[0-9a-f]{40}:(src/rx02_diagnostic/(contract|journal)|tools/diagnostico_checkpoints_rx02)\.py$')
+            self.assertEqual(kwargs, dict(stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                          timeout=None, check=True))
+            return run(args, **kwargs)
+
         with (patch('serial.Serial', side_effect=AssertionError('No physical UART')),
-              patch('subprocess.run', side_effect=AssertionError('No USB discovery/audio'))):
+              patch('subprocess.run', side_effect=read_archive)):
             snapshot = pilot_snapshot()
         self.assertEqual(len(snapshot['csi_samples']), 1192)
         self.assertEqual(len(snapshot['devices']), 2)

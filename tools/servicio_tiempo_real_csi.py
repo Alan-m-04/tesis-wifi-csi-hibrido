@@ -2928,6 +2928,8 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--source', choices=('replay', 'uart'), default='replay')
     p.add_argument('--model', type=Path, default=DEFAULT_ARTIFACT)
+    p.add_argument('--calibrated-model-out', type=Path, default=DEFAULT_CALIBRATED_ARTIFACT,
+                   help='Salida de calibración. Usar un directorio nuevo y exclusivo por demostración.')
     p.add_argument('--replay-db', type=Path, default=DEFAULT_REPLAY_DB)
     p.add_argument('--replay-speed', type=float, default=1.0)
     p.add_argument('--replay-dwell', type=float, default=8.0)

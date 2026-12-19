@@ -18,7 +18,7 @@ El panel reproduce diez fuentes. SHA-256 del HTML `3706abae48ac863f34a9d6a068b7f
 
 Se aceptaron 200 de 200 exportaciones (100 % frente al umbral ≥ 99 %), con 0 PII.
 Filas de hechos en SQLite tras repetir JSON y CSV · 1.
-Latencia REST local en ms · P50 0,9175, P95 1,1794, P99 1,3749.
+Latencia REST local en ms · P50 0,9144, P95 0,9888, P99 1,2123.
 Se midió la solicitud hasta la recepción del cuerpo, sin incluir validación ni escritura.
 La consulta previa de contexto se excluyó del denominador.
 
