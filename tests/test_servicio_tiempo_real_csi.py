@@ -1,4 +1,6 @@
+import csv
 import hashlib
+import io
 import json
 import shutil
 import sqlite3
@@ -391,7 +393,7 @@ class TestCalibration(unittest.TestCase):
         self.assertEqual(live._select_checkpoint(history), 6)
 
     def test_three_zone_calibration_refits_both_models_and_freezes_fusion(self):
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(prefix='SYNTHETIC_TEST_ONLY-') as td:
             base = live.LiveCNNModel.from_file(live.DEFAULT_ARTIFACT)
             pub = live.AsyncMQTTPublisher(enabled=False)
             self.addCleanup(pub.stop)
@@ -427,6 +429,8 @@ class TestCalibration(unittest.TestCase):
             all_windows = [w for windows in cal.buffers.values() for w in windows]
             self.assertEqual([w for w, _ in forest.call_args_list[1].args[0]], all_windows)
             saved = live.LiveCNNModel.from_file(out)
+            self.assertEqual(saved.artifact['drift_baseline'], live.drift_baseline(cal.buffers['VACIO']))
+            self.assertEqual(saved.artifact['drift_baseline']['windows'], 8)
             self.assertAlmostEqual(saved.means[0], (5 + 1.5 * 12 + 3.5 + 25) / (2 * 128))
             checkpoint = saved.artifact['training_history'][summary['best_epoch'] - 1]
             self.assertEqual(saved.rf_weight, checkpoint['rf_weight'])
@@ -528,7 +532,7 @@ class TestCalibration(unittest.TestCase):
                             min(i for i, c in val if c == label))
 
     def test_dataset_persists_only_complete_numeric_features_and_rejects_corruption(self):
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(prefix='SYNTHETIC_TEST_ONLY-') as td:
             pub = live.AsyncMQTTPublisher(enabled=False)
             self.addCleanup(pub.stop)
             model = live.LiveCNNModel.from_file(live.DEFAULT_ARTIFACT)
@@ -569,6 +573,169 @@ class TestCalibration(unittest.TestCase):
             self.assertEqual(fresh.buffers, cal.buffers)
             fresh.clear()
             self.assertFalse(path.exists())
+
+
+class TestDriftBI(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix='SYNTHETIC_TEST_ONLY-')
+        self.addCleanup(tmp.cleanup)
+        self.store = live.LiveSQLiteStore(Path(tmp.name) / 'live.sqlite3')
+        self.addCleanup(self.store.close)
+        self.pub = live.AsyncMQTTPublisher(enabled=False)
+        self.addCleanup(self.pub.stop)
+        self.model = live.LiveCNNModel.from_file(live.DEFAULT_ARTIFACT)
+        self.engine = live.LiveCSIEngine(self.model, 'replay', mqtt_pub=self.pub, live_store=self.store)
+
+    def request(self, path, method='GET', auth=True, body=b''):
+        # Exercise the actual handler without opening any sockets.
+        header = 'Authorization: Bearer test\r\n' if auth else ''
+        wire = (f'{method} /api/v1/{path} HTTP/1.0\r\n{header}'
+                f'Content-Length: {len(body)}\r\n\r\n').encode() + body
+        output = io.BytesIO()
+
+        class Connection:
+            def makefile(self, *args):
+                return io.BytesIO(wire)
+
+            def sendall(self, data):
+                output.write(data)
+
+        live.make_live_handler(self.engine, None, '', 'test')(Connection(), ('127.0.0.1', 0), None)
+        headers, data = output.getvalue().split(b'\r\n\r\n', 1)
+        code = int(headers.split()[1])
+        if b'text/csv' in headers:
+            return code, data.decode()
+        return code, json.loads(data)
+
+    def test_bearer_bad_requests_and_legacy_model(self):
+        for path, method in [('bi/export', 'GET'), ('calibrate/drift-check', 'POST')]:
+            self.assertEqual(self.request(path, method, auth=False)[0], 401)
+        for q in ('format=x', 'bucket_minutes=0', 'bucket_minutes=15&format=json&format=csv'):
+            self.assertEqual(self.request('bi/export?' + q)[0], 400)
+        for body in (b'{', b'{"email":1}', b'{"empty_confirmed":1}'):
+            self.assertEqual(self.request('calibrate/drift-check', 'POST', body=body)[0], 400)
+        code, status = self.request('calibrate/drift-check', 'POST')
+        self.assertEqual((code, status['status']), (200, 'no_baseline'))
+        self.assertIsNone(status['z_score'])
+        self.assertFalse(status['drift_alert'])
+        self.assertEqual(self.request('bi/export'), (200, []))
+        self.engine.live_store = None
+        self.assertEqual(self.request('bi/export')[0], 503)
+
+    def test_strict_c7_threshold_expiry_and_constant_baseline(self):
+        self.model.artifact['drift_baseline'] = dict(center=[0.0]*16, mean=1/32, std=1/32)
+        monitor = live.DriftMonitor(self.model)
+        monitor.observe(1, [receiver(4)]*2, True)
+        self.assertEqual(monitor.status(1)['z_score'], 3.0)
+        self.assertFalse(monitor.status(1)['drift_alert'])
+        monitor.observe(2, [receiver(6)]*2, True)
+        self.assertEqual(monitor.status(2)['z_score'], 4.0)
+        self.assertTrue(monitor.status(2)['drift_alert'])
+        monitor.observe(3, [receiver(5)]*2, False)
+        self.assertIsNone(monitor.status(3)['z_score'])
+        monitor.base['std'] = 0
+        monitor.observe(4, [receiver(4)]*2, True)
+        self.assertTrue(monitor.status(4)['drift_alert'])
+        self.assertIsNone(monitor.status(4)['z_score'])
+        self.assertEqual(monitor.status(7)['windows'], 0)
+
+    def test_passive_drift_matches_rest_mqtt_dashboard(self):
+        baseline = live.drift_baseline([{'receivers': [receiver(n)]*2} for n in (3, 4, 5, 6)])
+        calibrated = live.LiveCNNModel(dict(self.model.artifact, drift_baseline=baseline))
+        self.engine.replace_model(calibrated)
+        now = time.monotonic()
+        for buf in self.engine.rxs.values():
+            for i in range(16):
+                buf.push_csi(dict(csi_bytes=bytes([50, 50])*128, rssi=-40,
+                                  local_timestamp=10000*i), now)
+        pred = dict(status='ok', active_receivers=2, pred_class='VACIO', confidence=1,
+                    latency_ms=1, class_probs={c: float(c == 'VACIO') for c in calibrated.class_names})
+        with patch.object(calibrated, 'predict_window', return_value=pred):
+            snap = self.engine._maybe_infer_locked(now)
+        self.assertTrue(snap['drift']['drift_alert'])
+        self.assertGreater(snap['drift']['z_score'], 3)
+        self.assertEqual(snap['drift']['last_calibration_utc'], calibrated.artifact['created_utc'])
+        self.assertIn('C4–C5', snap['drift']['recommendation'])
+        self.assertEqual(self.request('live')[1]['drift'], snap['drift'])
+        self.assertEqual(self.request('calibrate/drift-check', 'POST'), (200, snap['drift']))
+        self.assertEqual(self.request('calibrate/drift-check', 'POST',
+                                      body=b'{"empty_confirmed":true}'), (200, snap['drift']))
+        state = self.pub.get_last_messages()[-1]
+        self.assertTrue(state['topic'].endswith('/sistema/estado'))
+        for key, val in snap['drift'].items():
+            self.assertEqual(state['payload'][key], val)
+        self.assertEqual(live.check_zero_pii(snap), [])
+        self.assertIn('driftC7', live.render_live_heatmap_html(live.DEFAULT_PLAN, 'replay', 'test'))
+        self.engine.replace_model(self.model)
+        self.assertEqual(self.engine.snapshot()['drift']['status'], 'no_baseline')
+
+    def test_periodic_mqtt_delivers_only_the_closed_bucket(self):
+        event = threading.Event()
+        sent = []
+
+        def publish(args, **kwargs):
+            if args[args.index('-t') + 1].endswith('/agregado/15m'):
+                sent.append(json.loads(args[args.index('-m') + 1]))
+                event.set()
+            return subprocess.CompletedProcess(args, 0)
+
+        snap = self.engine.snapshot()
+        snap['inference'].update(smoothed_class='P2', presence=1, smoothed_confidence=.9, latency_ms=1)
+        snap['timestamp_utc'] = '2026-12-19T14:14:58Z'
+        self.store.record(snap)
+        with patch.object(live.subprocess, 'run', side_effect=publish):
+            self.pub.enabled = True
+            self.pub.pub_bin = 'SYNTHETIC_TEST_ONLY'
+            self.pub.submit(snap, store=self.store)
+            snap['timestamp_utc'] = '2026-12-19T14:15:01Z'
+            self.store.record(snap)
+            self.pub.submit(snap, store=self.store)
+            self.assertTrue(event.wait(3))
+            self.pub.stop()
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(len(sent[0]['rows']), 1)
+        self.assertEqual(sent[0]['rows'][0]['bucket_utc'], '2026-12-19T14:00:00Z')
+        self.assertEqual(live.check_zero_pii(sent), [])
+
+    def test_15m_boundaries_aggregation_p95_and_source_isolation(self):
+        snap = self.engine.snapshot()
+        snap['timestamp_utc'] = '2026-12-19T14:14:59.999999+00:00'
+        inf = snap['inference']
+        inf.update(smoothed_class='P1', presence=1, smoothed_confidence=.75)
+        for i in range(20):
+            inf['latency_ms'] = i+1
+            self.store.record(snap)
+        inf.update(smoothed_class='VACIO', presence=0)
+        self.store.record(snap)
+        snap['timestamp_utc'] = '2026-12-19T14:15:00+00:00'
+        self.store.record(snap)
+        snap['zones'].pop('P4')
+        self.store.record(snap)
+        snap['source_mode'] = 'uart'
+        self.store.record(snap)
+        with self.assertRaises(ValueError):
+            self.store.record(dict(snap, email=''))
+        self.assertEqual(len(self.store.bi_export('uart', '3zonas')), 1)
+        self.assertEqual(len(self.store.bi_export('replay', '3zonas')), 1)
+        code, rows = self.request('bi/export?format=json&bucket_minutes=15')
+        self.assertEqual(code, 200)
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[0], dict(bucket_utc='2026-12-19T14:00:00Z', zone='P1',
+                                      windows_count=20, occupancy_ratio=20/21, mean_confidence=.75,
+                                      p95_latency_ms=19, pii_fields_detected=0))
+        self.assertEqual(rows[1]['occupancy_ratio'], 0)
+        self.assertEqual(rows[2]['bucket_utc'], '2026-12-19T14:15:00Z')
+        self.assertEqual(live.check_zero_pii(rows), [])
+        code, raw = self.request('bi/export?format=csv&bucket_minutes=15')
+        self.assertEqual(code, 200)
+        self.assertEqual(raw.count('\r\n'), 4)
+        exported = list(csv.DictReader(io.StringIO(raw)))
+        for r, c in zip(rows, exported, strict=True):
+            self.assertEqual(list(c), list(live.BI_FIELDS))
+            self.assertEqual(c['zone'], r['zone'])
+            self.assertEqual(c['bucket_utc'], r['bucket_utc'])
+            for k in live.BI_FIELDS[2:]:
+                self.assertEqual(float(c[k]), r[k])
 
 
 if __name__ == '__main__':

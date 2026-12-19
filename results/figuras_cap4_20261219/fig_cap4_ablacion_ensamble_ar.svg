@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="660" viewBox="0 0 1120 660" role="img" aria-labelledby="title desc">
+<title id="title">F1 por zona antes y después del reajuste</title><desc id="desc">342 ventanas · 11 sesiones · Dos pliegues separados por sesión · Escala de 0 a 1</desc>
+<rect width="1120" height="660" fill="white"/>
+<g font-family="DejaVu Sans, sans-serif" font-variant-numeric="tabular-nums">
+<text x="48" y="42" font-size="16" fill="#006d68" font-weight="700" text-anchor="start">CAPÍTULO IV    /    01</text>
+<text x="48" y="88" font-size="33" fill="#142c44" font-weight="700" text-anchor="start">F1 por zona antes y después del reajuste</text>
+<text x="48" y="123" font-size="19" fill="#536981" font-weight="400" text-anchor="start">342 ventanas · 11 sesiones · Dos pliegues separados por sesión · Escala de 0 a 1</text>
+<text x="48" y="172" font-size="18" fill="#536981" font-weight="700" text-anchor="start">Clase</text>
+<text x="742" y="172" font-size="18" fill="#536981" font-weight="700" text-anchor="start">A</text>
+<text x="865" y="172" font-size="18" fill="#006d68" font-weight="700" text-anchor="start">AR</text>
+<text x="986" y="172" font-size="18" fill="#142c44" font-weight="700" text-anchor="start">Δ F1</text>
+<rect x="204.00" y="187" width="1.00" height="387" fill="#dde5eb"/>
+<text x="204" y="172" font-size="15" fill="#536981" font-weight="400" text-anchor="middle">0,00</text>
+<rect x="324.00" y="187" width="1.00" height="387" fill="#dde5eb"/>
+<text x="324" y="172" font-size="15" fill="#536981" font-weight="400" text-anchor="middle">0,25</text>
+<rect x="444.00" y="187" width="1.00" height="387" fill="#dde5eb"/>
+<text x="444" y="172" font-size="15" fill="#536981" font-weight="400" text-anchor="middle">0,50</text>
+<rect x="564.00" y="187" width="1.00" height="387" fill="#dde5eb"/>
+<text x="564" y="172" font-size="15" fill="#536981" font-weight="400" text-anchor="middle">0,75</text>
+<rect x="684.00" y="187" width="1.00" height="387" fill="#dde5eb"/>
+<text x="684" y="172" font-size="15" fill="#536981" font-weight="400" text-anchor="middle">1,00</text>
+<text x="48" y="222" font-size="20" fill="#142c44" font-weight="400" text-anchor="start">VACIO</text>
+<rect x="204.00" y="201" width="419.14" height="11" fill="#536981"/>
+<rect x="204.00" y="217" width="428.21" height="14" fill="#006d68"/>
+<text x="716" y="222" font-size="20" fill="#536981" font-weight="400" text-anchor="start">0,8732</text>
+<text x="841" y="222" font-size="20" fill="#006d68" font-weight="700" text-anchor="start">0,8921</text>
+<text x="970" y="222" font-size="20" fill="#142c44" font-weight="400" text-anchor="start">+0,0189</text>
+<text x="48" y="287" font-size="20" fill="#142c44" font-weight="400" text-anchor="start">P1</text>
+<rect x="204.00" y="266" width="442.22" height="11" fill="#536981"/>
+<rect x="204.00" y="282" width="434.93" height="14" fill="#006d68"/>
+<text x="716" y="287" font-size="20" fill="#536981" font-weight="400" text-anchor="start">0,9213</text>
+<text x="841" y="287" font-size="20" fill="#006d68" font-weight="700" text-anchor="start">0,9061</text>
+<text x="970" y="287" font-size="20" fill="#9e430f" font-weight="400" text-anchor="start">-0,0152</text>
+<text x="48" y="352" font-size="20" fill="#142c44" font-weight="400" text-anchor="start">P2</text>
+<rect x="204.00" y="331" width="442.42" height="11" fill="#536981"/>
+<rect x="204.00" y="347" width="442.42" height="14" fill="#006d68"/>
+<text x="716" y="352" font-size="20" fill="#536981" font-weight="400" text-anchor="start">0,9217</text>
+<text x="841" y="352" font-size="20" fill="#006d68" font-weight="700" text-anchor="start">0,9217</text>
+<text x="970" y="352" font-size="20" fill="#142c44" font-weight="400" text-anchor="start">0,0000</text>
+<text x="48" y="417" font-size="20" fill="#142c44" font-weight="700" text-anchor="start">P3</text>
+<rect x="204.00" y="396" width="292.18" height="11" fill="#536981"/>
+<rect x="204.00" y="412" width="399.98" height="14" fill="#006d68"/>
+<text x="716" y="417" font-size="20" fill="#536981" font-weight="400" text-anchor="start">0,6087</text>
+<text x="841" y="417" font-size="20" fill="#006d68" font-weight="700" text-anchor="start">0,8333</text>
+<text x="970" y="417" font-size="20" fill="#142c44" font-weight="700" text-anchor="start">+0,2246</text>
+<text x="48" y="482" font-size="20" fill="#142c44" font-weight="700" text-anchor="start">P4</text>
+<rect x="204.00" y="461" width="373.01" height="11" fill="#536981"/>
+<rect x="204.00" y="477" width="422.11" height="14" fill="#006d68"/>
+<text x="716" y="482" font-size="20" fill="#536981" font-weight="400" text-anchor="start">0,7771</text>
+<text x="841" y="482" font-size="20" fill="#006d68" font-weight="700" text-anchor="start">0,8794</text>
+<text x="970" y="482" font-size="20" fill="#142c44" font-weight="700" text-anchor="start">+0,1023</text>
+<text x="48" y="547" font-size="20" fill="#142c44" font-weight="700" text-anchor="start">Macro-F1</text>
+<rect x="204.00" y="526" width="393.79" height="11" fill="#536981"/>
+<rect x="204.00" y="542" width="425.52" height="14" fill="#006d68"/>
+<text x="716" y="547" font-size="20" fill="#536981" font-weight="400" text-anchor="start">0,8204</text>
+<text x="841" y="547" font-size="20" fill="#006d68" font-weight="700" text-anchor="start">0,8865</text>
+<text x="970" y="547" font-size="20" fill="#142c44" font-weight="400" text-anchor="start">+0,0661</text>
+<rect x="48.00" y="598" width="1024.00" height="1" fill="#ccdae3"/>
+<text x="48" y="631" font-size="16" fill="#536981" font-weight="400" text-anchor="start">A = selección temporal. AR = selección y reajuste completo. P3 y P4 recuperan F1. P1 retrocede.</text>
+</g>
+</svg>

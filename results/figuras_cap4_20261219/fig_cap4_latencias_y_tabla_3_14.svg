@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="660" viewBox="0 0 1120 660" role="img" aria-labelledby="title desc">
+<title id="title">Verificación en vivo de la Tabla 3-14</title><desc id="desc">30 s de observación · 87 estados SSE · Dos receptores</desc>
+<rect width="1120" height="660" fill="white"/>
+<g font-family="DejaVu Sans, sans-serif" font-variant-numeric="tabular-nums">
+<text x="48" y="42" font-size="16" fill="#006d68" font-weight="700" text-anchor="start">CAPÍTULO IV    /    03</text>
+<text x="48" y="88" font-size="33" fill="#142c44" font-weight="700" text-anchor="start">Verificación en vivo de la Tabla 3-14</text>
+<text x="48" y="123" font-size="19" fill="#536981" font-weight="400" text-anchor="start">30 s de observación · 87 estados SSE · Dos receptores</text>
+<text x="58" y="174" font-size="17" fill="#536981" font-weight="700" text-anchor="start">Indicador</text>
+<text x="413" y="174" font-size="17" fill="#536981" font-weight="700" text-anchor="start">Observado</text>
+<text x="660" y="174" font-size="17" fill="#536981" font-weight="700" text-anchor="start">Criterio</text>
+<text x="962" y="174" font-size="17" fill="#536981" font-weight="700" text-anchor="start">Estado</text>
+<rect x="48.00" y="186" width="1024.00" height="52" fill="#eef5f6"/>
+<text x="58" y="218" font-size="19" fill="#142c44" font-weight="400" text-anchor="start">Muestreo mediano RX1 / RX2</text>
+<text x="413" y="218" font-size="19" fill="#142c44" font-weight="700" text-anchor="start">100 / 100 Hz</text>
+<text x="660" y="218" font-size="19" fill="#142c44" font-weight="400" text-anchor="start">≥ 95 Hz</text>
+<text x="962" y="218" font-size="19" fill="#006d68" font-weight="700" text-anchor="start">Cumple</text>
+<text x="58" y="280" font-size="19" fill="#142c44" font-weight="400" text-anchor="start">Disponibilidad dual</text>
+<text x="413" y="280" font-size="19" fill="#142c44" font-weight="700" text-anchor="start">100 %</text>
+<text x="660" y="280" font-size="19" fill="#142c44" font-weight="400" text-anchor="start">≥ 95 %</text>
+<text x="962" y="280" font-size="19" fill="#006d68" font-weight="700" text-anchor="start">Cumple</text>
+<rect x="48.00" y="310" width="1024.00" height="52" fill="#eef5f6"/>
+<text x="58" y="342" font-size="19" fill="#142c44" font-weight="400" text-anchor="start">Inferencia P95</text>
+<text x="413" y="342" font-size="19" fill="#142c44" font-weight="700" text-anchor="start">10,902 ms</text>
+<text x="660" y="342" font-size="19" fill="#142c44" font-weight="400" text-anchor="start">&lt; 500 ms (P95)</text>
+<text x="962" y="342" font-size="19" fill="#006d68" font-weight="700" text-anchor="start">Cumple</text>
+<text x="58" y="404" font-size="19" fill="#142c44" font-weight="400" text-anchor="start">Extremo a extremo P95</text>
+<text x="413" y="404" font-size="19" fill="#142c44" font-weight="700" text-anchor="start">32,07 ms</text>
+<text x="660" y="404" font-size="19" fill="#142c44" font-weight="400" text-anchor="start">≤ 2000 ms (P95)</text>
+<text x="962" y="404" font-size="19" fill="#006d68" font-weight="700" text-anchor="start">Cumple</text>
+<rect x="48.00" y="434" width="1024.00" height="52" fill="#eef5f6"/>
+<text x="58" y="466" font-size="19" fill="#142c44" font-weight="400" text-anchor="start">Éxito REST</text>
+<text x="413" y="466" font-size="19" fill="#142c44" font-weight="700" text-anchor="start">100 % (200/200)</text>
+<text x="660" y="466" font-size="19" fill="#142c44" font-weight="400" text-anchor="start">≥ 99 %</text>
+<text x="962" y="466" font-size="19" fill="#006d68" font-weight="700" text-anchor="start">Cumple</text>
+<text x="58" y="528" font-size="19" fill="#142c44" font-weight="400" text-anchor="start">Campos identificables</text>
+<text x="413" y="528" font-size="19" fill="#142c44" font-weight="700" text-anchor="start">0 PII</text>
+<text x="660" y="528" font-size="19" fill="#142c44" font-weight="400" text-anchor="start">0 campos identificables</text>
+<text x="962" y="528" font-size="19" fill="#006d68" font-weight="700" text-anchor="start">Cumple</text>
+<rect x="48.00" y="598" width="1024.00" height="1" fill="#ccdae3"/>
+<text x="48" y="631" font-size="16" fill="#536981" font-weight="400" text-anchor="start">Ensayo separado de AR en R2 · P95 de inferencia 3,979 ms y de procesamiento local 4,731 ms.</text>
+</g>
+</svg>

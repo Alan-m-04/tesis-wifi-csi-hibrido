@@ -18,6 +18,8 @@ Optional subcarrier decoder remains OFF (raw int8 byte-pairs only).
 import argparse
 import base64
 import collections
+import csv
+import io
 import datetime
 import fcntl
 import glob
@@ -317,6 +319,15 @@ class LiveCNNModel:
         self.weights = artifact['weights']
         self.weights_sha256 = artifact.get('weights_sha256', '')
         self.parameters = int(artifact.get('parameters', 0))
+        base = artifact.get('drift_baseline')
+        if base is not None:
+            if (not isinstance(base, dict) or not isinstance(base.get('center'), list)
+                    or len(base['center']) != self.receivers * self.pairs
+                    or not all(type(x) in (int, float) and math.isfinite(x) and x >= 0
+                               for x in [*base['center'], base.get('mean'), base.get('std')])
+                    or not isinstance(artifact.get('created_utc'), str)
+                    or datetime.datetime.fromisoformat(artifact['created_utc']).utcoffset() is None):
+                raise ValueError('Referencia C7 inválida.')
         self.forest = None
         stereo = artifact.get('stereo_rf')
         if stereo is not None:
@@ -474,6 +485,10 @@ class TemporalSmoother:
 # ---------------------------------------------------------------------------
 # 3. Anonymous SQLite Live Aggregates Store (WAL mode, 0 PII)
 # ---------------------------------------------------------------------------
+BI_FIELDS = ('bucket_utc', 'zone', 'windows_count', 'occupancy_ratio',
+             'mean_confidence', 'p95_latency_ms', 'pii_fields_detected')
+
+
 class LiveSQLiteStore:
     def __init__(self, db_path: Path):
         self.db_path = Path(db_path)
@@ -507,6 +522,38 @@ class LiveSQLiteStore:
                     pii_fields_detected INTEGER NOT NULL DEFAULT 0
                 )
             """)
+            # P1 in two different floor plans must never be pooled.
+            if 'layout' not in {r[1] for r in self.conn.execute('PRAGMA table_info(live_inferences)')}:
+                self.conn.execute('ALTER TABLE live_inferences ADD COLUMN layout TEXT')
+            self.conn.execute("""
+                CREATE VIEW IF NOT EXISTS bi_15m AS
+                WITH observations AS (
+                    SELECT source_mode, coalesce(layout, CASE
+                        WHEN json_type(probs_json,'$.P4') IS NOT NULL THEN '4zonas'
+                        WHEN json_type(probs_json,'$.P3') IS NOT NULL THEN '3zonas'
+                    END) AS plan,
+                    strftime('%Y-%m-%dT%H:', substr(ts_utc,1,19)) ||
+                        printf('%02d:00Z', cast(substr(ts_utc,15,2) AS integer)/15*15) AS bucket,
+                    smoothed_class AS zone, confidence, latency_ms, presence
+                    FROM live_inferences
+                    WHERE pii_fields_detected=0 AND confidence BETWEEN 0 AND 1
+                        AND latency_ms BETWEEN 0 AND 1e308
+                        AND ((smoothed_class='VACIO' AND presence=0) OR
+                             (smoothed_class IN ('P1','P2','P3','P4') AND presence=1))
+                ), ranked AS (
+                    SELECT *, count(*) OVER (PARTITION BY source_mode,plan,bucket) AS total,
+                        count(*) OVER grp AS n,
+                        row_number() OVER (grp ORDER BY latency_ms) AS rn
+                    FROM observations WHERE bucket IS NOT NULL AND (plan='4zonas' OR zone!='P4')
+                    WINDOW grp AS (PARTITION BY source_mode,plan,bucket,zone)
+                )
+                SELECT source_mode, plan, bucket AS bucket_utc, zone, count(*) AS windows_count,
+                    1.0*sum(presence)/max(total) AS occupancy_ratio,
+                    avg(confidence) AS mean_confidence,
+                    max(CASE WHEN rn=(95*n+99)/100 THEN latency_ms END) AS p95_latency_ms,
+                    0 AS pii_fields_detected
+                FROM ranked GROUP BY source_mode,plan,bucket,zone
+            """)
             self.conn.commit()
         self.rows_written = 0
 
@@ -523,8 +570,8 @@ class LiveSQLiteStore:
                     ts_utc, source_mode, system_state, raw_class, smoothed_class,
                     presence, confidence, probs_json, latency_ms, active_receivers,
                     degraded_single_rx, rx1_rate_hz, rx2_rate_hz, rx1_rssi_dbm,
-                    rx2_rssi_dbm, replay_session_id, replay_true_zone, pii_fields_detected
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+                    rx2_rssi_dbm, replay_session_id, replay_true_zone, layout, pii_fields_detected
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
             """, (
                 snap['timestamp_utc'],
                 snap['source_mode'],
@@ -543,9 +590,28 @@ class LiveSQLiteStore:
                 rx2.get('rssi_median_dbm'),
                 rep.get('session_id'),
                 rep.get('true_zone'),
+                '4zonas' if 'P4' in snap['zones'] else '3zonas',
             ))
             self.conn.commit()
             self.rows_written += 1
+
+    def bi_export(self, source_mode, layout, *, bucket=None):
+        # A separate WAL reader keeps BI scans out of the inference lock.
+        reader = sqlite3.connect(self.db_path.resolve().as_uri() + '?mode=ro', uri=True)
+        try:
+            query = """
+                SELECT bucket_utc, zone, windows_count, occupancy_ratio, mean_confidence,
+                       p95_latency_ms, pii_fields_detected
+                FROM bi_15m WHERE source_mode=? AND plan=?
+            """
+            params = [source_mode, layout]
+            if bucket is not None:
+                query += ' AND bucket_utc=?'
+                params.append(bucket)
+            rows = reader.execute(query + ' ORDER BY bucket_utc, zone', params)
+            return [dict(zip(BI_FIELDS, row, strict=True)) for row in rows]
+        finally:
+            reader.close()
 
     def get_history(self, limit: int = 60) -> list:
         limit = max(1, min(500, int(limit)))
@@ -648,6 +714,7 @@ def build_live_mqtt_messages(snap: dict, local_id: str = 'piloto_riobamba') -> l
                 'rx2_tasa_hz': rx2.get('rate_hz'),
                 'rx2_p95_ms': rx2.get('p95_ms'),
                 'rx2_queue_drops': rx2.get('queue_drops'),
+                **snap.get('drift', {}),
                 'pii_fields_detected': 0,
             },
         },
@@ -669,6 +736,8 @@ class AsyncMQTTPublisher:
         self.pub_bin = shutil.which('mosquitto_pub')
         self._lock = threading.Lock()
         self._pending = None
+        self._period = None
+        self._closed_periods = collections.deque()
         self._ev = threading.Event()
         self._stop = threading.Event()
         self._last_pub_mono = 0.0
@@ -680,16 +749,24 @@ class AsyncMQTTPublisher:
         self._thread = threading.Thread(target=self._worker, name='mqtt-pub', daemon=True)
         self._thread.start()
 
-    def submit(self, snap: dict, force: bool = False):
+    def submit(self, snap: dict, force: bool = False, *, store=None):
         msgs = build_live_mqtt_messages(snap, self.local_id)
         with self._lock:
             self.last_messages = msgs
         if not self.enabled or not self.pub_bin:
             return
         now_m = time.monotonic()
-        if not force and (now_m - self._last_pub_mono) < self.min_interval_s:
-            return
         with self._lock:
+            if store is not None:
+                stamp = datetime.datetime.fromisoformat(snap['timestamp_utc']).astimezone(datetime.UTC)
+                period = stamp.replace(minute=stamp.minute // 15 * 15).strftime('%Y-%m-%dT%H:%M:00Z')
+                if self._period and period > self._period:
+                    plan = '4zonas' if 'P4' in snap['zones'] else '3zonas'
+                    self._closed_periods.append((store, snap['source_mode'], plan, self._period))
+                    force = True
+                self._period = period
+            if not force and (now_m - self._last_pub_mono) < self.min_interval_s:
+                return
             self._pending = msgs
         self._ev.set()
 
@@ -700,10 +777,21 @@ class AsyncMQTTPublisher:
             with self._lock:
                 msgs = self._pending
                 self._pending = None
+                periods = list(self._closed_periods)
+                self._closed_periods.clear()
             if not msgs or not self.enabled or not self.pub_bin:
                 continue
             ok = True
             err = None
+            msgs = list(msgs)
+            for store, source, layout, bucket in periods:
+                try:
+                    rows = store.bi_export(source, layout, bucket=bucket)
+                    if rows:
+                        msgs.append({'topic': f'mipyme/{self.local_id}/agregado/15m', 'qos': 1,
+                                     'payload': {'modo_fuente': source, 'layout': layout, 'rows': rows}})
+                except sqlite3.Error:
+                    ok, err = False, 'bi_export_failed'
             for m in msgs:
                 try:
                     proc = subprocess.run(
@@ -997,6 +1085,115 @@ def _validation_score(probabilities, labels):
     return loss / len(labels), correct / len(labels)
 
 
+def fit_ar(populated, class_names, geometry, evidence, *, epochs=26, lr=0.022,
+           max_per_zone=90, progress=lambda message: None):
+    """Select on the inner temporal split and refit using only the supplied training set."""
+    t0 = time.monotonic()
+    trainer_src = REPO / 'results/local/entrenador-cnn-offline-r1/src'
+    for d in (trainer_src, trainer_src / 'reused'):
+        if str(d) not in sys.path:
+            sys.path.insert(0, str(d))
+    # Private module instance keeps the offline trainer's evidence gate intact.
+    spec = importlib.util.spec_from_file_location('live_trainer', trainer_src / 'trainer.py')
+    trainer = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(trainer)
+    trainer.ALLOWED_TRAINING_EVIDENCE = (evidence,)
+    raw_items, validation = _temporal_split(populated, class_names, max_per_zone)
+    cfg = trainer.Config(
+        frames=geometry["frames"],
+        pairs=geometry["pairs"],
+        receivers=geometry["receivers"],
+        max_people=len(class_names) - 1,
+        hidden1=geometry["hidden1"],
+        hidden2=geometry["hidden2"],
+        seed=20261218,
+        max_gap_us=geometry["max_gap_us"],
+    )
+
+    artifact = {
+        'schema': 'tesis-cnn-live-artifact-v1',
+        'created_utc': now_utc_iso(),
+        'class_names': class_names,
+        'config': cfg.to_dict(),
+    }
+    cnn, candidate, balanced = _prepare_cnn(trainer, cfg, artifact, raw_items, evidence)
+    labels = [label for _, label in validation]
+    history = []
+    rf_probs = None
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(_train_forest, raw_items, len(class_names))
+        for loss, rate, step in _train_epochs(trainer, cnn, balanced, epochs, lr):
+            predictions = [
+                list(candidate.predict_window(w['receivers'], full_precision=True)['class_probs'].values())
+                for w, _ in validation
+            ]
+            if rf_probs is None:
+                forest = future.result()
+                rf_probs = [forest.probabilities(stereo_features(w['receivers']), len(class_names))
+                            for w, _ in validation]
+
+            # Select the checkpoint and mixture jointly on the temporal holdout.
+            scores = []
+            for weight in (0.30, 0.50, 0.70):
+                mixed = [[(1 - weight) * a + weight * b for a, b in zip(left, right)]
+                         for left, right in zip(predictions, rf_probs)]
+                val_loss, accuracy = _validation_score(mixed, labels)
+                if not math.isfinite(val_loss + loss):
+                    raise ValueError('Entrenamiento inestable.')
+                scores.append((-accuracy, val_loss, weight))
+            neg_accuracy, val_loss, weight = min(scores)
+            history.append({'lr': rate, 'step': step, 'train_loss': loss,
+                            'val_loss': val_loss, 'val_accuracy': -neg_accuracy,
+                            'rf_weight': weight})
+            progress(f'Época {len(history)}/{epochs} · '
+                     f'validación del ensamble {-neg_accuracy:.1%} · pérdida {val_loss:.3f}')
+
+    best_epoch = _select_checkpoint(history)
+    selected = history[best_epoch - 1]
+    rf_weight = selected['rf_weight']
+
+    # The cap limits model selection only. Refit from the same seed, with fresh
+    # Adam moments and the same prefix of the original cosine schedule.
+    all_items = [(w, label) for label, zone in enumerate(class_names)
+                 for w in populated.get(zone, [])]
+    cnn, _, balanced = _prepare_cnn(trainer, cfg, artifact, all_items, evidence)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(_train_forest, all_items, len(class_names))
+        schedule = _train_epochs(trainer, cnn, balanced, epochs, lr)
+        for epoch, (loss, _, _) in enumerate(itertools.islice(schedule, best_epoch), 1):
+            if not math.isfinite(loss):
+                raise ValueError('Reajuste inestable.')
+            progress(f'Reajuste con {len(all_items)} ventanas · época {epoch}/{best_epoch}')
+        forest = future.result()
+    w_sha = hashlib.sha256(json.dumps(cnn.weights, sort_keys=True, allow_nan=False).encode()).hexdigest()
+    artifact['weights_sha256'] = w_sha
+    artifact['stereo_rf'] = {'weight': rf_weight, 'trees': forest.trees}
+    new_model = LiveCNNModel(artifact)
+    correct = sum(new_model.predict_window(w['receivers'])['pred_index'] == label
+                  for w, label in all_items)
+    dur_s = round(time.monotonic() - t0, 2)
+    artifact['calibration_summary'] = {
+        'zones_calibrated': sorted(populated),
+        'windows_per_zone': {z: len(ws) for z, ws in populated.items()},
+        'windows_used': len(all_items),
+        'selection_windows': len(raw_items) + len(validation),
+        'refit_windows': len(all_items),
+        'training_windows': len(raw_items),
+        'validation_windows': len(validation),
+        'best_epoch': best_epoch,
+        'epochs': epochs,
+        'rf_weight': rf_weight,
+        'train_loss_start': history[0]['train_loss'],
+        'train_loss_end': history[-1]['train_loss'],
+        'in_sample_accuracy': correct / len(all_items),
+        'validation_accuracy': selected['val_accuracy'],
+        'validation_loss': selected['val_loss'],
+        'duration_s': dur_s,
+    }
+    artifact['training_history'] = history
+    return new_model
+
+
 class LiveCalibrationManager:
     """In-browser live quick-calibration manager: capture 5 zones -> train TrainableCNN -> hot-swap."""
 
@@ -1247,126 +1444,31 @@ class LiveCalibrationManager:
         return st
 
     def _run_training(self, populated: dict, epochs: int, lr: float, max_per_zone: int):
-        t0 = time.monotonic()
         try:
-            trainer_src = REPO / 'results/local/entrenador-cnn-offline-r1/src'
-            for d in (trainer_src, trainer_src / 'reused'):
-                if str(d) not in sys.path:
-                    sys.path.insert(0, str(d))
-            # Private module instance keeps the offline trainer's evidence gate intact.
-            spec = importlib.util.spec_from_file_location('live_trainer', trainer_src / 'trainer.py')
-            trainer = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(trainer)
+            def progress(message):
+                with self._lock:
+                    self.message = message
+                self.engine.push_calibration_update()
+
             evidence = 'replay_calibration' if self.engine.source_mode == 'replay' else 'physical_live_calibration'
-            trainer.ALLOWED_TRAINING_EVIDENCE = (evidence,)
-            class_names = list(self.engine.allowed_classes)
-            raw_items, validation = _temporal_split(populated, class_names, max_per_zone)
-            cfg = trainer.Config(
-                frames=self.engine.model.frames,
-                pairs=self.engine.model.pairs,
-                receivers=self.engine.model.receivers,
-                max_people=len(class_names) - 1,
-                hidden1=self.engine.model.hidden1,
-                hidden2=self.engine.model.hidden2,
-                seed=20261218,
-                max_gap_us=self.engine.model.max_gap_us,
-            )
-
-            artifact = {
-                'schema': 'tesis-cnn-live-artifact-v1',
-                'created_utc': now_utc_iso(),
-                'status': 'CALIBRATED_LIVE_SESSION',
-                'scope_honest': {
-                    'validated_people_range': [0, 1],
-                    'validated_zones': sorted(populated.keys()),
-                    'unobserved_zones': ['Z_NO_OBS'],
-                    'optional_subcarrier_decoder_enabled': False,
-                    'interpolation_enabled': False,
-                    'live_calibrated_today': self.engine.source_mode == 'uart',
-                    'calibration_source': self.engine.source_mode,
-                },
-                'class_names': class_names,
-                'config': cfg.to_dict(),
+            new_model = fit_ar(populated, list(self.engine.allowed_classes),
+                               self.engine.model.artifact['config'], evidence,
+                               epochs=epochs, lr=lr, max_per_zone=max_per_zone, progress=progress)
+            artifact = new_model.artifact
+            artifact['status'] = 'CALIBRATED_LIVE_SESSION'
+            artifact['scope_honest'] = {
+                'validated_people_range': [0, 1],
+                'validated_zones': sorted(populated),
+                'unobserved_zones': ['Z_NO_OBS'],
+                'optional_subcarrier_decoder_enabled': False,
+                'interpolation_enabled': False,
+                'live_calibrated_today': self.engine.source_mode == 'uart',
+                'calibration_source': self.engine.source_mode,
             }
-            cnn, candidate, balanced = _prepare_cnn(trainer, cfg, artifact, raw_items, evidence)
-            labels = [label for _, label in validation]
-            history = []
-            rf_probs = None
-            with ThreadPoolExecutor(max_workers=1) as pool:
-                future = pool.submit(_train_forest, raw_items, len(class_names))
-                for loss, rate, step in _train_epochs(trainer, cnn, balanced, epochs, lr):
-                    predictions = [
-                        list(candidate.predict_window(w['receivers'], full_precision=True)['class_probs'].values())
-                        for w, _ in validation
-                    ]
-                    if rf_probs is None:
-                        forest = future.result()
-                        rf_probs = [forest.probabilities(stereo_features(w['receivers']), len(class_names))
-                                    for w, _ in validation]
-
-                    # Select the checkpoint and mixture jointly on the temporal holdout.
-                    scores = []
-                    for weight in (0.30, 0.50, 0.70):
-                        mixed = [[(1 - weight) * a + weight * b for a, b in zip(left, right)]
-                                 for left, right in zip(predictions, rf_probs)]
-                        val_loss, accuracy = _validation_score(mixed, labels)
-                        if not math.isfinite(val_loss + loss):
-                            raise ValueError('Entrenamiento inestable.')
-                        scores.append((-accuracy, val_loss, weight))
-                    neg_accuracy, val_loss, weight = min(scores)
-                    history.append({'lr': rate, 'step': step, 'train_loss': loss,
-                                    'val_loss': val_loss, 'val_accuracy': -neg_accuracy,
-                                    'rf_weight': weight})
-                    with self._lock:
-                        self.message = (f'Época {len(history)}/{epochs} · '
-                                        f'validación del ensamble {-neg_accuracy:.1%} · pérdida {val_loss:.3f}')
-                    self.engine.push_calibration_update()
-
-            best_epoch = _select_checkpoint(history)
-            selected = history[best_epoch - 1]
-            rf_weight = selected['rf_weight']
-
-            # The cap limits model selection only. Refit from the same seed, with fresh
-            # Adam moments and the same prefix of the original cosine schedule.
-            all_items = [(w, label) for label, zone in enumerate(class_names)
-                         for w in populated.get(zone, [])]
-            cnn, _, balanced = _prepare_cnn(trainer, cfg, artifact, all_items, evidence)
-            with ThreadPoolExecutor(max_workers=1) as pool:
-                future = pool.submit(_train_forest, all_items, len(class_names))
-                schedule = _train_epochs(trainer, cnn, balanced, epochs, lr)
-                for epoch, (loss, _, _) in enumerate(itertools.islice(schedule, best_epoch), 1):
-                    if not math.isfinite(loss):
-                        raise ValueError('Reajuste inestable.')
-                    with self._lock:
-                        self.message = f'Reajuste con {len(all_items)} ventanas · época {epoch}/{best_epoch}'
-                    self.engine.push_calibration_update()
-                forest = future.result()
-            w_sha = hashlib.sha256(json.dumps(cnn.weights, sort_keys=True, allow_nan=False).encode()).hexdigest()
-            artifact['weights_sha256'] = w_sha
-            artifact['stereo_rf'] = {'weight': rf_weight, 'trees': forest.trees}
-            new_model = LiveCNNModel(artifact)
-            correct = sum(new_model.predict_window(w['receivers'])['pred_index'] == label
-                          for w, label in all_items)
-            dur_s = round(time.monotonic() - t0, 2)
-            artifact['calibration_summary'] = {
-                'zones_calibrated': sorted(populated),
-                'windows_per_zone': {z: len(ws) for z, ws in populated.items()},
-                'windows_used': len(all_items),
-                'selection_windows': len(raw_items) + len(validation),
-                'refit_windows': len(all_items),
-                'training_windows': len(raw_items),
-                'validation_windows': len(validation),
-                'best_epoch': best_epoch,
-                'epochs': epochs,
-                'rf_weight': rf_weight,
-                'train_loss_start': history[0]['train_loss'],
-                'train_loss_end': history[-1]['train_loss'],
-                'in_sample_accuracy': correct / len(all_items),
-                'validation_accuracy': selected['val_accuracy'],
-                'validation_loss': selected['val_loss'],
-                'duration_s': dur_s,
-            }
-            artifact['training_history'] = history
+            if populated.get('VACIO'):
+                artifact['drift_baseline'] = drift_baseline(populated['VACIO'])
+                new_model = LiveCNNModel(artifact)
+            summary = artifact['calibration_summary']
             _write_json_atomic(self.calibrated_out, artifact, size_limit=5_000_000)
             self.engine.replace_model(new_model)
 
@@ -1375,12 +1477,12 @@ class LiveCalibrationManager:
                 self.using_calibrated = True
                 self.last_training = {
                     **artifact['calibration_summary'],
-                    'weights_sha256': w_sha[:16],
+                    'weights_sha256': artifact['weights_sha256'][:16],
                 }
                 self.message = (
                     f'¡Modelo recalibrado y activo! {len(populated)} zonas · '
-                    f"validación temporal {selected['val_accuracy']:.1%} · "
-                    f"reajuste con {len(all_items)} ventanas · {dur_s:.1f} s"
+                    f"validación temporal {summary['validation_accuracy']:.1%} · "
+                    f"reajuste con {summary['refit_windows']} ventanas · {summary['duration_s']:.1f} s"
                 )
             self.engine.push_calibration_update()
         except Exception as exc:
@@ -1442,6 +1544,57 @@ class LiveCalibrationManager:
             return self.status_locked(time.monotonic())
 
 
+def _amplitude_profile(receivers):
+    """Mean amplitude per raw pair, preserving receiver and pair order."""
+    return [statistics.fmean(cell[2] for cell in column)
+            for rx in receivers for column in zip(*rx['x'], strict=True)]
+
+
+def drift_baseline(windows):
+    profiles = [_amplitude_profile(w['receivers']) for w in windows]
+    center = list(map(statistics.fmean, zip(*profiles, strict=True)))
+    distances = [math.dist(p, center) for p in profiles]
+    return {'center': center, 'mean': statistics.fmean(distances),
+            'std': statistics.pstdev(distances), 'windows': len(profiles)}
+
+
+class DriftMonitor:
+    """C7 on consecutive empty dual-RX windows over at most five minutes."""
+
+    def __init__(self, model):
+        self.base = model.artifact.get('drift_baseline')
+        self.calibrated = model.artifact.get('created_utc') if self.base else None
+        self.samples = collections.deque()
+
+    def observe(self, now, receivers, empty):
+        if self.samples and now - self.samples[-1][0] > 2.5:
+            self.samples.clear()
+        if not self.base or not empty:
+            self.samples.clear()
+            return
+        distance = math.dist(_amplitude_profile(receivers), self.base['center'])
+        self.samples.append((now, distance))
+        while self.samples[0][0] < now - 300:
+            self.samples.popleft()
+
+    def status(self, now):
+        if self.samples and now - self.samples[-1][0] > 2.5:
+            self.samples.clear()
+        result = {'last_calibration_utc': self.calibrated, 'drift_alert': False,
+                  'z_score': None, 'recommendation': None, 'windows': len(self.samples),
+                  'status': 'waiting_empty_dual_rx' if self.base else 'no_baseline'}
+        if self.samples:
+            avg = statistics.fmean(d for _, d in self.samples)
+            delta = avg - self.base['mean']
+            sigma = self.base['std']
+            # A constant reference has no finite z-score. Compare in original units.
+            alert = delta > 3.0 * sigma
+            result.update(status='alert' if alert else 'ok', drift_alert=alert,
+                          z_score=delta / sigma if sigma else None,
+                          recommendation='Recalibrar C4–C5' if alert else None)
+        return result
+
+
 class LiveCSIEngine:
     """Central thread-safe real-time hub connecting source -> CNN -> MQTT -> SQLite -> SSE."""
 
@@ -1479,6 +1632,7 @@ class LiveCSIEngine:
         self.calibration: LiveCalibrationManager | None = None
         self._sse_clients = set()
         self._history_mem = collections.deque(maxlen=90)
+        self.drift = DriftMonitor(model)
         self._latest_snapshot = self._make_idle_snapshot()
 
     def attach_calibration(self, cal: LiveCalibrationManager):
@@ -1489,12 +1643,30 @@ class LiveCSIEngine:
     def replace_model(self, new_model: LiveCNNModel):
         with self._lock:
             self.model = new_model
+            self.drift = DriftMonitor(new_model)
+            self._latest_snapshot['drift'] = self.drift.status(time.monotonic())
             self.smoother = TemporalSmoother(
                 new_model.class_names,
                 window_size=self.smoother.window_size,
                 alpha=self.smoother.alpha,
             )
             self._last_smoothed_class = None
+
+    def drift_check(self, empty_confirmed=False):
+        with self._lock:
+            now = time.monotonic()
+            if empty_confirmed:
+                # A supervised check can detect drift even if it fooled the classifier.
+                rx = [buf.latest_window() for buf in self.rxs.values() if buf.is_fresh(now)]
+                self.drift.samples.clear()
+                self.drift.observe(now, rx, len(rx) == 2 and all(rx))
+            drift = self.drift.status(now)
+            if drift != self._latest_snapshot['drift']:
+                snap = dict(self._latest_snapshot, drift=drift)
+                self._latest_snapshot = snap
+                self._broadcast_locked(snap)
+                self.mqtt_pub.submit(snap, force=True)
+            return drift
 
     def push_calibration_update(self):
         with self._lock:
@@ -1516,6 +1688,7 @@ class LiveCSIEngine:
         now_m = time.monotonic()
         return {
             'schema': 'tesis-oe3-live-snapshot-v1',
+            'drift': self.drift.status(now_m),
             'timestamp_utc': now_utc_iso(),
             'timezone': 'America/Guayaquil',
             'source_mode': self.source_mode,
@@ -1569,6 +1742,7 @@ class LiveCSIEngine:
         with self._lock:
             self._replay_meta = meta
             if reset_buffers:
+                self.drift.samples.clear()
                 for buf in self.rxs.values():
                     buf.reset_stream()
                 self.smoother.reset()
@@ -1614,7 +1788,7 @@ class LiveCSIEngine:
             snap = self._make_idle_snapshot()
             self._latest_snapshot = snap
             self._broadcast_locked(snap)
-            self.mqtt_pub.submit(snap)
+            self.mqtt_pub.submit(snap, store=self.live_store)
             return snap
 
         # Require enough new frames and respect minimum emit interval
@@ -1645,6 +1819,12 @@ class LiveCSIEngine:
         self._inferences_total += 1
 
         s_cls = sm['smoothed_class']
+        empty = not degraded and s_cls == pred['pred_class'] == 'VACIO'
+        if self.calibration is not None:
+            cal = self.calibration.status()
+            if cal['state'] in ('RECORDING', 'COUNTDOWN'):
+                empty = not degraded and cal['state'] == 'RECORDING' and cal['target_zone'] == 'VACIO'
+        self.drift.observe(now_m, [w1, w2], empty)
         presence = 0 if s_cls == 'VACIO' else 1
         state_changed = (s_cls != self._last_smoothed_class)
         self._last_smoothed_class = s_cls
@@ -1691,6 +1871,7 @@ class LiveCSIEngine:
                 p_val = float(sm['smoothed_probs'].get(z, 0.0))
                 snap['zones'][z]['prob'] = round(p_val, 4)
                 snap['zones'][z]['active'] = (s_cls == z)
+        state_changed |= snap['drift']['drift_alert'] != self._latest_snapshot['drift']['drift_alert']
         self._latest_snapshot = snap
         self._history_mem.append({
             'ts_utc': snap['timestamp_utc'],
@@ -1706,7 +1887,7 @@ class LiveCSIEngine:
             self.live_store.record(snap)
             snap['sqlite_rows_written'] = self.live_store.rows_written
 
-        self.mqtt_pub.submit(snap, force=state_changed)
+        self.mqtt_pub.submit(snap, force=state_changed, store=self.live_store)
         snap['mqtt'] = self.mqtt_pub.stats()
         self._broadcast_locked(snap)
         return snap
@@ -1739,7 +1920,7 @@ class LiveCSIEngine:
 
     def snapshot(self) -> dict:
         with self._lock:
-            return dict(self._latest_snapshot)
+            return dict(self._latest_snapshot, drift=self.drift.status(time.monotonic()))
 
     def recent_history(self, limit: int = 60) -> list:
         if self.live_store is not None:
@@ -2182,6 +2363,7 @@ pre{{background:#070d1b;padding:10px;border-radius:8px;overflow:auto;font-size:1
 
   <div>
     <div class="card calib-card">
+      <div class="calib-msg" id="driftC7" role="status">C7 · Esperando referencia de vacío</div>
       <h2>Calibración Rápida en Vivo <span id="calBadge" class="badge b-warn" style="font-size:10.5px">MODELO BASE 15 DIC</span></h2>
       <div class="calib-msg" id="calMsg">Graba hasta 60 s por cada zona (VACIO, P1–P4) con las placas en su posición actual y pulsa Recalibrar CNN.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;color:#cbd5e1">
@@ -2298,6 +2480,13 @@ function heatRgba(p) {{
 }}
 
 function renderSnapshot(s) {{
+  const c7 = document.getElementById('driftC7');
+  const drift = s.drift;
+  const states = {{no_baseline:'Sin referencia', waiting_empty_dual_rx:'Esperando vacío con dos RX',
+                  ok:'En rango', alert:'Alerta · Recalibrar C4–C5'}};
+  c7.textContent = 'C7 · ' + states[drift.status] + ' · z = ' + (drift.z_score?.toFixed(2) ?? '—')
+    + ' · Última calibración ' + (drift.last_calibration_utc ?? '—');
+  c7.style.color = drift.drift_alert ? '#ff8787' : '#cbd5e1';
   const inf = s.inference || {{}};
   const st = s.system_state || 'ESPERANDO_SENAL';
   const stBadge = document.getElementById('stateBadge');
@@ -2508,8 +2697,11 @@ def make_live_handler(engine: LiveCSIEngine, replay_src: SQLiteReplaySource | No
 
         def _send_json(self, code: int, payload: dict):
             raw = json.dumps(payload, ensure_ascii=False, indent=2).encode('utf-8')
+            self._send_bytes(code, raw, 'application/json')
+
+        def _send_bytes(self, code, raw, mime):
             self.send_response(code)
-            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Content-Type', mime + '; charset=utf-8')
             self.send_header('Content-Length', str(len(raw)))
             self.send_header('Cache-Control', 'no-store')
             self.end_headers()
@@ -2579,6 +2771,28 @@ def make_live_handler(engine: LiveCSIEngine, replay_src: SQLiteReplaySource | No
                 self._send_json(200, engine.snapshot())
                 return
 
+            if path == '/api/v1/bi/export':
+                qs = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+                fmt = qs.get('format', ['json'])
+                if (set(qs) - {'format', 'bucket_minutes'} or fmt not in (['csv'], ['json'])
+                        or qs.get('bucket_minutes', ['15']) != ['15']):
+                    self._send_json(400, {'error': 'invalid_format_or_bucket'})
+                    return
+                if engine.live_store is None:
+                    self._send_json(503, {'error': 'sqlite_disabled'})
+                    return
+                layout = '4zonas' if 'P4' in engine.zone_meta else '3zonas'
+                rows = engine.live_store.bi_export(engine.source_mode, layout)
+                if fmt == ['csv']:
+                    stream = io.StringIO(newline='')
+                    writer = csv.DictWriter(stream, fieldnames=BI_FIELDS)
+                    writer.writeheader()
+                    writer.writerows(rows)
+                    self._send_bytes(200, stream.getvalue().encode('utf-8'), 'text/csv')
+                else:
+                    self._send_json(200, rows)
+                return
+
             if path == '/api/v1/history':
                 qs = urllib.parse.parse_qs(parsed.query)
                 limit = int(qs.get('limit', ['60'])[0])
@@ -2596,8 +2810,24 @@ def make_live_handler(engine: LiveCSIEngine, replay_src: SQLiteReplaySource | No
             if not self._auth_ok():
                 self._send_json(401, {'error': 'unauthorized'})
                 return
-            length = int(self.headers.get('Content-Length', '0') or '0')
-            body = json.loads(self.rfile.read(length).decode('utf-8')) if length else {}
+            try:
+                length = int(self.headers.get('Content-Length', '0') or '0')
+                if not 0 <= length <= 65536:
+                    raise ValueError
+                body = json.loads(self.rfile.read(length).decode('utf-8')) if length else {}
+                if not isinstance(body, dict):
+                    raise ValueError
+            except ValueError:
+                self.close_connection = True
+                self._send_json(400, {'error': 'invalid_request'})
+                return
+
+            if path == '/api/v1/calibrate/drift-check':
+                if set(body) - {'empty_confirmed'} or type(body.get('empty_confirmed', False)) is not bool:
+                    self._send_json(400, {'error': 'invalid_request'})
+                    return
+                self._send_json(200, engine.drift_check(**body))
+                return
 
             if path == '/api/v1/replay/control':
                 if replay_src is None:

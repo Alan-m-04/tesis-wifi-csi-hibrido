@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="660" viewBox="0 0 1120 660" role="img" aria-labelledby="title desc">
+<title id="title">Error de localización en metros</title><desc id="desc">280 ventanas con presencia · Centros nominales de P1 a P4 · Distancia euclídea</desc>
+<rect width="1120" height="660" fill="white"/>
+<g font-family="DejaVu Sans, sans-serif" font-variant-numeric="tabular-nums">
+<text x="48" y="42" font-size="16" fill="#006d68" font-weight="700" text-anchor="start">CAPÍTULO IV    /    02</text>
+<text x="48" y="88" font-size="33" fill="#142c44" font-weight="700" text-anchor="start">Error de localización en metros</text>
+<text x="48" y="123" font-size="19" fill="#536981" font-weight="400" text-anchor="start">280 ventanas con presencia · Centros nominales de P1 a P4 · Distancia euclídea</text>
+<rect x="48.00" y="158" width="23.00" height="12" fill="#006d68"/>
+<text x="82" y="171" font-size="18" fill="#006d68" font-weight="700" text-anchor="start">CNN directa</text>
+<rect x="306.00" y="158" width="23.00" height="12" fill="#142c44"/>
+<text x="340" y="171" font-size="18" fill="#142c44" font-weight="700" text-anchor="start">CNN ponderada</text>
+<rect x="564.00" y="158" width="23.00" height="12" fill="#536981"/>
+<text x="598" y="171" font-size="18" fill="#536981" font-weight="700" text-anchor="start">Centroide</text>
+<text x="1068" y="171" font-size="18" fill="#9e430f" font-weight="700" text-anchor="end">Mediana ≤ 1,5 m</text>
+<rect x="212.00" y="197" width="1.00" height="343" fill="#dae4ed"/>
+<text x="212" y="567" font-size="16" fill="#536981" font-weight="400" text-anchor="middle">0,0</text>
+<rect x="393.00" y="197" width="1.00" height="343" fill="#dae4ed"/>
+<text x="393" y="567" font-size="16" fill="#536981" font-weight="400" text-anchor="middle">0,5</text>
+<rect x="574.00" y="197" width="1.00" height="343" fill="#dae4ed"/>
+<text x="574" y="567" font-size="16" fill="#536981" font-weight="400" text-anchor="middle">1,0</text>
+<rect x="755.00" y="197" width="1.00" height="343" fill="#dae4ed"/>
+<text x="755" y="567" font-size="16" fill="#536981" font-weight="400" text-anchor="middle">1,5</text>
+<rect x="936.00" y="197" width="1.00" height="343" fill="#dae4ed"/>
+<text x="936" y="567" font-size="16" fill="#536981" font-weight="400" text-anchor="middle">2,0</text>
+<rect x="755.00" y="197" width="3.00" height="82" fill="#9e430f"/>
+<text x="48" y="242" font-size="20" fill="#142c44" font-weight="700" text-anchor="start">Mediana</text>
+<rect x="212.00" y="205" width="36.38" height="13" fill="#006d68"/>
+<text x="260.381" y="218" font-size="16" fill="#006d68" font-weight="700" text-anchor="start">0,1005</text>
+<rect x="212.00" y="227" width="0.36" height="13" fill="#142c44"/>
+<text x="224.362" y="240" font-size="16" fill="#142c44" font-weight="700" text-anchor="start">0,0010</text>
+<rect x="212.00" y="249" width="0.00" height="13" fill="#536981"/>
+<text x="224.0" y="262" font-size="16" fill="#536981" font-weight="700" text-anchor="start">0,0000</text>
+<text x="48" y="329" font-size="20" fill="#142c44" font-weight="700" text-anchor="start">Media</text>
+<rect x="212.00" y="292" width="109.07" height="13" fill="#006d68"/>
+<text x="333.0706" y="305" font-size="16" fill="#006d68" font-weight="700" text-anchor="start">0,3013</text>
+<rect x="212.00" y="314" width="69.03" height="13" fill="#142c44"/>
+<text x="293.03340000000003" y="327" font-size="16" fill="#142c44" font-weight="700" text-anchor="start">0,1907</text>
+<rect x="212.00" y="336" width="164.75" height="13" fill="#536981"/>
+<text x="388.7462" y="349" font-size="16" fill="#536981" font-weight="700" text-anchor="start">0,4551</text>
+<text x="48" y="416" font-size="20" fill="#142c44" font-weight="700" text-anchor="start">RMSE</text>
+<rect x="212.00" y="379" width="220.93" height="13" fill="#006d68"/>
+<text x="444.92859999999996" y="392" font-size="16" fill="#006d68" font-weight="700" text-anchor="start">0,6103</text>
+<rect x="212.00" y="401" width="190.74" height="13" fill="#142c44"/>
+<text x="414.7378" y="414" font-size="16" fill="#142c44" font-weight="700" text-anchor="start">0,5269</text>
+<rect x="212.00" y="423" width="320.04" height="13" fill="#536981"/>
+<text x="544.0442" y="436" font-size="16" fill="#536981" font-weight="700" text-anchor="start">0,8841</text>
+<text x="48" y="503" font-size="20" fill="#142c44" font-weight="700" text-anchor="start">P90</text>
+<rect x="212.00" y="466" width="360.41" height="13" fill="#006d68"/>
+<text x="584.4072" y="479" font-size="16" fill="#006d68" font-weight="700" text-anchor="start">0,9956</text>
+<rect x="212.00" y="488" width="305.85" height="13" fill="#142c44"/>
+<text x="529.8538" y="501" font-size="16" fill="#142c44" font-weight="700" text-anchor="start">0,8449</text>
+<rect x="212.00" y="510" width="692.80" height="13" fill="#536981"/>
+<text x="916.7956" y="523" font-size="16" fill="#536981" font-weight="700" text-anchor="start">1,9138</text>
+<rect x="48.00" y="598" width="1024.00" height="1" fill="#ccdae3"/>
+<text x="48" y="631" font-size="16" fill="#536981" font-weight="400" text-anchor="start">La Tabla 3-14 fija el límite solo para la mediana. Queda pendiente medir puntos intermedios en campo.</text>
+</g>
+</svg>
