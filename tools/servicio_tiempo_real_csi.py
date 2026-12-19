@@ -60,7 +60,7 @@ DEFAULT_CALIBRATED_ARTIFACT = REPO / 'results/local/modelo_cnn_calibrado_vivo.js
 DEFAULT_DATASET = REPO / 'results/local/calibracion_viva_dataset.json'
 DEFAULT_REPLAY_DB = REPO / 'results/local/campana-presencia-p05-r1/entrega_presencia_localizacion_r2/campana_11sesiones_fisica.sqlite3'
 DEFAULT_LIVE_DB = REPO / 'results/local/live_oe3_aggregates.sqlite3'
-DEFAULT_PLAN = REPO / 'results/figuras_hito_fisico_20261215/plano_habitacion_amoblado_20261215.png'
+DEFAULT_PLAN = REPO / 'results/figuras_hito_fisico_20261215/plano_habitacion_amoblado_definitivo_20261218.png'
 
 # Hardware contract (frozen ESP-IDF v5.4 dual-RX setup)
 DEFAULT_SERIALS = {'RX-01': '5C93199744', 'RX-02': '5C93200689'}
@@ -85,13 +85,23 @@ FORBIDDEN_PII_KEYS = frozenset({
     'image', 'video', 'audio', 'face', 'rostro', 'raw_csi', 'csi_bytes',
 })
 
-ZONE_META = {
-    'P1': {'label': 'P1 · Escritorio (Este)', 'short': 'Escritorio', 'observed': True, 'box_pct': [66, 44, 24, 30], 'center_pct': [78, 59], 'xy_m': [2.85, 2.45]},
-    'P2': {'label': 'P2 · Lado Cama / TX-RX1 (NE)', 'short': 'Lado Cama', 'observed': True, 'box_pct': [52, 16, 26, 26], 'center_pct': [65, 29], 'xy_m': [2.45, 1.35]},
-    'P3': {'label': 'P3 · Sofá (Sur)', 'short': 'Sofá', 'observed': True, 'box_pct': [34, 74, 44, 18], 'center_pct': [56, 83], 'xy_m': [2.20, 3.85]},
-    'P4': {'label': 'P4 · Mesa Plástico (Oeste)', 'short': 'Mesa Oeste', 'observed': True, 'box_pct': [10, 34, 26, 28], 'center_pct': [23, 48], 'xy_m': [1.15, 2.25]},
-    'Z_NO_OBS': {'label': 'Zona sin observación (NO)', 'short': 'Sin obs.', 'observed': False, 'box_pct': [10, 14, 22, 18], 'center_pct': [21, 23], 'xy_m': None},
+ZONE_META_4ZONAS = {
+    'P1': {'label': 'P1 · Escritorio (Este)', 'short': 'Escritorio', 'btn': 'P1 · Escr.', 'observed': True, 'box_pct': [66, 44, 18, 32], 'center_pct': [75, 60], 'xy_m': [3.25, 2.55]},
+    'P2': {'label': 'P2 · Lado Cama / TX-RX1 (NE)', 'short': 'Lado Cama', 'btn': 'P2 · Cama', 'observed': True, 'box_pct': [57, 25, 25, 19], 'center_pct': [69, 34], 'xy_m': [2.85, 1.35]},
+    'P3': {'label': 'P3 · Alfombra / Sofá (Sur)', 'short': 'Sofá', 'btn': 'P3 · Sofá', 'observed': True, 'box_pct': [24, 57, 42, 33], 'center_pct': [45, 74], 'xy_m': [1.85, 3.50]},
+    'P4': {'label': 'P4 · Mesa Plástico (Oeste)', 'short': 'Mesa Oeste', 'btn': 'P4 · Mesa', 'observed': True, 'box_pct': [10, 32, 31, 25], 'center_pct': [25, 44], 'xy_m': [0.90, 1.75]},
+    'Z_NO_OBS': {'label': 'Zona sin observación (NO)', 'short': 'Sin obs.', 'observed': False, 'box_pct': [9, 15, 22, 13], 'center_pct': [20, 21], 'xy_m': None},
 }
+
+ZONE_META_3ZONAS = {
+    'P1': {'label': 'P1 · Derecha de la Cama (NE)', 'short': 'Der. Cama', 'btn': 'P1 · Der. Cama', 'observed': True, 'box_pct': [58, 22, 26, 30], 'center_pct': [71, 37], 'xy_m': [3.10, 1.30]},
+    'P2': {'label': 'P2 · Izquierda de la Cama (NO)', 'short': 'Izq. Cama', 'btn': 'P2 · Izq. Cama', 'observed': True, 'box_pct': [10, 27, 32, 25], 'center_pct': [26, 40], 'xy_m': [0.90, 1.50]},
+    'P3': {'label': 'P3 · Alfombra, Sofá y Escritorio (Sur)', 'short': 'Alf. / Sofá / Escr.', 'btn': 'P3 · Alf./Escr.', 'observed': True, 'box_pct': [22, 52, 62, 38], 'center_pct': [53, 71], 'xy_m': [2.25, 3.30]},
+    'Z_NO_OBS': {'label': 'Zona sin observación (NO)', 'short': 'Sin obs.', 'observed': False, 'box_pct': [9, 15, 22, 12], 'center_pct': [20, 21], 'xy_m': None},
+}
+
+ZONE_LAYOUTS = {'4zonas': ZONE_META_4ZONAS, '3zonas': ZONE_META_3ZONAS}
+ZONE_META = ZONE_META_4ZONAS
 
 SESSION_ZONE_MAP = {
     'PRES-VAC-01': 'VACIO', 'PRES-VAC-03': 'VACIO',
@@ -570,10 +580,11 @@ def build_live_mqtt_messages(snap: dict, local_id: str = 'piloto_riobamba') -> l
     ts = snap['timestamp_utc']
     inf = snap['inference']
     s_probs = inf.get('smoothed_probs') or {}
-    obs_mask = {z: meta['observed'] for z, meta in ZONE_META.items()}
+    snap_zones = snap.get('zones') or ZONE_META
+    obs_mask = {z: meta['observed'] for z, meta in snap_zones.items()}
     zone_vec = {
         z: (round(float(s_probs.get(z, 0.0)), 4) if meta['observed'] else None)
-        for z, meta in ZONE_META.items()
+        for z, meta in snap_zones.items()
     }
     presence = inf.get('presence')
     smoothed_cls = inf.get('smoothed_class')
@@ -975,7 +986,7 @@ class LiveCalibrationManager:
         self.last_capture_mono = 0.0
         self.min_capture_gap_s = 0.18
         self._last_frame_counts = None
-        self.buffers = {c: [] for c in engine.model.class_names}
+        self.buffers = {c: [] for c in engine.allowed_classes}
         self.message = 'Graba hasta 60 s por zona o carga las muestras guardadas para reentrenar.'
         self.last_training = None
         self.using_calibrated = False
@@ -1212,7 +1223,7 @@ class LiveCalibrationManager:
             spec.loader.exec_module(trainer)
             evidence = 'replay_calibration' if self.engine.source_mode == 'replay' else 'physical_live_calibration'
             trainer.ALLOWED_TRAINING_EVIDENCE = (evidence,)
-            class_names = list(self.engine.model.class_names)
+            class_names = list(self.engine.allowed_classes)
             raw_items, validation = _temporal_split(populated, class_names, max_per_zone)
             # Fit normalization and balance classes only on the earlier windows.
             sums = [0.0] * 5
@@ -1450,9 +1461,12 @@ class LiveCSIEngine:
         smooth_alpha: float = 0.45,
         step_frames: int = 16,
         emit_interval_s: float = 0.35,
+        zone_meta: dict | None = None,
     ):
         self.model = model
         self.source_mode = source_mode
+        self.zone_meta = zone_meta or ZONE_META
+        self.allowed_classes = ['VACIO'] + [z for z, m in self.zone_meta.items() if m['observed']]
         self.mqtt_pub = mqtt_pub
         self.live_store = live_store
         self.step_frames = max(1, int(step_frames))
@@ -1543,7 +1557,7 @@ class LiveCSIEngine:
                     'prob': None if not meta['observed'] else 0.0,
                     'active': False,
                 }
-                for z, meta in ZONE_META.items()
+                for z, meta in self.zone_meta.items()
             },
             'replay': self._replay_meta,
             'calibration': self.calibration.status() if self.calibration is not None else None,
@@ -1643,14 +1657,14 @@ class LiveCSIEngine:
         # Continuous (x, y) estimate in meters weighted by observed-zone probabilities (1-person scope)
         estimated_xy = None
         if presence == 1:
-            obs_zones = [z for z, m in ZONE_META.items() if m['observed'] and m.get('xy_m')]
+            obs_zones = [z for z, m in self.zone_meta.items() if m['observed'] and m.get('xy_m')]
             ws = [float(sm['smoothed_probs'].get(z, 0.0)) for z in obs_zones]
             sw = sum(ws)
             if sw > 1e-6:
-                xm = sum((w / sw) * ZONE_META[z]['xy_m'][0] for z, w in zip(obs_zones, ws))
-                ym = sum((w / sw) * ZONE_META[z]['xy_m'][1] for z, w in zip(obs_zones, ws))
-                xp = sum((w / sw) * ZONE_META[z]['center_pct'][0] for z, w in zip(obs_zones, ws))
-                yp = sum((w / sw) * ZONE_META[z]['center_pct'][1] for z, w in zip(obs_zones, ws))
+                xm = sum((w / sw) * self.zone_meta[z]['xy_m'][0] for z, w in zip(obs_zones, ws))
+                ym = sum((w / sw) * self.zone_meta[z]['xy_m'][1] for z, w in zip(obs_zones, ws))
+                xp = sum((w / sw) * self.zone_meta[z]['center_pct'][0] for z, w in zip(obs_zones, ws))
+                yp = sum((w / sw) * self.zone_meta[z]['center_pct'][1] for z, w in zip(obs_zones, ws))
                 estimated_xy = {
                     'x_m': round(xm, 2),
                     'y_m': round(ym, 2),
@@ -1677,7 +1691,7 @@ class LiveCSIEngine:
             'estimated_xy_m': estimated_xy,
             'latency_ms': pred['latency_ms'],
         }
-        for z, meta in ZONE_META.items():
+        for z, meta in self.zone_meta.items():
             if meta['observed']:
                 p_val = float(sm['smoothed_probs'].get(z, 0.0))
                 snap['zones'][z]['prob'] = round(p_val, 4)
@@ -2015,9 +2029,18 @@ class SQLiteReplaySource:
 # ---------------------------------------------------------------------------
 # 7. Real-Time SSE Live Heatmap Web UI (100% self-contained offline HTML)
 # ---------------------------------------------------------------------------
-def render_live_heatmap_html(plan_path: Path, source_mode: str, token: str) -> str:
+def render_live_heatmap_html(plan_path: Path, source_mode: str, token: str, zone_meta: dict | None = None) -> str:
     b64 = base64.b64encode(Path(plan_path).read_bytes()).decode('ascii')
     is_replay = (source_mode == 'replay')
+    zmeta = zone_meta or ZONE_META
+    obs_zones = [z for z, m in zmeta.items() if m['observed']]
+    ui_classes = ['VACIO'] + obs_zones
+    n_cols = len(ui_classes)
+    cal_buttons = ['        <button class="zbtn" data-z="VACIO"><span class="zn">VACIO</span><span class="zc" id="zc-VACIO">0 vent.</span></button>']
+    for z in obs_zones:
+        btn_lbl = zmeta[z].get('btn') or zmeta[z]['short']
+        cal_buttons.append(f'        <button class="zbtn" data-z="{z}"><span class="zn">{btn_lbl}</span><span class="zc" id="zc-{z}">0 vent.</span></button>')
+    cal_buttons_html = '\n'.join(cal_buttons)
     return f"""<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mapa de Calor en Vivo · WiFi-CSI Dual-RX + TrainableCNN</title>
@@ -2075,7 +2098,7 @@ button.ok{{background:#15803d;border-color:#22c55e}}
 button.danger{{background:#991b1b;border-color:#ef4444}}
 button:disabled{{opacity:.45;cursor:not-allowed}}
 .calib-card{{border-color:#2563eb;background:linear-gradient(180deg,#111c33,#0d172b)}}
-.calib-grid{{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0}}
+.calib-grid{{display:grid;grid-template-columns:repeat({n_cols},1fr);gap:6px;margin:10px 0}}
 @media(max-width:640px){{.calib-grid{{grid-template-columns:repeat(2,1fr)}}}}
 .zbtn{{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border-radius:10px;border:1px solid #334155;background:#0b1326;color:#f8fafc}}
 .zbtn .zn{{font-weight:800;font-size:13px}}
@@ -2143,9 +2166,9 @@ pre{{background:#070d1b;padding:10px;border-radius:8px;overflow:auto;font-size:1
       <h2>Mapa de calor sobre plano real (3,80 × 4,50 m) <span id="tsLbl" style="font-size:11.5px;color:#94a3b8;font-weight:500"></span></h2>
       <div class="map-box" id="mapBox">
         <img src="data:image/png;base64,{b64}" alt="Plano habitación amoblada"/>
-        <div class="node-pin" style="left:60%;top:11%"><span class="dot-sm" style="background:#38bdf8"></span>TX-01</div>
-        <div class="node-pin" style="left:88%;top:43%"><span class="dot-sm" id="pinRx1" style="background:#64748b"></span>RX-01</div>
-        <div class="node-pin" style="left:88%;top:70%"><span class="dot-sm" id="pinRx2" style="background:#64748b"></span>RX-02</div>
+        <div class="node-pin" style="left:62%;top:21%"><span class="dot-sm" style="background:#38bdf8"></span>TX-01</div>
+        <div class="node-pin" style="left:80%;top:48%"><span class="dot-sm" id="pinRx1" style="background:#64748b"></span>RX-01</div>
+        <div class="node-pin" style="left:80%;top:76%"><span class="dot-sm" id="pinRx2" style="background:#64748b"></span>RX-02</div>
         <div class="xy-pin" id="xyPin"><div class="ring"></div><div class="tag" id="xyTag">(x, y)</div></div>
       </div>
       <div class="legend">
@@ -2173,11 +2196,7 @@ pre{{background:#070d1b;padding:10px;border-radius:8px;overflow:auto;font-size:1
         <label style="margin-left:auto"><input type="checkbox" id="calBeep" checked> Pitido guía</label>
       </div>
       <div class="calib-grid" id="calZones">
-        <button class="zbtn" data-z="VACIO"><span class="zn">VACIO</span><span class="zc" id="zc-VACIO">0 vent.</span></button>
-        <button class="zbtn" data-z="P1"><span class="zn">P1 · Escr.</span><span class="zc" id="zc-P1">0 vent.</span></button>
-        <button class="zbtn" data-z="P2"><span class="zn">P2 · Cama</span><span class="zc" id="zc-P2">0 vent.</span></button>
-        <button class="zbtn" data-z="P3"><span class="zn">P3 · Sofá</span><span class="zc" id="zc-P3">0 vent.</span></button>
-        <button class="zbtn" data-z="P4"><span class="zn">P4 · Mesa</span><span class="zc" id="zc-P4">0 vent.</span></button>
+{cal_buttons_html}
       </div>
       <div class="calib-actions">
         <button id="btnCalTrain" class="ok" disabled>Recalibrar CNN ahora</button>
@@ -2190,7 +2209,7 @@ pre{{background:#070d1b;padding:10px;border-radius:8px;overflow:auto;font-size:1
     </div>
 
     <div class="card">
-      <h2>Probabilidades suavizadas (5 clases)</h2>
+      <h2>Probabilidades suavizadas ({len(ui_classes)} clases)</h2>
       <div id="probBars"></div>
     </div>
 
@@ -2212,7 +2231,7 @@ pre{{background:#070d1b;padding:10px;border-radius:8px;overflow:auto;font-size:1
 
 <script>
 const TOKEN = {json.dumps(token)};
-const CLASSES = ['VACIO', 'P1', 'P2', 'P3', 'P4'];
+const CLASSES = {json.dumps(ui_classes)};
 const COLORS = {{ VACIO:'#38bdf8', P1:'#ef4444', P2:'#f97316', P3:'#eab308', P4:'#a855f7' }};
 const timeline = [];
 let replayPopulated = false;
@@ -2454,7 +2473,7 @@ document.getElementById('repSpeed').addEventListener('change', e => sendReplayCt
 document.querySelectorAll('#calZones .zbtn').forEach(btn => {{
   btn.addEventListener('click', () => {{
     const z = btn.dataset.z;
-    const cd = z === 'P1' ? Math.min(2, parseFloat(document.getElementById('calCd').value)) : parseFloat(document.getElementById('calCd').value);
+    const cd = parseFloat(document.getElementById('calCd').value);
     const dur = parseFloat(document.getElementById('calDur').value);
     const append = !!document.getElementById('calAppend')?.checked;
     beep(520, 120);
@@ -2645,6 +2664,8 @@ def build_runtime(args):
         local_id=args.local_id,
         min_interval_s=args.mqtt_interval,
     )
+    layout = getattr(args, 'layout', '4zonas')
+    zmeta = ZONE_LAYOUTS.get(layout, ZONE_META_4ZONAS)
     engine = LiveCSIEngine(
         model,
         args.source,
@@ -2654,9 +2675,14 @@ def build_runtime(args):
         smooth_alpha=args.smooth_alpha,
         step_frames=args.step_frames,
         emit_interval_s=args.emit_interval,
+        zone_meta=zmeta,
     )
     cal_out = getattr(args, 'calibrated_model_out', DEFAULT_CALIBRATED_ARTIFACT)
-    dataset = Path(cal_out).with_name(DEFAULT_DATASET.name)
+    if layout == '3zonas' and cal_out == DEFAULT_CALIBRATED_ARTIFACT:
+        cal_out = DEFAULT_CALIBRATED_ARTIFACT.with_name('modelo_cnn_calibrado_3zonas.json')
+    dataset = Path(cal_out).with_name(
+        'calibracion_viva_3zonas_dataset.json' if layout == '3zonas' and cal_out.name == 'modelo_cnn_calibrado_3zonas.json' else DEFAULT_DATASET.name
+    )
     if args.source == 'replay' and cal_out == DEFAULT_CALIBRATED_ARTIFACT:
         dataset = dataset.with_name('calibracion_replay_dataset.json')
     engine.attach_calibration(LiveCalibrationManager(
@@ -2667,7 +2693,7 @@ def build_runtime(args):
         replay_src = source
     else:
         source = UARTLiveSource(engine, rx1_port=args.rx1_port, rx2_port=args.rx2_port, filter_mac=args.filter_mac)
-    html_doc = render_live_heatmap_html(args.plan, args.source, args.token)
+    html_doc = render_live_heatmap_html(args.plan, args.source, args.token, zone_meta=zmeta)
     server = http.server.ThreadingHTTPServer((args.host, args.port), make_live_handler(engine, replay_src, html_doc, args.token))
     server.daemon_threads = True
     return model, engine, source, mqtt_pub, live_store, server
@@ -2695,6 +2721,7 @@ def main(argv=None):
     p.add_argument('--step-frames', type=int, default=16)
     p.add_argument('--emit-interval', type=float, default=0.35)
     p.add_argument('--plan', type=Path, default=DEFAULT_PLAN)
+    p.add_argument('--layout', choices=('3zonas', '4zonas'), default='4zonas')
     p.add_argument('--host', default='127.0.0.1')
     p.add_argument('--port', type=int, default=8790)
     p.add_argument('--token', default='tesis-csi-vivo-2026')

@@ -8,15 +8,19 @@ set -euo pipefail
 
 MODE="${1:-replay}"
 PORT="${2:-8790}"
+LAYOUT="${3:-}"
 REPO="/home/alan-monar/tesis-wifi-csi-hibrido"
 
 if [ "$MODE" != "replay" ] && [ "$MODE" != "uart" ]; then
-  echo "Uso: $0 [replay|uart] [puerto=8790]" >&2
+  echo "Uso: $0 [replay|uart] [puerto=8790] [3zonas|4zonas]" >&2
   exit 2
+fi
+if [ -z "$LAYOUT" ]; then
+  if [ "$MODE" = "uart" ]; then LAYOUT="3zonas"; else LAYOUT="4zonas"; fi
 fi
 
 echo "=== Iniciando Mapa de Calor WiFi-CSI en Vivo ==="
-echo "Modo   : $MODE"
+echo "Modo   : $MODE | Layout: $LAYOUT"
 echo "URL    : http://127.0.0.1:${PORT}/"
 echo "MQTT   : 127.0.0.1:1883 (topicos mipyme/piloto_riobamba/...)"
 if [ "$MODE" = "uart" ]; then
@@ -34,4 +38,5 @@ echo ""
 
 exec python3 "${REPO}/tools/servicio_tiempo_real_csi.py" \
   --source "$MODE" \
+  --layout "$LAYOUT" \
   --port "$PORT"
