@@ -1,0 +1,148 @@
+[
+  {
+    "id": "a18dba4100000001",
+    "type": "tab",
+    "label": "OE3 · BI local",
+    "disabled": false,
+    "info": "Tabla 3-13 · 0 PII. Inicie cliente_bi_institucional.py --listen-port 8791 con la misma variable CSI_BI_TOKEN que Node-RED. Solo el agregado cerrado se registra en SQLite."
+  },
+  {
+    "id": "a18dba4100000002",
+    "type": "mqtt-broker",
+    "name": "Mosquitto local",
+    "broker": "127.0.0.1",
+    "port": "1883",
+    "clientid": "",
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "autoConnect": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "closeTopic": "",
+    "willTopic": ""
+  },
+  {
+    "id": "a18dba4100000006",
+    "z": "a18dba4100000001",
+    "type": "mqtt in",
+    "name": "ocupacion/nivel",
+    "topic": "mipyme/piloto_riobamba/ocupacion/nivel",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "a18dba4100000002",
+    "x": 160,
+    "y": 90,
+    "wires": [
+      [
+        "a18dba4100000003"
+      ]
+    ]
+  },
+  {
+    "id": "a18dba4100000007",
+    "z": "a18dba4100000001",
+    "type": "mqtt in",
+    "name": "ocupacion/zonas",
+    "topic": "mipyme/piloto_riobamba/ocupacion/zonas",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "a18dba4100000002",
+    "x": 160,
+    "y": 155,
+    "wires": [
+      [
+        "a18dba4100000003"
+      ]
+    ]
+  },
+  {
+    "id": "a18dba4100000008",
+    "z": "a18dba4100000001",
+    "type": "mqtt in",
+    "name": "sistema/estado",
+    "topic": "mipyme/piloto_riobamba/sistema/estado",
+    "qos": "0",
+    "datatype": "json",
+    "broker": "a18dba4100000002",
+    "x": 160,
+    "y": 220,
+    "wires": [
+      [
+        "a18dba4100000003"
+      ]
+    ]
+  },
+  {
+    "id": "a18dba4100000009",
+    "z": "a18dba4100000001",
+    "type": "mqtt in",
+    "name": "agregado/15m",
+    "topic": "mipyme/piloto_riobamba/agregado/15m",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "a18dba4100000002",
+    "x": 160,
+    "y": 285,
+    "wires": [
+      [
+        "a18dba4100000003"
+      ]
+    ]
+  },
+  {
+    "id": "a18dba4100000003",
+    "type": "function",
+    "z": "a18dba4100000001",
+    "name": "Contrato cerrado · 0 PII · C7 > 3σ",
+    "func": "// Solo se aceptan campos conocidos y valores tipados. Nunca reenviar msg entero.\nconst p = msg.payload;\nconst base = \"mipyme/piloto_riobamba/\";\nconst object = v => v !== null && typeof v === \"object\" && !Array.isArray(v);\nconst matches = (v, schema) => object(v) && Object.keys(v).length === Object.keys(schema).length &&\n    Object.keys(schema).every(k => Object.prototype.hasOwnProperty.call(v,k) && schema[k](v[k]));\nconst choice = (...items) => v => items.includes(v);\nconst opt = f => v => v === null || f(v);\nconst flag = v => typeof v === \"boolean\";\nconst positive = v => Number.isFinite(v) && v >= 0;\nconst count = v => positive(v) && Number.isSafeInteger(v);\nconst prob = v => positive(v) && v <= 1;\nconst zone = choice(\"P1\",\"P2\",\"P3\",\"P4\",\"VACIO\");\nconst time = v => typeof v === \"string\" && /^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|\\+00:00)$/.test(v) && Number.isFinite(Date.parse(v));\nconst bucket = v => time(v) && /:(00|15|30|45):00Z$/.test(v) && new Date(v).toISOString().replace(\".000Z\",\"Z\") === v;\nconst mode = choice(\"replay\",\"uart\");\nconst state = choice(\"ESPERANDO_SENAL\",\"EN_LINEA_DUAL_RX\",\"DEGRADADO_UN_RX\");\nconst rx = choice(\"ONLINE\",\"OFFLINE\",\"WARMUP\",\"STALE\");\nconst vector = f => v => matches(v,{P1:f,P2:f,P3:f,Z_NO_OBS:opt(f)}) || matches(v,{P1:f,P2:f,P3:f,P4:f,Z_NO_OBS:opt(f)});\nconst row = v => matches(v,{bucket_utc:bucket,zone,windows_count:x=>count(x)&&x>0,\n    occupancy_ratio:prob,mean_confidence:prob,p95_latency_ms:positive,pii_fields_detected:choice(0)});\nconst types = {\n    \"ocupacion/nivel\": {timestamp_utc:time,timezone:choice(\"America/Guayaquil\"),modo_fuente:mode,estado_sistema:state,\n        nivel_estimado:choice(\"sin_observacion\",\"vacio_0p\",\"ocupado_1p_piloto\"),presencia_detectada:choice(null,0,1),\n        zona_activa:opt(zone),confianza_suavizada:prob,n_personas_rango_validado:v=>Array.isArray(v)&&v.length===2&&v[0]===0&&v[1]===1},\n    \"ocupacion/zonas\": {timestamp_utc:time,vector_ocupacion_zonas:vector(prob),mascara_zonas_observadas:vector(flag),\n        probabilidad_vacio:opt(prob),coordenada_estimada_m:opt(v=>matches(v,{x_m:positive,y_m:positive})),unidad:choice(\"probabilidad_suavizada_0_a_1\")},\n    \"sistema/estado\": {timestamp_utc:time,estado_sistema:state,rx1_estado:rx,rx2_estado:rx,rx1_tasa_hz:opt(positive),\n        rx2_tasa_hz:opt(positive),rx1_p95_ms:opt(positive),rx2_p95_ms:opt(positive),rx1_queue_drops:count,rx2_queue_drops:count,\n        drift_alert:flag,z_score:opt(Number.isFinite),last_calibration_utc:opt(time),windows:count,\n        recommendation:choice(null,\"Recalibrar C4–C5\"),status:choice(\"no_baseline\",\"waiting_empty_dual_rx\",\"ok\",\"alert\"),pii_fields_detected:choice(0)},\n    \"agregado/15m\": {modo_fuente:mode,layout:choice(\"3zonas\",\"4zonas\"),rows:v=>Array.isArray(v)&&v.length>0&&v.every(row)}\n};\nconst key = Object.keys(types).find(k=>msg.topic === base+k);\nif (!key || !matches(p,types[key])) {\n    node.status({fill:\"red\",shape:\"ring\",text:\"Bloqueado por contrato o PII\"});\n    return null;\n}\nif (key === \"sistema/estado\" && p.drift_alert === true) {\n    node.status({fill:\"red\",shape:\"dot\",text:\"C7 · Recalibrar C4–C5\"});\n    return [null,{topic:\"C7\",payload:{drift_alert:true,z_score:p.z_score,last_calibration_utc:p.last_calibration_utc,recommendation:\"Recalibrar C4–C5\"}}];\n}\nif (key === \"agregado/15m\") {\n    const token = env.get(\"CSI_BI_TOKEN\");\n    if (!token) {node.status({fill:\"red\",shape:\"ring\",text:\"Falta CSI_BI_TOKEN\"});return null;}\n    return [{headers:{\"Content-Type\":\"application/json\",\"Authorization\":\"Bearer \"+token},payload:JSON.stringify(p)},null];\n}\nif (key === \"sistema/estado\") node.status({fill:\"green\",shape:\"dot\",text:\"Contrato válido · 0 PII\"});\nreturn null;\n",
+    "outputs": 2,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 490,
+    "y": 180,
+    "wires": [
+      [
+        "a18dba4100000005"
+      ],
+      [
+        "a18dba4100000004"
+      ]
+    ]
+  },
+  {
+    "id": "a18dba4100000004",
+    "z": "a18dba4100000001",
+    "type": "debug",
+    "name": "Alerta C7",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 800,
+    "y": 250,
+    "wires": []
+  },
+  {
+    "id": "a18dba4100000005",
+    "z": "a18dba4100000001",
+    "type": "http request",
+    "name": "BI local · SQLite",
+    "method": "POST",
+    "ret": "obj",
+    "url": "http://127.0.0.1:8791/bi/15m",
+    "paytoqs": "ignore",
+    "persist": false,
+    "senderr": true,
+    "headers": [],
+    "x": 820,
+    "y": 120,
+    "wires": [
+      []
+    ]
+  }
+]

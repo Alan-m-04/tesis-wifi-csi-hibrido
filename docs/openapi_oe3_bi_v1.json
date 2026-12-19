@@ -1,0 +1,3167 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "OE3 · Interoperabilidad BI de ocupación",
+    "version": "1.0.0",
+    "description": "Tabla 3-1. Uso local. 0 PII. Sin datos personales, CSI crudo, audio ni imágenes de personas. Las rutas públicas reflejan el servicio actual. No exponer el tablero fuera del equipo."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8790"
+    }
+  ],
+  "security": [
+    {
+      "BearerAuth": []
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "get_dashboard",
+        "summary": "Tablero local de calibración. Contiene el token de la sesión. Restringir al equipo de borde.",
+        "responses": {
+          "200": {
+            "description": "Tablero local de calibración. Contiene el token de la sesión. Restringir al equipo de borde.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/index.html": {
+      "get": {
+        "operationId": "get_index_html",
+        "summary": "Tablero local de calibración. Contiene el token de la sesión. Restringir al equipo de borde.",
+        "responses": {
+          "200": {
+            "description": "Tablero local de calibración. Contiene el token de la sesión. Restringir al equipo de borde.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "get_api_v1_health",
+        "summary": "Estado de servicio",
+        "responses": {
+          "200": {
+            "description": "Estado de servicio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/live": {
+      "get": {
+        "operationId": "get_api_v1_live",
+        "summary": "Última instantánea y control C7",
+        "responses": {
+          "200": {
+            "description": "Última instantánea y control C7",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveSnapshot"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stream": {
+      "get": {
+        "operationId": "get_api_v1_stream",
+        "summary": "SSE local con eventos data JSON y comentarios keepalive",
+        "responses": {
+          "200": {
+            "description": "SSE local con eventos data JSON y comentarios keepalive",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string",
+                  "description": "Cada línea data contiene LiveSnapshot. La conexión permanece abierta."
+                },
+                "x-event-schema": {
+                  "$ref": "#/components/schemas/LiveSnapshot"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/history": {
+      "get": {
+        "operationId": "get_api_v1_history",
+        "summary": "Historial reciente en memoria o SQLite",
+        "responses": {
+          "200": {
+            "description": "Historial reciente en memoria o SQLite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/History"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 60
+            },
+            "required": false
+          }
+        ]
+      }
+    },
+    "/api/v1/mqtt/last": {
+      "get": {
+        "operationId": "get_api_v1_mqtt_last",
+        "summary": "Último lote instantáneo. El agregado de 15 minutos se emite por separado.",
+        "responses": {
+          "200": {
+            "description": "Último lote instantáneo. El agregado de 15 minutos se emite por separado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MqttLast"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bi/export": {
+      "get": {
+        "operationId": "get_api_v1_bi_export",
+        "summary": "Agregados anónimos del plano y fuente activos en intervalos UTC",
+        "responses": {
+          "200": {
+            "description": "Agregados anónimos del plano y fuente activos en intervalos UTC",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Export15m"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "description": "RFC 4180, UTF-8, coma, cabecera y CRLF"
+                },
+                "x-columns": [
+                  "bucket_utc",
+                  "zone",
+                  "windows_count",
+                  "occupancy_ratio",
+                  "mean_confidence",
+                  "p95_latency_ms",
+                  "pii_fields_detected"
+                ]
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada o estado inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SQLite deshabilitado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "default": "json"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "bucket_minutes",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "const": 15,
+              "default": 15
+            },
+            "required": false
+          }
+        ]
+      }
+    },
+    "/api/v1/replay/control": {
+      "post": {
+        "operationId": "post_api_v1_replay_control",
+        "summary": "Control de reproducción local",
+        "responses": {
+          "200": {
+            "description": "Control de reproducción local",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada o estado inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplayControl"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calibrate/start": {
+      "post": {
+        "operationId": "post_api_v1_calibrate_start",
+        "summary": "Iniciar captura de una zona",
+        "responses": {
+          "200": {
+            "description": "Iniciar captura de una zona",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada o estado inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Start"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calibrate/cancel": {
+      "post": {
+        "operationId": "post_api_v1_calibrate_cancel",
+        "summary": "Cancelar captura",
+        "responses": {
+          "200": {
+            "description": "Cancelar captura",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada o estado inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calibrate/clear": {
+      "post": {
+        "operationId": "post_api_v1_calibrate_clear",
+        "summary": "Eliminar muestras de una zona o de todas si se omite",
+        "responses": {
+          "200": {
+            "description": "Eliminar muestras de una zona o de todas si se omite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada o estado inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "zone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "VACIO",
+                          "P1",
+                          "P2",
+                          "P3",
+                          "P4"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calibrate/train": {
+      "post": {
+        "operationId": "post_api_v1_calibrate_train",
+        "summary": "Seleccionar y reajustar AR en segundo plano",
+        "responses": {
+          "200": {
+            "description": "Seleccionar y reajustar AR en segundo plano",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada o estado inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Train"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calibrate/dataset/load": {
+      "post": {
+        "operationId": "post_api_v1_calibrate_dataset_load",
+        "summary": "Restaurar ventanas de calibración",
+        "responses": {
+          "200": {
+            "description": "Restaurar ventanas de calibración",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada o estado inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calibrate/load": {
+      "post": {
+        "operationId": "post_api_v1_calibrate_load",
+        "summary": "Activar modelo calibrado",
+        "responses": {
+          "200": {
+            "description": "Activar modelo calibrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada o estado inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calibrate/restore": {
+      "post": {
+        "operationId": "post_api_v1_calibrate_restore",
+        "summary": "Restaurar modelo base",
+        "responses": {
+          "200": {
+            "description": "Restaurar modelo base",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada o estado inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calibrate/drift-check": {
+      "post": {
+        "operationId": "post_api_v1_calibrate_drift_check",
+        "summary": "Consultar C7 o confirmar vacío para la última ventana dual",
+        "responses": {
+          "200": {
+            "description": "Consultar C7 o confirmar vacío para la última ventana dual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Drift"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada o estado inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "empty_confirmed": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "Aggregate15m": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "bucket_utc": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):(00|15|30|45):00Z$",
+            "description": "Inicio UTC del intervalo semiabierto. El último puede estar incompleto."
+          },
+          "zone": {
+            "type": "string",
+            "enum": [
+              "VACIO",
+              "P1",
+              "P2",
+              "P3",
+              "P4"
+            ]
+          },
+          "windows_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9223372036854775807
+          },
+          "occupancy_ratio": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Ventanas ocupadas de esta zona entre todas las clasificadas en el período. VACIO vale 0."
+          },
+          "mean_confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "p95_latency_ms": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Percentil 95 de inferencia de la fila, en ms."
+          },
+          "pii_fields_detected": {
+            "type": "integer",
+            "minimum": 0,
+            "const": 0
+          }
+        },
+        "required": [
+          "bucket_utc",
+          "zone",
+          "windows_count",
+          "occupancy_ratio",
+          "mean_confidence",
+          "p95_latency_ms",
+          "pii_fields_detected"
+        ]
+      },
+      "Export15m": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Aggregate15m"
+        }
+      },
+      "Drift": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "last_calibration_utc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "drift_alert": {
+            "type": "boolean"
+          },
+          "z_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Recalibrar C4–C5"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "windows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "alert",
+              "no_baseline",
+              "waiting_empty_dual_rx"
+            ]
+          }
+        },
+        "required": [
+          "last_calibration_utc",
+          "drift_alert",
+          "z_score",
+          "recommendation",
+          "windows",
+          "status"
+        ]
+      },
+      "MqttStats": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "broker": {
+            "type": "string"
+          },
+          "published_batches": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed_batches": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_publish_utc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "mqtt_publish_failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "topics_count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "enabled",
+          "broker",
+          "published_batches",
+          "failed_batches",
+          "last_publish_utc",
+          "last_error",
+          "topics_count"
+        ]
+      },
+      "Health": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          },
+          "schema": {
+            "type": "string",
+            "enum": [
+              "tesis-oe3-live-health-v1"
+            ]
+          },
+          "source_mode": {
+            "type": "string",
+            "enum": [
+              "replay",
+              "uart"
+            ]
+          },
+          "system_state": {
+            "type": "string",
+            "enum": [
+              "ESPERANDO_SENAL",
+              "EN_LINEA_DUAL_RX",
+              "DEGRADADO_UN_RX"
+            ]
+          },
+          "inferences_total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "model_weights_sha256": {
+            "type": "string"
+          },
+          "mqtt": {
+            "$ref": "#/components/schemas/MqttStats"
+          },
+          "sqlite_rows_written": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pii_fields_detected": {
+            "type": "integer",
+            "minimum": 0,
+            "const": 0
+          }
+        },
+        "required": [
+          "status",
+          "schema",
+          "source_mode",
+          "system_state",
+          "inferences_total",
+          "model_weights_sha256",
+          "mqtt",
+          "sqlite_rows_written",
+          "pii_fields_detected"
+        ]
+      },
+      "Receiver": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OFFLINE",
+              "ONLINE",
+              "WARMUP",
+              "STALE"
+            ]
+          },
+          "frames_total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "buffer_fill": {
+            "type": "string",
+            "pattern": "^[0-9]+/[0-9]+$"
+          },
+          "rate_hz": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rssi_median_dbm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amp_mean": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "queue_drops": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "layer": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "crc_errors": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_seen_age_s": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "port_connected": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status",
+          "frames_total",
+          "buffer_fill",
+          "rate_hz",
+          "p95_ms",
+          "rssi_median_dbm",
+          "amp_mean",
+          "queue_drops",
+          "layer",
+          "crc_errors",
+          "last_seen_age_s",
+          "port_connected"
+        ]
+      },
+      "Zone": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "short": {
+            "type": "string"
+          },
+          "observed": {
+            "type": "boolean"
+          },
+          "box_pct": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "center_pct": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "prob": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label",
+          "short",
+          "observed",
+          "box_pct",
+          "center_pct",
+          "prob",
+          "active"
+        ]
+      },
+      "Inference": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "waiting_for_frames",
+              "abstain_no_observations"
+            ]
+          },
+          "active_receivers": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "raw_class": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "VACIO",
+                  "P1",
+                  "P2",
+                  "P3",
+                  "P4"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "smoothed_class": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "VACIO",
+                  "P1",
+                  "P2",
+                  "P3",
+                  "P4"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "presence": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "raw_confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "smoothed_confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "raw_probs": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "VACIO": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "P1": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "P2": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "P3": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "P4": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "VACIO",
+              "P1",
+              "P2",
+              "P3"
+            ]
+          },
+          "smoothed_probs": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "VACIO": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "P1": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "P2": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "P3": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "P4": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "VACIO",
+              "P1",
+              "P2",
+              "P3"
+            ]
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "window_votes": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "VACIO": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "P1": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "P2": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "P3": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "P4": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "estimated_xy_m": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "x_m": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "y_m": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "x_pct": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "y_pct": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "room_m": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "required": [
+                  "x_m",
+                  "y_m",
+                  "x_pct",
+                  "y_pct",
+                  "room_m"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "active_receivers",
+          "raw_class",
+          "smoothed_class",
+          "presence",
+          "raw_confidence",
+          "smoothed_confidence",
+          "raw_probs",
+          "smoothed_probs",
+          "latency_ms"
+        ]
+      },
+      "Replay": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "pattern": "^(PRES-(VAC|OCC)|LOC-P[234])-[0-9]{2}$"
+          },
+          "true_zone": {
+            "type": "string",
+            "enum": [
+              "VACIO",
+              "P1",
+              "P2",
+              "P3",
+              "P4"
+            ]
+          },
+          "tour_mode": {
+            "type": "boolean"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0.25,
+            "maximum": 10
+          },
+          "available_sessions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "session_id": {
+                  "type": "string",
+                  "pattern": "^(PRES-(VAC|OCC)|LOC-P[234])-[0-9]{2}$"
+                },
+                "zone": {
+                  "type": "string",
+                  "enum": [
+                    "VACIO",
+                    "P1",
+                    "P2",
+                    "P3",
+                    "P4"
+                  ]
+                }
+              },
+              "required": [
+                "session_id",
+                "zone"
+              ]
+            }
+          }
+        },
+        "required": [
+          "session_id",
+          "true_zone",
+          "tour_mode",
+          "paused",
+          "speed",
+          "available_sessions"
+        ]
+      },
+      "Training": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "zones_calibrated": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "VACIO",
+                "P1",
+                "P2",
+                "P3",
+                "P4"
+              ]
+            }
+          },
+          "windows_per_zone": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "VACIO": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "P1": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "P2": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "P3": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "P4": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "windows_used": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "selection_windows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "refit_windows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "training_windows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "validation_windows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "best_epoch": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "epochs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rf_weight": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "train_loss_start": {
+            "type": "number"
+          },
+          "train_loss_end": {
+            "type": "number"
+          },
+          "in_sample_accuracy": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "validation_accuracy": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "validation_loss": {
+            "type": "number"
+          },
+          "duration_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "weights_sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "zones_calibrated",
+          "windows_per_zone",
+          "windows_used",
+          "selection_windows",
+          "refit_windows",
+          "training_windows",
+          "validation_windows",
+          "best_epoch",
+          "epochs",
+          "rf_weight",
+          "train_loss_start",
+          "train_loss_end",
+          "in_sample_accuracy",
+          "validation_accuracy",
+          "validation_loss",
+          "duration_s",
+          "weights_sha256"
+        ]
+      },
+      "Calibration": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "IDLE",
+              "COUNTDOWN",
+              "RECORDING",
+              "SAVING",
+              "TRAINING",
+              "READY",
+              "LOADING",
+              "ERROR"
+            ]
+          },
+          "target_zone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "VACIO",
+                  "P1",
+                  "P2",
+                  "P3",
+                  "P4"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "countdown_left_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "record_left_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "samples_per_zone": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "VACIO": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "P1": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "P2": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "P3": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "P4": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "ready_zones_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "can_train": {
+            "type": "boolean"
+          },
+          "busy": {
+            "type": "boolean"
+          },
+          "has_saved_dataset": {
+            "type": "boolean"
+          },
+          "using_calibrated": {
+            "type": "boolean"
+          },
+          "has_saved_calibrated": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "last_training": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Training"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "target_zone",
+          "countdown_left_s",
+          "record_left_s",
+          "samples_per_zone",
+          "ready_zones_count",
+          "can_train",
+          "busy",
+          "has_saved_dataset",
+          "using_calibrated",
+          "has_saved_calibrated",
+          "message",
+          "last_training"
+        ]
+      },
+      "Reference": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source_file": {
+            "type": "string"
+          },
+          "leakage_free_2fold_accuracy": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "leakage_free_2fold_macro_f1": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "ci95_accuracy": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "mean": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "ci95_low": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "ci95_high": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "n_boot": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "mean",
+              "ci95_low",
+              "ci95_high",
+              "n_boot"
+            ]
+          },
+          "edge_latency_ms": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "n": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "p50_ms": {
+                "type": "number",
+                "minimum": 0
+              },
+              "p95_ms": {
+                "type": "number",
+                "minimum": 0
+              },
+              "p99_ms": {
+                "type": "number",
+                "minimum": 0
+              },
+              "max_ms": {
+                "type": "number",
+                "minimum": 0
+              },
+              "meets_table_3_14_lt_500ms": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "n",
+              "p50_ms",
+              "p95_ms",
+              "p99_ms",
+              "max_ms",
+              "meets_table_3_14_lt_500ms"
+            ]
+          }
+        },
+        "required": [
+          "source_file",
+          "leakage_free_2fold_accuracy",
+          "leakage_free_2fold_macro_f1",
+          "ci95_accuracy",
+          "edge_latency_ms"
+        ]
+      },
+      "Scope": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "validated_people_range": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "const": [
+              0,
+              1
+            ]
+          },
+          "validated_zones": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "VACIO",
+                "P1",
+                "P2",
+                "P3",
+                "P4"
+              ]
+            }
+          },
+          "unobserved_zones": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "Z_NO_OBS"
+              ]
+            }
+          },
+          "optional_subcarrier_decoder_enabled": {
+            "type": "boolean",
+            "const": false
+          },
+          "interpolation_enabled": {
+            "type": "boolean",
+            "const": false
+          },
+          "counting_2plus_pending_field": {
+            "type": "boolean"
+          },
+          "live_calibrated_today": {
+            "type": "boolean"
+          },
+          "calibration_source": {
+            "type": "string",
+            "enum": [
+              "replay",
+              "uart"
+            ]
+          }
+        },
+        "required": [
+          "validated_people_range",
+          "validated_zones",
+          "unobserved_zones",
+          "optional_subcarrier_decoder_enabled",
+          "interpolation_enabled"
+        ]
+      },
+      "LiveSnapshot": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "type": "string",
+            "enum": [
+              "tesis-oe3-live-snapshot-v1"
+            ]
+          },
+          "drift": {
+            "$ref": "#/components/schemas/Drift"
+          },
+          "timestamp_utc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timezone": {
+            "type": "string",
+            "enum": [
+              "America/Guayaquil"
+            ]
+          },
+          "source_mode": {
+            "type": "string",
+            "enum": [
+              "replay",
+              "uart"
+            ]
+          },
+          "system_state": {
+            "type": "string",
+            "enum": [
+              "ESPERANDO_SENAL",
+              "EN_LINEA_DUAL_RX",
+              "DEGRADADO_UN_RX"
+            ]
+          },
+          "degraded_single_rx": {
+            "type": "boolean"
+          },
+          "inferences_total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "scope_honest": {
+            "$ref": "#/components/schemas/Scope"
+          },
+          "model_info": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "weights_sha256": {
+                "type": "string"
+              },
+              "parameters": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "class_names": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "VACIO",
+                    "P1",
+                    "P2",
+                    "P3",
+                    "P4"
+                  ]
+                }
+              },
+              "cv_reference": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Reference"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "weights_sha256",
+              "parameters",
+              "class_names",
+              "cv_reference"
+            ]
+          },
+          "receivers": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "RX-01": {
+                "$ref": "#/components/schemas/Receiver"
+              },
+              "RX-02": {
+                "$ref": "#/components/schemas/Receiver"
+              }
+            },
+            "required": [
+              "RX-01",
+              "RX-02"
+            ]
+          },
+          "inference": {
+            "$ref": "#/components/schemas/Inference"
+          },
+          "zones": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "P1": {
+                "$ref": "#/components/schemas/Zone"
+              },
+              "P2": {
+                "$ref": "#/components/schemas/Zone"
+              },
+              "P3": {
+                "$ref": "#/components/schemas/Zone"
+              },
+              "P4": {
+                "$ref": "#/components/schemas/Zone"
+              },
+              "Z_NO_OBS": {
+                "$ref": "#/components/schemas/Zone"
+              }
+            },
+            "required": [
+              "P1",
+              "P2",
+              "P3",
+              "Z_NO_OBS"
+            ]
+          },
+          "replay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Replay"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "calibration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Calibration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mqtt": {
+            "$ref": "#/components/schemas/MqttStats"
+          },
+          "sqlite_rows_written": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "privacy_by_design": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "raw_csi_exposed": {
+                "type": "boolean",
+                "const": false
+              },
+              "images_or_audio": {
+                "type": "boolean",
+                "const": false
+              },
+              "pii_fields_detected": {
+                "type": "integer",
+                "minimum": 0,
+                "const": 0
+              }
+            },
+            "required": [
+              "raw_csi_exposed",
+              "images_or_audio",
+              "pii_fields_detected"
+            ]
+          }
+        },
+        "required": [
+          "schema",
+          "drift",
+          "timestamp_utc",
+          "timezone",
+          "source_mode",
+          "system_state",
+          "degraded_single_rx",
+          "inferences_total",
+          "scope_honest",
+          "model_info",
+          "receivers",
+          "inference",
+          "zones",
+          "replay",
+          "calibration",
+          "mqtt",
+          "sqlite_rows_written",
+          "privacy_by_design"
+        ]
+      },
+      "History": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "history": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "ts_utc": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "smoothed_class": {
+                      "type": "string",
+                      "enum": [
+                        "VACIO",
+                        "P1",
+                        "P2",
+                        "P3",
+                        "P4"
+                      ]
+                    },
+                    "raw_class": {
+                      "type": "string",
+                      "enum": [
+                        "VACIO",
+                        "P1",
+                        "P2",
+                        "P3",
+                        "P4"
+                      ]
+                    },
+                    "presence": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "confidence": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "latency_ms": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "true_zone": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "VACIO",
+                            "P1",
+                            "P2",
+                            "P3",
+                            "P4"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ts_utc",
+                    "smoothed_class",
+                    "raw_class",
+                    "presence",
+                    "confidence",
+                    "latency_ms",
+                    "true_zone"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "ts_utc": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "smoothed_class": {
+                      "type": "string",
+                      "enum": [
+                        "VACIO",
+                        "P1",
+                        "P2",
+                        "P3",
+                        "P4"
+                      ]
+                    },
+                    "raw_class": {
+                      "type": "string",
+                      "enum": [
+                        "VACIO",
+                        "P1",
+                        "P2",
+                        "P3",
+                        "P4"
+                      ]
+                    },
+                    "presence": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "confidence": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "latency_ms": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "id": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "source_mode": {
+                      "type": "string",
+                      "enum": [
+                        "replay",
+                        "uart"
+                      ]
+                    },
+                    "system_state": {
+                      "type": "string",
+                      "enum": [
+                        "ESPERANDO_SENAL",
+                        "EN_LINEA_DUAL_RX",
+                        "DEGRADADO_UN_RX"
+                      ]
+                    },
+                    "probs": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "VACIO": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "P1": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "P2": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "P3": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "P4": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      },
+                      "required": [
+                        "VACIO",
+                        "P1",
+                        "P2",
+                        "P3"
+                      ]
+                    },
+                    "active_receivers": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "degraded_single_rx": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "rx1_rate_hz": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rx2_rate_hz": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rx1_rssi_dbm": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rx2_rssi_dbm": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "replay_session_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(PRES-(VAC|OCC)|LOC-P[234])-[0-9]{2}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "replay_true_zone": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "VACIO",
+                            "P1",
+                            "P2",
+                            "P3",
+                            "P4"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "pii_fields_detected": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "const": 0
+                    },
+                    "layout": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "3zonas",
+                            "4zonas"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ts_utc",
+                    "smoothed_class",
+                    "raw_class",
+                    "presence",
+                    "confidence",
+                    "latency_ms",
+                    "id",
+                    "source_mode",
+                    "system_state",
+                    "probs",
+                    "active_receivers",
+                    "degraded_single_rx",
+                    "rx1_rate_hz",
+                    "rx2_rate_hz",
+                    "rx1_rssi_dbm",
+                    "rx2_rssi_dbm",
+                    "replay_session_id",
+                    "replay_true_zone",
+                    "pii_fields_detected",
+                    "layout"
+                  ]
+                }
+              ]
+            }
+          },
+          "pii_fields_detected": {
+            "type": "integer",
+            "minimum": 0,
+            "const": 0
+          }
+        },
+        "required": [
+          "history",
+          "pii_fields_detected"
+        ]
+      },
+      "LevelPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "timestamp_utc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timezone": {
+            "type": "string",
+            "enum": [
+              "America/Guayaquil"
+            ]
+          },
+          "modo_fuente": {
+            "type": "string",
+            "enum": [
+              "replay",
+              "uart"
+            ]
+          },
+          "estado_sistema": {
+            "type": "string",
+            "enum": [
+              "ESPERANDO_SENAL",
+              "EN_LINEA_DUAL_RX",
+              "DEGRADADO_UN_RX"
+            ]
+          },
+          "nivel_estimado": {
+            "type": "string",
+            "enum": [
+              "sin_observacion",
+              "vacio_0p",
+              "ocupado_1p_piloto"
+            ]
+          },
+          "presencia_detectada": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "zona_activa": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "VACIO",
+                  "P1",
+                  "P2",
+                  "P3",
+                  "P4"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confianza_suavizada": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "n_personas_rango_validado": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "const": [
+              0,
+              1
+            ]
+          }
+        },
+        "required": [
+          "timestamp_utc",
+          "timezone",
+          "modo_fuente",
+          "estado_sistema",
+          "nivel_estimado",
+          "presencia_detectada",
+          "zona_activa",
+          "confianza_suavizada",
+          "n_personas_rango_validado"
+        ]
+      },
+      "ZonePayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "timestamp_utc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vector_ocupacion_zonas": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "P1": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "P2": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "P3": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "P4": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "Z_NO_OBS": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "P1",
+              "P2",
+              "P3",
+              "Z_NO_OBS"
+            ]
+          },
+          "mascara_zonas_observadas": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "P1": {
+                "type": "boolean"
+              },
+              "P2": {
+                "type": "boolean"
+              },
+              "P3": {
+                "type": "boolean"
+              },
+              "P4": {
+                "type": "boolean"
+              },
+              "Z_NO_OBS": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "P1",
+              "P2",
+              "P3",
+              "Z_NO_OBS"
+            ]
+          },
+          "probabilidad_vacio": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coordenada_estimada_m": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "x_m": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "y_m": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "x_m",
+                  "y_m"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unidad": {
+            "type": "string",
+            "enum": [
+              "probabilidad_suavizada_0_a_1"
+            ]
+          }
+        },
+        "required": [
+          "timestamp_utc",
+          "vector_ocupacion_zonas",
+          "mascara_zonas_observadas",
+          "probabilidad_vacio",
+          "coordenada_estimada_m",
+          "unidad"
+        ]
+      },
+      "WindowPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "timestamp_utc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "periodo": {
+            "type": "string",
+            "enum": [
+              "ventana_deslizante_T16"
+            ]
+          },
+          "zona_estable": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "VACIO",
+                  "P1",
+                  "P2",
+                  "P3",
+                  "P4"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confianza": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "latencia_inferencia_ms": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ventanas_procesadas": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "degradado_un_rx": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "timestamp_utc",
+          "periodo",
+          "zona_estable",
+          "confianza",
+          "latencia_inferencia_ms",
+          "ventanas_procesadas",
+          "degradado_un_rx"
+        ]
+      },
+      "StatePayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "timestamp_utc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "estado_sistema": {
+            "type": "string",
+            "enum": [
+              "ESPERANDO_SENAL",
+              "EN_LINEA_DUAL_RX",
+              "DEGRADADO_UN_RX"
+            ]
+          },
+          "rx1_estado": {
+            "type": "string",
+            "enum": [
+              "OFFLINE",
+              "ONLINE",
+              "WARMUP",
+              "STALE"
+            ]
+          },
+          "rx1_tasa_hz": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rx1_p95_ms": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rx1_queue_drops": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rx2_estado": {
+            "type": "string",
+            "enum": [
+              "OFFLINE",
+              "ONLINE",
+              "WARMUP",
+              "STALE"
+            ]
+          },
+          "rx2_tasa_hz": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rx2_p95_ms": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rx2_queue_drops": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pii_fields_detected": {
+            "type": "integer",
+            "minimum": 0,
+            "const": 0
+          },
+          "last_calibration_utc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "drift_alert": {
+            "type": "boolean"
+          },
+          "z_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Recalibrar C4–C5"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "windows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "alert",
+              "no_baseline",
+              "waiting_empty_dual_rx"
+            ]
+          }
+        },
+        "required": [
+          "timestamp_utc",
+          "estado_sistema",
+          "rx1_estado",
+          "rx1_tasa_hz",
+          "rx1_p95_ms",
+          "rx1_queue_drops",
+          "rx2_estado",
+          "rx2_tasa_hz",
+          "rx2_p95_ms",
+          "rx2_queue_drops",
+          "pii_fields_detected",
+          "last_calibration_utc",
+          "drift_alert",
+          "z_score",
+          "recommendation",
+          "windows",
+          "status"
+        ]
+      },
+      "PeriodPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "modo_fuente": {
+            "type": "string",
+            "enum": [
+              "replay",
+              "uart"
+            ]
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "3zonas",
+              "4zonas"
+            ]
+          },
+          "rows": {
+            "$ref": "#/components/schemas/Export15m"
+          }
+        },
+        "required": [
+          "modo_fuente",
+          "layout",
+          "rows"
+        ]
+      },
+      "MqttLast": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "stats": {
+            "$ref": "#/components/schemas/MqttStats"
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "topic": {
+                      "type": "string",
+                      "pattern": "^mipyme/[^/]+/ocupacion/nivel$"
+                    },
+                    "qos": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "const": 1
+                    },
+                    "payload": {
+                      "$ref": "#/components/schemas/LevelPayload"
+                    }
+                  },
+                  "required": [
+                    "topic",
+                    "qos",
+                    "payload"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "topic": {
+                      "type": "string",
+                      "pattern": "^mipyme/[^/]+/ocupacion/zonas$"
+                    },
+                    "qos": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "const": 1
+                    },
+                    "payload": {
+                      "$ref": "#/components/schemas/ZonePayload"
+                    }
+                  },
+                  "required": [
+                    "topic",
+                    "qos",
+                    "payload"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "topic": {
+                      "type": "string",
+                      "pattern": "^mipyme/[^/]+/agregado/vivo$"
+                    },
+                    "qos": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "const": 1
+                    },
+                    "payload": {
+                      "$ref": "#/components/schemas/WindowPayload"
+                    }
+                  },
+                  "required": [
+                    "topic",
+                    "qos",
+                    "payload"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "topic": {
+                      "type": "string",
+                      "pattern": "^mipyme/[^/]+/sistema/estado$"
+                    },
+                    "qos": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "const": 0
+                    },
+                    "payload": {
+                      "$ref": "#/components/schemas/StatePayload"
+                    }
+                  },
+                  "required": [
+                    "topic",
+                    "qos",
+                    "payload"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "stats",
+          "topics"
+        ]
+      },
+      "ReplayControl": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "pattern": "^(PRES-(VAC|OCC)|LOC-P[234])-[0-9]{2}$"
+          },
+          "tour_mode": {
+            "type": "boolean"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0.25,
+            "maximum": 10
+          }
+        }
+      },
+      "Start": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "zone": {
+            "type": "string",
+            "enum": [
+              "VACIO",
+              "P1",
+              "P2",
+              "P3",
+              "P4"
+            ]
+          },
+          "countdown_s": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 30,
+            "default": 5
+          },
+          "duration_s": {
+            "type": "number",
+            "minimum": 3,
+            "maximum": 120,
+            "default": 60
+          },
+          "append": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "zone"
+        ]
+      },
+      "Train": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "epochs": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 50,
+            "default": 26
+          },
+          "lr": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "default": 0.022
+          },
+          "max_per_zone": {
+            "type": "integer",
+            "minimum": 6,
+            "maximum": 120,
+            "default": 90
+          }
+        }
+      },
+      "CalibrationResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          },
+          "calibration": {
+            "$ref": "#/components/schemas/Calibration"
+          }
+        },
+        "required": [
+          "status",
+          "calibration"
+        ]
+      },
+      "ReplayResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          },
+          "replay": {
+            "$ref": "#/components/schemas/Replay"
+          }
+        },
+        "required": [
+          "status",
+          "replay"
+        ]
+      }
+    }
+  },
+  "x-pii-fields-detected": 0,
+  "x-mqtt-table-3-13": {
+    "mipyme/piloto_riobamba/ocupacion/nivel": {
+      "$ref": "#/components/schemas/LevelPayload"
+    },
+    "mipyme/piloto_riobamba/ocupacion/zonas": {
+      "$ref": "#/components/schemas/ZonePayload"
+    },
+    "mipyme/piloto_riobamba/sistema/estado": {
+      "$ref": "#/components/schemas/StatePayload"
+    },
+    "mipyme/piloto_riobamba/agregado/15m": {
+      "$ref": "#/components/schemas/PeriodPayload"
+    }
+  }
+}
