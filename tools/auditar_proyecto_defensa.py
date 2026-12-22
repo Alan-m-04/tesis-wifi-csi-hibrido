@@ -30,8 +30,10 @@ FLOW = ROOT/'docs/flujo_nodered_mqtt_oe3.json'
 REPORT = 'AUDITORIA_LISTO_DEFENSA_20261219'
 PANEL_SHA = '3706abae48ac863f34a9d6a068b7f6dac7f9411454db67ff87e1f0b4beebdc6a'
 TREES = {'firmware': 'e095439ba6080a70a732b08aa9f173ed054f43303fc1b64948bbcdd1ac913da1',
-         'src': '2bfd9ed46b60a877e9bc6378c996a49c393cbe1c174dccb336fe4efe8a6c5719'}
+         'src': '09d696bdcf1c08291495a3752fb3c268308d3d00dc554406ee8c043429a38fe5'}
 PROTECTED = {
+    ROOT/'results/local/calibracion_viva_3rx_3zonas_dataset.json':
+        '9534ac68e9751d98d34df610bbc08d01554504557374a5af96de31462c5911e1',
     live.DEFAULT_REPLAY_DB: 'b7bdcbcdfd219f8544dae8df0106bbe3df5237a0162d2bb142953b0da9505a70',
     ROOT/'results/local/calibracion_viva_3zonas_dataset.json':
         '426bc7b0765a05ea3e6f9bdb182683ee921ff74b846156e97ce1fb73765af36c'}
@@ -53,7 +55,8 @@ def protected():
         report[path.name] = {'files': 1, 'sha256': actual}
     for folder, expected in TREES.items():
         entries = sorted(f'{digest(p)}  {p.relative_to(ROOT)}\n'
-                         for p in (ROOT/folder).rglob('*') if p.is_file())
+                         for p in (ROOT/folder).rglob('*')
+                         if p.is_file() and '__pycache__' not in p.parts)
         actual = hashlib.sha256(''.join(entries).encode()).hexdigest()
         bi.require(actual == expected)
         report[folder] = {'files': len(entries), 'sha256': actual}
@@ -272,6 +275,7 @@ def audit(out_dir=panel.RESULTS, *, requests=100):
              '| Comprobación | Estado |', '|---|---|',
              *[f'| {key} | {v["status"]} |' for key, v in checks.items()], '']
     if status == 'PASS':
+        total = sum(v['files'] for v in checks['protected_after']['details'].values())
         details = checks['bi_replay']['details']
         latency = details['latency']
         lines.extend([
@@ -285,14 +289,14 @@ def audit(out_dir=panel.RESULTS, *, requests=100):
                 f"{key.split('_')[0].upper()} {str(ms).replace('.', ',')}" for key, ms in latency.items())+'.',
             'Se midió la solicitud hasta la recepción del cuerpo, sin incluir validación ni escritura.',
             'La consulta previa de contexto se excluyó del denominador.', '',
-            'Se comprobaron 265 archivos protegidos antes y después. Las huellas de árbol agrupan las líneas',
+            f'Se comprobaron {total} archivos protegidos antes y después. Las huellas de árbol agrupan las líneas',
             'SHA-256, dos espacios, ruta relativa y LF de cada archivo, ordenadas por línea completa.', ''])
     lines.extend(['## Alcance', '',
                   '**Validado físicamente** · El piloto histórico cubre vacío y una persona. La auditoría usa',
                   'reproducción local con servidor efímero y MQTT desactivado. Se comprueban el perfil OpenAPI',
                   'del proyecto y la estructura del flujo. El despliegue de Node-RED y C7 requiere validación operativa.',
                   '', '**Pendiente de campo** · '+', '.join(report['pending_field'])+'.', '',
-                  'Reproducir con `python3 tools/auditar_proyecto_defensa.py`.'])
+                  'Reproducir con `PYTHONDONTWRITEBYTECODE=1 python3 tools/auditar_proyecto_defensa.py`.'])
     out_dir.mkdir(parents=True, exist_ok=True)
     for suffix, text in (('.json', json.dumps(report, indent=2, ensure_ascii=False)), ('.md', '\n'.join(lines))):
         (out_dir/(REPORT+suffix)).write_text(text+'\n', encoding='utf-8')

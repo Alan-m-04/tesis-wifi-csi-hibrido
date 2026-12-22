@@ -37,6 +37,7 @@ import re
 import select
 import shutil
 import signal
+import socket
 import sqlite3
 import statistics
 import struct
@@ -49,12 +50,15 @@ import time
 import urllib.parse
 import zlib
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 if __package__:
-    from .bosque_csi import SimpleRandomForest, stereo_features, train_stereo_forest as _train_forest
+    from .bosque_csi import (SimpleRandomForest, link_levels, relative_features, stereo_features,
+                             train_gain_guard, train_stereo_forest as _train_forest)
 else:
-    from bosque_csi import SimpleRandomForest, stereo_features, train_stereo_forest as _train_forest
+    from bosque_csi import (SimpleRandomForest, link_levels, relative_features, stereo_features,
+                             train_gain_guard, train_stereo_forest as _train_forest)
 
 REPO = Path(__file__).resolve().parents[1]
 DEFAULT_ARTIFACT = REPO / 'results/modelo_cnn_5clases_fisico_20261218.json'
@@ -64,10 +68,13 @@ DEFAULT_REPLAY_DB = REPO / 'results/local/campana-presencia-p05-r1/entrega_prese
 DEFAULT_LIVE_DB = REPO / 'results/local/live_oe3_aggregates.sqlite3'
 DEFAULT_PLAN = REPO / 'results/figuras_hito_fisico_20261215/plano_habitacion_amoblado_definitivo_20261218.png'
 
-# Hardware contract (frozen ESP-IDF v5.4 dual-RX setup)
-DEFAULT_SERIALS = {'RX-01': '5C93199744', 'RX-02': '5C93200689'}
-DEFAULT_NODE_IDS = {'RX-01': 1, 'RX-02': 2}
+# Hardware contract (frozen ESP-IDF v5.4 dual-RX setup + optional RX-03 triangle)
+DEFAULT_SERIALS = {'RX-01': '5C93199744', 'RX-02': '5C93200689', 'RX-03': '5C93201312'}
+DEFAULT_NODE_IDS = {'RX-01': 1, 'RX-02': 2, 'RX-03': 3}
+NODE_ID_TO_RX = {node_id: rx for rx, node_id in DEFAULT_NODE_IDS.items()}
+RX_IDS_BY_COUNT = {2: ('RX-01', 'RX-02'), 3: ('RX-01', 'RX-02', 'RX-03')}
 DEFAULT_FILTER_MAC = '10:20:ba:70:ca:65'
+DEFAULT_UDP_PORT = 5503
 UART_BAUD = 921600
 
 # TCSI v1 binary wire format (exact parity with mesh_csi_wire.py)
@@ -140,7 +147,7 @@ def decode_tcsi_frame(frame: bytes) -> dict:
     if not isinstance(frame, (bytes, bytearray)) or len(frame) < 20:
         raise ValueError('truncated frame')
     magic, version, kind, node, flags, seq, length, reserved = TCSI_HEADER.unpack_from(frame)
-    if magic != b'TCSI' or version != 1 or kind not in (1, 2) or node > 2 or flags or reserved:
+    if magic != b'TCSI' or version != 1 or kind not in (1, 2) or node > 4 or flags or reserved:
         raise ValueError('unsupported header')
     if length > TCSI_MAX_PAYLOAD or len(frame) != 20 + length:
         raise ValueError('frame length mismatch')
@@ -231,7 +238,7 @@ class IncrementalTCSIFramer:
             if len(self.buf) < 16:
                 break
             _, v, k, node, flags, _, length, reserved = TCSI_HEADER.unpack_from(self.buf)
-            if v != 1 or k not in (1, 2) or node > 2 or flags or reserved or length > TCSI_MAX_PAYLOAD:
+            if v != 1 or k not in (1, 2) or node > 4 or flags or reserved or length > TCSI_MAX_PAYLOAD:
                 del self.buf[:1]
                 self.residue_bytes += 1
                 continue
@@ -295,6 +302,41 @@ def _dense_forward(x, weights, bias):
     return [sum(w * v for w, v in zip(row, x)) + b for row, b in zip(weights, bias)]
 
 
+LEGACY_ACTIVE = (1, 3, 5, 7)  # columns at raw int8 pair offsets 16, 48, 80 and 112
+
+
+def _profile_receiver(rx, index, moments=None):
+    """Encode the four observed legacy amplitudes jointly at each time step."""
+    if not rx.get('present'):
+        return rx
+    valid = [all(mask[j] for j in LEGACY_ACTIVE) for mask in rx['mask']]
+    if not any(valid):
+        return dict(rx, present=False)
+    scale = statistics.fmean(row[j][2] for row, ok in zip(rx['x'], valid, strict=True)
+                             if ok for j in LEGACY_ACTIVE) or 1.
+    x = []
+    for row in rx['x']:
+        values = [row[j][2] / scale for j in LEGACY_ACTIVE]
+        if moments is not None:
+            values = [(v - mean) / std for v, (mean, std) in zip(values, moments, strict=True)]
+        x.append([values + [float(index), 1.]])
+    return dict(rx, x=x, mask=[[ok] for ok in valid])
+
+
+def _profile_items(items, moments=None):
+    return [({'receivers': [_profile_receiver(rx, i, moments[i] if moments else None)
+                            for i, rx in enumerate(w['receivers'])]}, label) for w, label in items]
+
+
+def _fit_profile(items):
+    """Estimate independent receiver statistics from this training stage only."""
+    moments = []
+    for streams in zip(*(w['receivers'] for w, _ in _profile_items(items)), strict=True):
+        channels = zip(*(row[0][:4] for rx in streams for row in rx['x']), strict=True)
+        moments.append([[statistics.fmean(c), max(1e-6, statistics.pstdev(c))] for c in channels])
+    return moments
+
+
 class LiveCNNModel:
     """Standalone exact-parity forward engine for exported TrainableCNN artifacts."""
 
@@ -307,6 +349,16 @@ class LiveCNNModel:
         self.frames = int(cfg['frames'])
         self.pairs = int(cfg['pairs'])
         self.receivers = int(cfg['receivers'])
+        self.pair_sampling = cfg.get('pair_sampling', 'legacy')
+        if self.pair_sampling != 'legacy':
+            raise ValueError('Muestreo de pares incompatible.')
+        self.rx_moments = artifact.get('rx_moments')
+        if self.rx_moments is not None:
+            if (self.pairs != 8 or len(self.rx_moments) != self.receivers
+                    or any(len(params) != 4 or any(not math.isfinite(m) or not math.isfinite(s)
+                                                   or s <= 0 for m, s in params)
+                           for params in self.rx_moments)):
+                raise ValueError('Perfil relativo incompatible.')
         self.max_people = int(cfg['max_people'])
         self.hidden1 = int(cfg['hidden1'])
         self.hidden2 = int(cfg['hidden2'])
@@ -328,6 +380,15 @@ class LiveCNNModel:
                     or not isinstance(artifact.get('created_utc'), str)
                     or datetime.datetime.fromisoformat(artifact['created_utc']).utcoffset() is None):
                 raise ValueError('Referencia C7 inválida.')
+        self.gain_forest = None
+        guard = artifact.get('gain_guard')
+        if guard is not None:
+            self.gain_limits = guard['limits']
+            if (len(self.gain_limits) != self.receivers or not guard['trees']
+                    or any(not 0 <= lo <= hi < math.inf for lo, hi in self.gain_limits)):
+                raise ValueError('Referencia de ganancia incompatible.')
+            self.gain_forest = SimpleRandomForest()
+            self.gain_forest.trees = guard['trees']
         self.forest = None
         stereo = artifact.get('stereo_rf')
         if stereo is not None:
@@ -340,6 +401,11 @@ class LiveCNNModel:
     @classmethod
     def from_file(cls, path: Path) -> 'LiveCNNModel':
         return cls(json.loads(Path(path).read_text(encoding='utf-8')))
+
+    def make_smoother(self, window_size=5, alpha=.45):
+        # Preserve the historical response when restoring an earlier artifact.
+        settings = dict(min_margin=.15, consecutive_votes=3) if self.gain_forest is not None else {}
+        return TemporalSmoother(self.class_names, window_size=window_size, alpha=alpha, **settings)
 
     def _normalize_x(self, x_raw):
         lo, hi = self.clip_min, self.clip_max
@@ -355,7 +421,8 @@ class LiveCNNModel:
     def _encode_receiver(self, x_norm, mask, present: bool, partial: bool = False):
         if not present:
             return None
-        positions = [(t, p) for t in range(self.frames) for p in range(self.pairs) if mask[t][p]]
+        width = 1 if self.rx_moments is not None else self.pairs
+        positions = [(t, p) for t in range(self.frames) for p in range(width) if mask[t][p]]
         if not positions:
             return None
         w = self.weights
@@ -364,7 +431,7 @@ class LiveCNNModel:
         n_pos = len(positions)
         pooled = [sum(h[t][p][c] for t, p in positions) / n_pos for c in range(self.hidden2)]
         return pooled + [
-            n_pos / (self.frames * self.pairs),
+            n_pos / (self.frames * width),
             float(partial),
             len({t for t, _ in positions}) / self.frames,
         ]
@@ -373,7 +440,11 @@ class LiveCNNModel:
         """receivers_raw: list of dicts {'x': [T][P][6], 'mask': [T][P], 'present': bool}."""
         t0_ns = time.perf_counter_ns()
         encoded = []
-        for r in receivers_raw:
+        for index, r in enumerate(receivers_raw):
+            if self.rx_moments is not None:
+                if index >= self.receivers:
+                    continue
+                r = _profile_receiver(r, index, self.rx_moments[index])
             if not r.get('present'):
                 continue
             xn = self._normalize_x(r['x'])
@@ -393,7 +464,7 @@ class LiveCNNModel:
             }
 
         fused = [sum(e[i] for e in encoded) / len(encoded) for i in range(self.hidden2 + 3)]
-        fused.append(len(encoded) / self.receivers)
+        fused.append(min(1.0, len(encoded) / max(1, self.receivers)))
         hidden = [max(0.0, v) for v in _dense_forward(fused, self.weights['fusion'], self.weights['fusion_bias'])]
         logits = _dense_forward(hidden, self.weights['count'], self.weights['count_bias'])
         m = max(logits)
@@ -402,15 +473,25 @@ class LiveCNNModel:
         probs_all = [v / s for v in exps]
 
         k = len(self.class_names)
-        # Class probabilities across the 5 trained physical classes (VACIO, P1..P4)
+        # Class probabilities across the trained physical classes (VACIO, P1..Pn)
         cls_probs = probs_all[:k]
-        if self.forest is not None and len(encoded) == 2 and all(
-            not rx.get('partial') and all(map(all, rx['mask'])) for rx in receivers_raw
+        if (
+            self.forest is not None
+            and len(encoded) == self.receivers
+            and len(receivers_raw) == self.receivers
+            and all(rx.get('present') and not rx.get('partial') and all(map(all, rx['mask'])) for rx in receivers_raw)
         ):
-            rf_probs = self.forest.probabilities(stereo_features(receivers_raw), k)
-            cls_probs = [(1 - self.rf_weight) * cnn + self.rf_weight * rf
-                         for cnn, rf in zip(cls_probs, rf_probs)]
-            probs_all[k:] = [p * (1 - self.rf_weight) for p in probs_all[k:]]
+            outside = self.gain_forest is not None and any(
+                not lo <= level <= hi for level, (lo, hi) in
+                zip(link_levels(receivers_raw), self.gain_limits, strict=True))
+            if outside:
+                cls_probs = self.gain_forest.probabilities(relative_features(receivers_raw), k)
+                probs_all[k:] = [0.] * (len(probs_all) - k)
+            else:
+                rf_probs = self.forest.probabilities(stereo_features(receivers_raw), k)
+                cls_probs = [(1 - self.rf_weight) * cnn + self.rf_weight * rf
+                             for cnn, rf in zip(cls_probs, rf_probs)]
+                probs_all[k:] = [p * (1 - self.rf_weight) for p in probs_all[k:]]
         pred_idx = max(range(k), key=lambda i: cls_probs[i])
         latency_ms = (time.perf_counter_ns() - t0_ns) / 1e6
         return {
@@ -655,6 +736,17 @@ def build_live_mqtt_messages(snap: dict, local_id: str = 'piloto_riobamba') -> l
 
     rx1 = snap['receivers']['RX-01']
     rx2 = snap['receivers']['RX-02']
+    rx3 = snap['receivers'].get('RX-03')
+    rx3_fields = (
+        {
+            'rx3_estado': rx3.get('status'),
+            'rx3_tasa_hz': rx3.get('rate_hz'),
+            'rx3_p95_ms': rx3.get('p95_ms'),
+            'rx3_queue_drops': rx3.get('queue_drops'),
+        }
+        if rx3 is not None
+        else {}
+    )
 
     msgs = [
         {
@@ -714,6 +806,7 @@ def build_live_mqtt_messages(snap: dict, local_id: str = 'piloto_riobamba') -> l
                 'rx2_tasa_hz': rx2.get('rate_hz'),
                 'rx2_p95_ms': rx2.get('p95_ms'),
                 'rx2_queue_drops': rx2.get('queue_drops'),
+                **rx3_fields,
                 **snap.get('drift', {}),
                 'pii_fields_detected': 0,
             },
@@ -1049,7 +1142,9 @@ def _prepare_cnn(trainer, cfg, artifact, items, evidence):
     }
     artifact['parameters'] = cnn.parameter_count
     artifact['weights'] = cnn.weights
-    candidate = LiveCNNModel(artifact)
+    # During selection the compact input is already projected. The exported
+    # artifact keeps the original acquisition geometry for inference and C7.
+    candidate = LiveCNNModel(dict(artifact, config=cfg.to_dict()))
     groups = [[] for _ in candidate.class_names]
     for window, label in items:
         receivers = [dict(rx, x=candidate._normalize_x(rx['x'])) for rx in window['receivers']]
@@ -1076,6 +1171,14 @@ def _select_checkpoint(history):
     return 1 + min(range(len(history)), key=priority)
 
 
+def _profile_checkpoint(history):
+    """Require learning by the CNN before ranking its holdout accuracy and joint loss."""
+    def priority(i):
+        h = history[i]
+        return (h['train_loss'] > math.log(2), -h['cnn_accuracy'], h['cnn_loss'] + .25 * h['val_loss'])
+    return 1 + min(range(len(history)), key=priority)
+
+
 def _validation_score(probabilities, labels):
     loss = 0.0
     correct = 0
@@ -1098,6 +1201,8 @@ def fit_ar(populated, class_names, geometry, evidence, *, epochs=26, lr=0.022,
     trainer = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(trainer)
     trainer.ALLOWED_TRAINING_EVIDENCE = (evidence,)
+    if geometry.get('pair_sampling', 'legacy') != 'legacy':
+        raise ValueError('Muestreo de pares incompatible.')
     raw_items, validation = _temporal_split(populated, class_names, max_per_zone)
     cfg = trainer.Config(
         frames=geometry["frames"],
@@ -1116,39 +1221,57 @@ def fit_ar(populated, class_names, geometry, evidence, *, epochs=26, lr=0.022,
         'class_names': class_names,
         'config': cfg.to_dict(),
     }
-    cnn, candidate, balanced = _prepare_cnn(trainer, cfg, artifact, raw_items, evidence)
-    labels = [label for _, label in validation]
-    history = []
-    rf_probs = None
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        future = pool.submit(_train_forest, raw_items, len(class_names))
+
+    def select(network_cfg, training, holdout, *, profile=False):
+        cnn, candidate, balanced = _prepare_cnn(trainer, network_cfg, artifact, training, evidence)
+        labels = [label for _, label in holdout]
+        weights = (.30, .50, .70, .85, .95) if profile else (.30, .50, .70)
+        history = []
         for loss, rate, step in _train_epochs(trainer, cnn, balanced, epochs, lr):
             predictions = [
                 list(candidate.predict_window(w['receivers'], full_precision=True)['class_probs'].values())
-                for w, _ in validation
+                for w, _ in holdout
             ]
-            if rf_probs is None:
-                forest = future.result()
-                rf_probs = [forest.probabilities(stereo_features(w['receivers']), len(class_names))
-                            for w, _ in validation]
-
-            # Select the checkpoint and mixture jointly on the temporal holdout.
+            cnn_loss, cnn_accuracy = _validation_score(predictions, labels)
             scores = []
-            for weight in (0.30, 0.50, 0.70):
+            for weight in weights:
                 mixed = [[(1 - weight) * a + weight * b for a, b in zip(left, right)]
                          for left, right in zip(predictions, rf_probs)]
                 val_loss, accuracy = _validation_score(mixed, labels)
-                if not math.isfinite(val_loss + loss):
+                if not math.isfinite(val_loss + loss + cnn_loss):
                     raise ValueError('Entrenamiento inestable.')
                 scores.append((-accuracy, val_loss, weight))
             neg_accuracy, val_loss, weight = min(scores)
             history.append({'lr': rate, 'step': step, 'train_loss': loss,
                             'val_loss': val_loss, 'val_accuracy': -neg_accuracy,
-                            'rf_weight': weight})
-            progress(f'Época {len(history)}/{epochs} · '
-                     f'validación del ensamble {-neg_accuracy:.1%} · pérdida {val_loss:.3f}')
+                            'cnn_loss': cnn_loss, 'cnn_accuracy': cnn_accuracy, 'rf_weight': weight})
+            mode = 'Perfil relativo' if profile else 'AR'
+            progress(f'{mode} · época {len(history)}/{epochs} · CNN {cnn_accuracy:.1%} · '
+                     f'ensamble {-neg_accuracy:.1%} · pérdida {val_loss:.3f}')
+        return history
 
+    # The reference AR and the alternative share the same inner forest and holdout.
+    forest = _train_forest(raw_items, len(class_names))
+    rf_probs = [forest.probabilities(stereo_features(w['receivers']), len(class_names))
+                for w, _ in validation]
+    history = select(cfg, raw_items, validation)
     best_epoch = _select_checkpoint(history)
+    reference = history[best_epoch - 1]
+    use_profile = False
+    # Only use the known legacy ht_256 layout. Do not reinterpret an arbitrary tensor.
+    if (reference['cnn_loss'] > math.log(2) and cfg.pairs == 8
+            and all(row[j][2] == 0 for w, _ in raw_items for rx in w['receivers']
+                    for row in rx['x'] for j in (0, 2, 4, 6))):
+        moments = _fit_profile(raw_items)
+        compact = replace(cfg, pairs=1)
+        alternative = select(compact, _profile_items(raw_items, moments),
+                             _profile_items(validation, moments), profile=True)
+        epoch = _profile_checkpoint(alternative)
+        choice = alternative[epoch - 1]
+        if (choice['cnn_accuracy'] > reference['cnn_accuracy']
+                and choice['train_loss'] < reference['train_loss']):
+            use_profile = True
+            history, best_epoch = alternative, epoch
     selected = history[best_epoch - 1]
     rf_weight = selected['rf_weight']
 
@@ -1156,7 +1279,11 @@ def fit_ar(populated, class_names, geometry, evidence, *, epochs=26, lr=0.022,
     # Adam moments and the same prefix of the original cosine schedule.
     all_items = [(w, label) for label, zone in enumerate(class_names)
                  for w in populated.get(zone, [])]
-    cnn, _, balanced = _prepare_cnn(trainer, cfg, artifact, all_items, evidence)
+    cnn_items = all_items
+    if use_profile:
+        moments = _fit_profile(all_items)
+        cnn_items = _profile_items(all_items, moments)
+    cnn, _, balanced = _prepare_cnn(trainer, compact if use_profile else cfg, artifact, cnn_items, evidence)
     with ThreadPoolExecutor(max_workers=1) as pool:
         future = pool.submit(_train_forest, all_items, len(class_names))
         schedule = _train_epochs(trainer, cnn, balanced, epochs, lr)
@@ -1167,7 +1294,11 @@ def fit_ar(populated, class_names, geometry, evidence, *, epochs=26, lr=0.022,
         forest = future.result()
     w_sha = hashlib.sha256(json.dumps(cnn.weights, sort_keys=True, allow_nan=False).encode()).hexdigest()
     artifact['weights_sha256'] = w_sha
+    artifact['config']['pair_sampling'] = 'legacy'
+    if use_profile:
+        artifact['rx_moments'] = moments
     artifact['stereo_rf'] = {'weight': rf_weight, 'trees': forest.trees}
+    artifact['gain_guard'] = train_gain_guard(all_items, len(class_names))
     new_model = LiveCNNModel(artifact)
     correct = sum(new_model.predict_window(w['receivers'])['pred_index'] == label
                   for w, label in all_items)
@@ -1188,6 +1319,9 @@ def fit_ar(populated, class_names, geometry, evidence, *, epochs=26, lr=0.022,
         'in_sample_accuracy': correct / len(all_items),
         'validation_accuracy': selected['val_accuracy'],
         'validation_loss': selected['val_loss'],
+        'cnn_validation_loss': selected['cnn_loss'],
+        'cnn_validation_accuracy': selected['cnn_accuracy'],
+        'relative_profile': use_profile,
         'duration_s': dur_s,
     }
     artifact['training_history'] = history
@@ -1232,7 +1366,8 @@ class LiveCalibrationManager:
     def _dataset_header(self):
         model = self.engine.model
         return {'schema': 'tesis-calibracion-viva-v1', 'source': self.engine.source_mode,
-                'geometry': 'ht_256', 'rx_order': ['RX-01', 'RX-02'],
+                'geometry': 'ht_256', 'rx_order': list(self.engine.rx_ids),
+                'pair_sampling': model.pair_sampling,
                 'frames': model.frames, 'pairs': model.pairs, 'max_gap_us': model.max_gap_us}
 
     def _save_dataset(self, buffers):
@@ -1262,6 +1397,7 @@ class LiveCalibrationManager:
         try:
             doc = json.loads(self.dataset_path.read_bytes())
             zones = doc.pop('zones')
+            doc.setdefault('pair_sampling', 'legacy')
             if doc != self._dataset_header() or zones.keys() != self.buffers.keys():
                 raise ValueError
             restored = {z: [] for z in self.buffers}
@@ -1269,7 +1405,7 @@ class LiveCalibrationManager:
                 if not isinstance(windows, list):
                     raise ValueError
                 for pair in windows:
-                    if not isinstance(pair, list) or len(pair) != 2:
+                    if not isinstance(pair, list) or len(pair) != len(self.engine.rx_ids):
                         raise ValueError
                     restored[z].append({'receivers': [self._restore_receiver(x) for x in pair],
                                         'zone': z})
@@ -1385,7 +1521,11 @@ class LiveCalibrationManager:
                 self._finish_capture()
 
     def observe_window(self, w1: dict, w2: dict, now_m: float, *, frame_counts=None):
-        """Called from LiveCSIEngine whenever a fresh dual-RX window arrives."""
+        """Backwards-compatible dual-RX helper delegating to observe_windows."""
+        self.observe_windows([w1, w2], now_m, frame_counts=frame_counts)
+
+    def observe_windows(self, windows: list, now_m: float, *, frame_counts=None):
+        """Called from LiveCSIEngine whenever a fresh full multi-RX window arrives."""
         with self._lock:
             if self.state == 'COUNTDOWN':
                 if now_m >= self.countdown_end_mono:
@@ -1400,8 +1540,10 @@ class LiveCalibrationManager:
             if now_m >= self.record_end_mono:
                 self._finish_capture()
                 return
-            if any(not w.get('present') or w.get('partial') or not all(map(all, w['mask']))
-                   for w in (w1, w2)):
+            if len(windows) != len(self.engine.rx_ids) or any(
+                not w.get('present') or w.get('partial') or not all(map(all, w['mask']))
+                for w in windows
+            ):
                 return
             if (now_m - self.last_capture_mono) < self.min_capture_gap_s:
                 return
@@ -1413,7 +1555,7 @@ class LiveCalibrationManager:
             self._last_frame_counts = frame_counts
             self.last_capture_mono = now_m
             receivers = [self._restore_receiver([[cell[:] for cell in row] for row in w['x']])
-                         for w in (w1, w2)]
+                         for w in windows]
             self._pending.append({'receivers': receivers, 'zone': self.target_zone})
             rem = max(0.0, self.record_end_mono - now_m)
             self.message = f'Grabando {self.target_zone}... {rem:.1f} s restantes ({len(self._pending)} ventanas)'
@@ -1451,8 +1593,9 @@ class LiveCalibrationManager:
                 self.engine.push_calibration_update()
 
             evidence = 'replay_calibration' if self.engine.source_mode == 'replay' else 'physical_live_calibration'
+            geometry = {**self.engine.model.artifact['config'], 'receivers': len(self.engine.rx_ids)}
             new_model = fit_ar(populated, list(self.engine.allowed_classes),
-                               self.engine.model.artifact['config'], evidence,
+                               geometry, evidence,
                                epochs=epochs, lr=lr, max_per_zone=max_per_zone, progress=progress)
             artifact = new_model.artifact
             artifact['status'] = 'CALIBRATED_LIVE_SESSION'
@@ -1572,7 +1715,11 @@ class DriftMonitor:
         if not self.base or not empty:
             self.samples.clear()
             return
-        distance = math.dist(_amplitude_profile(receivers), self.base['center'])
+        profile = _amplitude_profile(receivers)
+        if len(profile) != len(self.base['center']):
+            self.samples.clear()
+            return
+        distance = math.dist(profile, self.base['center'])
         self.samples.append((now, distance))
         while self.samples[0][0] < now - 300:
             self.samples.popleft()
@@ -1610,19 +1757,21 @@ class LiveCSIEngine:
         step_frames: int = 16,
         emit_interval_s: float = 0.35,
         zone_meta: dict | None = None,
+        rx_ids: tuple[str, ...] | None = None,
     ):
         self.model = model
         self.source_mode = source_mode
         self.zone_meta = zone_meta or ZONE_META
         self.allowed_classes = ['VACIO'] + [z for z, m in self.zone_meta.items() if m['observed']]
+        self.rx_ids = tuple(rx_ids) if rx_ids else ('RX-01', 'RX-02')
         self.mqtt_pub = mqtt_pub
         self.live_store = live_store
         self.step_frames = max(1, int(step_frames))
         self.emit_interval_s = max(0.05, float(emit_interval_s))
-        self.smoother = TemporalSmoother(model.class_names, window_size=smooth_window, alpha=smooth_alpha)
+        self.smoother = model.make_smoother(smooth_window, smooth_alpha)
         self.rxs = {
-            'RX-01': ReceiverBuffer('RX-01', model.frames, model.pairs, model.max_gap_us),
-            'RX-02': ReceiverBuffer('RX-02', model.frames, model.pairs, model.max_gap_us),
+            rx: ReceiverBuffer(rx, model.frames, model.pairs, model.max_gap_us)
+            for rx in self.rx_ids
         }
         self._lock = threading.Lock()
         self._last_emit_mono = 0.0
@@ -1645,11 +1794,7 @@ class LiveCSIEngine:
             self.model = new_model
             self.drift = DriftMonitor(new_model)
             self._latest_snapshot['drift'] = self.drift.status(time.monotonic())
-            self.smoother = TemporalSmoother(
-                new_model.class_names,
-                window_size=self.smoother.window_size,
-                alpha=self.smoother.alpha,
-            )
+            self.smoother = new_model.make_smoother(self.smoother.window_size, self.smoother.alpha)
             self._last_smoothed_class = None
 
     def drift_check(self, empty_confirmed=False):
@@ -1659,7 +1804,7 @@ class LiveCSIEngine:
                 # A supervised check can detect drift even if it fooled the classifier.
                 rx = [buf.latest_window() for buf in self.rxs.values() if buf.is_fresh(now)]
                 self.drift.samples.clear()
-                self.drift.observe(now, rx, len(rx) == 2 and all(rx))
+                self.drift.observe(now, rx, len(rx) == len(self.rx_ids) and all(rx))
             drift = self.drift.status(now)
             if drift != self._latest_snapshot['drift']:
                 snap = dict(self._latest_snapshot, drift=drift)
@@ -1776,11 +1921,14 @@ class LiveCSIEngine:
         return snap
 
     def _maybe_infer_locked(self, now_m: float, force_idle_emit: bool = False):
-        rx1, rx2 = self.rxs['RX-01'], self.rxs['RX-02']
-        f1 = rx1.is_fresh(now_m) and len(rx1.features) >= self.model.frames
-        f2 = rx2.is_fresh(now_m) and len(rx2.features) >= self.model.frames
+        fresh = {
+            rx: (buf.is_fresh(now_m) and len(buf.features) >= self.model.frames)
+            for rx, buf in self.rxs.items()
+        }
+        fresh_rxs = [rx for rx in self.rx_ids if fresh[rx]]
+        stale_rxs = [rx for rx in self.rx_ids if not fresh[rx]]
 
-        if not f1 and not f2:
+        if not fresh_rxs:
             self.smoother.reset()
             if not force_idle_emit:
                 return None
@@ -1792,29 +1940,34 @@ class LiveCSIEngine:
             return snap
 
         # Require enough new frames and respect minimum emit interval
-        ready_both = f1 and f2
-        new_enough = (
-            (rx1.frames_since_emit >= self.step_frames and rx2.frames_since_emit >= self.step_frames)
-            if ready_both
-            else (
-                (f1 and rx1.frames_since_emit >= self.step_frames and not rx2.is_fresh(now_m))
-                or (f2 and rx2.frames_since_emit >= self.step_frames and not rx1.is_fresh(now_m))
+        ready_all = len(fresh_rxs) == len(self.rx_ids)
+        if ready_all:
+            new_enough = all(self.rxs[rx].frames_since_emit >= self.step_frames for rx in self.rx_ids)
+        else:
+            new_enough = (
+                all(self.rxs[rx].frames_since_emit >= self.step_frames for rx in fresh_rxs)
+                and all(not self.rxs[rx].is_fresh(now_m) for rx in stale_rxs)
             )
-        )
         if not new_enough or (now_m - self._last_emit_mono) < self.emit_interval_s:
             return None
 
-        degraded = not ready_both
-        w1 = rx1.latest_window() if f1 else {'x': [], 'mask': [], 'present': False}
-        w2 = rx2.latest_window() if f2 else {'x': [], 'mask': [], 'present': False}
-        rx1.frames_since_emit = 0
-        rx2.frames_since_emit = 0
+        degraded = not ready_all
+        windows = [
+            self.rxs[rx].latest_window() if fresh[rx] else {'x': [], 'mask': [], 'present': False}
+            for rx in self.rx_ids
+        ]
+        for buf in self.rxs.values():
+            buf.frames_since_emit = 0
         self._last_emit_mono = now_m
 
         if self.calibration is not None and not degraded:
-            self.calibration.observe_window(w1, w2, now_m, frame_counts=(rx1.frames_total, rx2.frames_total))
+            self.calibration.observe_windows(
+                windows,
+                now_m,
+                frame_counts=tuple(self.rxs[rx].frames_total for rx in self.rx_ids),
+            )
 
-        pred = self.model.predict_window([w1, w2])
+        pred = self.model.predict_window(windows)
         sm = self.smoother.update(pred['class_probs'])
         self._inferences_total += 1
 
@@ -1824,7 +1977,7 @@ class LiveCSIEngine:
             cal = self.calibration.status()
             if cal['state'] in ('RECORDING', 'COUNTDOWN'):
                 empty = not degraded and cal['state'] == 'RECORDING' and cal['target_zone'] == 'VACIO'
-        self.drift.observe(now_m, [w1, w2], empty)
+        self.drift.observe(now_m, windows, empty)
         presence = 0 if s_cls == 'VACIO' else 1
         state_changed = (s_cls != self._last_smoothed_class)
         self._last_smoothed_class = s_cls
@@ -1849,7 +2002,12 @@ class LiveCSIEngine:
                 }
 
         snap = self._make_idle_snapshot()
-        snap['system_state'] = 'DEGRADADO_UN_RX' if degraded else 'EN_LINEA_DUAL_RX'
+        if len(self.rx_ids) == 2:
+            snap['system_state'] = 'DEGRADADO_UN_RX' if degraded else 'EN_LINEA_DUAL_RX'
+        elif not degraded:
+            snap['system_state'] = 'EN_LINEA_TRIPLE_RX'
+        else:
+            snap['system_state'] = 'DEGRADADO_DOS_RX' if len(fresh_rxs) == 2 else 'DEGRADADO_UN_RX'
         snap['degraded_single_rx'] = degraded
         snap['inferences_total'] = self._inferences_total
         snap['inference'] = {
@@ -1943,11 +2101,15 @@ def configure_uart_no_reset(fd: int):
     termios.tcsetattr(fd, termios.TCSANOW, attrs)
 
 
-def discover_serial_ports(rx1_override: str | None = None, rx2_override: str | None = None) -> dict:
-    found = {'RX-01': rx1_override, 'RX-02': rx2_override}
+def discover_serial_ports(
+    rx1_override: str | None = None,
+    rx2_override: str | None = None,
+    rx3_override: str | None = None,
+) -> dict:
+    found = {'RX-01': rx1_override, 'RX-02': rx2_override, 'RX-03': rx3_override}
     by_id = sorted(glob.glob('/dev/serial/by-id/*'))
     for rx, serial_str in DEFAULT_SERIALS.items():
-        if found[rx]:
+        if found.get(rx):
             continue
         for p in by_id:
             if serial_str in p:
@@ -1957,12 +2119,23 @@ def discover_serial_ports(rx1_override: str | None = None, rx2_override: str | N
 
 
 class UARTLiveSource:
-    """Continuous dual-RX POSIX UART reader (zero RTS/DTR resets, auto-reconnect)."""
+    """Continuous multi-RX POSIX UART + optional Wi-Fi UDP TCSI v1 reader (zero RTS/DTR resets)."""
 
-    def __init__(self, engine: LiveCSIEngine, *, rx1_port: str | None = None, rx2_port: str | None = None, filter_mac: str = DEFAULT_FILTER_MAC):
+    def __init__(
+        self,
+        engine: LiveCSIEngine,
+        *,
+        rx1_port: str | None = None,
+        rx2_port: str | None = None,
+        rx3_port: str | None = None,
+        udp_port: int = 0,
+        filter_mac: str = DEFAULT_FILTER_MAC,
+    ):
         self.engine = engine
         self.rx1_override = rx1_port
         self.rx2_override = rx2_port
+        self.rx3_override = rx3_port
+        self.udp_port = max(0, int(udp_port))
         self.filter_mac = filter_mac
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name='uart-live', daemon=True)
@@ -1975,13 +2148,15 @@ class UARTLiveSource:
         self._thread.join(timeout=3.0)
 
     def _try_open_missing(self, fds: dict, framers: dict):
-        ports = discover_serial_ports(self.rx1_override, self.rx2_override)
-        for rx in ('RX-01', 'RX-02'):
+        ports = discover_serial_ports(self.rx1_override, self.rx2_override, self.rx3_override)
+        for rx in self.engine.rx_ids:
             if rx in fds:
                 continue
             path = ports.get(rx)
             if not path or not os.path.exists(path):
-                self.engine.set_port_state(rx, None)
+                cur = self.engine.rxs[rx].port_path
+                if not (cur and cur.startswith('udp:')):
+                    self.engine.set_port_state(rx, None)
                 continue
             try:
                 fd = os.open(path, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK | os.O_CLOEXEC)
@@ -2011,28 +2186,45 @@ class UARTLiveSource:
     def _run(self):
         fds = {}
         framers = {}
+        udp_sock = None
+        udp_seen = set()
+        if self.udp_port > 0:
+            try:
+                udp_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                udp_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                udp_sock.bind(('0.0.0.0', self.udp_port))
+                udp_sock.setblocking(False)
+                print(f'[UDP] Escuchando tramas TCSI v1 inalámbricas en 0.0.0.0:{self.udp_port}', flush=True)
+            except OSError as exc:
+                print(f'[UDP] No se pudo abrir puerto {self.udp_port}: {exc}', flush=True)
+                if udp_sock is not None:
+                    udp_sock.close()
+                    udp_sock = None
         last_scan = 0.0
         try:
             while not self._stop.is_set():
                 now_m = time.monotonic()
-                if len(fds) < 2 and (now_m - last_scan) >= 2.0:
+                if len(fds) < len(self.engine.rx_ids) and (now_m - last_scan) >= 2.0:
                     last_scan = now_m
                     self._try_open_missing(fds, framers)
 
-                if not fds:
+                wait_list = list(fds.values())
+                if udp_sock is not None:
+                    wait_list.append(udp_sock.fileno())
+                if not wait_list:
                     self.engine.tick_heartbeat()
                     time.sleep(0.25)
                     continue
 
                 time.sleep(0.002)
                 try:
-                    ready, _, _ = select.select(list(fds.values()), [], [], 0.05)
+                    ready, _, _ = select.select(wait_list, [], [], 0.05)
                 except (OSError, ValueError):
                     for rx in list(fds):
                         self._close_rx(rx, fds)
                     continue
 
-                # Phase 1: drain all ready os.read() before decoding
+                # Phase 1: drain all ready os.read() / UDP recv() before decoding
                 staged = []
                 for rx, fd in list(fds.items()):
                     if fd not in ready:
@@ -2049,16 +2241,44 @@ class UARTLiveSource:
                         continue
                     staged.append((rx, chunk))
 
+                udp_chunks = []
+                if udp_sock is not None and udp_sock.fileno() in ready:
+                    for _ in range(32):
+                        try:
+                            pkt, _ = udp_sock.recvfrom(4096)
+                        except BlockingIOError:
+                            break
+                        except OSError:
+                            break
+                        if pkt:
+                            udp_chunks.append(pkt)
+
                 # Phase 2: decode and feed live engine
                 for rx, chunk in staged:
                     framer = framers[rx]
                     for frame in framer.feed(chunk):
                         self.engine.ingest_frame(rx, frame, crc_errors=framer.crc_errors, filter_mac=self.filter_mac)
 
+                for pkt in udp_chunks:
+                    uf = IncrementalTCSIFramer()
+                    for frame in uf.feed(pkt):
+                        rx = NODE_ID_TO_RX.get(frame.get('node_id'))
+                        if rx in self.engine.rxs and rx not in fds:
+                            if rx not in udp_seen:
+                                udp_seen.add(rx)
+                                self.engine.set_port_state(rx, f'udp:{self.udp_port}')
+                                print(f'[UDP] Recibiendo {rx} inalámbrico (TCSI v1 -> UDP:{self.udp_port})', flush=True)
+                            self.engine.ingest_frame(rx, frame, crc_errors=uf.crc_errors, filter_mac=self.filter_mac)
+
                 self.engine.tick_heartbeat()
         finally:
             for rx in list(fds):
                 self._close_rx(rx, fds)
+            if udp_sock is not None:
+                try:
+                    udp_sock.close()
+                except OSError:
+                    pass
 
 
 class SQLiteReplaySource:
@@ -2205,10 +2425,19 @@ class SQLiteReplaySource:
 # ---------------------------------------------------------------------------
 # 7. Real-Time SSE Live Heatmap Web UI (100% self-contained offline HTML)
 # ---------------------------------------------------------------------------
-def render_live_heatmap_html(plan_path: Path, source_mode: str, token: str, zone_meta: dict | None = None) -> str:
+def render_live_heatmap_html(
+    plan_path: Path,
+    source_mode: str,
+    token: str,
+    zone_meta: dict | None = None,
+    rx_ids: tuple[str, ...] = ('RX-01', 'RX-02'),
+) -> str:
     b64 = base64.b64encode(Path(plan_path).read_bytes()).decode('ascii')
     is_replay = (source_mode == 'replay')
     zmeta = zone_meta or ZONE_META
+    rx_list = list(rx_ids)
+    is_triple = len(rx_list) == 3
+    rx_label = 'Triple-RX' if is_triple else 'Dual-RX'
     obs_zones = [z for z, m in zmeta.items() if m['observed']]
     ui_classes = ['VACIO'] + obs_zones
     n_cols = len(ui_classes)
@@ -2217,9 +2446,16 @@ def render_live_heatmap_html(plan_path: Path, source_mode: str, token: str, zone
         btn_lbl = zmeta[z].get('btn') or zmeta[z]['short']
         cal_buttons.append(f'        <button class="zbtn" data-z="{z}"><span class="zn">{btn_lbl}</span><span class="zc" id="zc-{z}">0 vent.</span></button>')
     cal_buttons_html = '\n'.join(cal_buttons)
+    rx3_pin_html = (
+        '\n        <div class="node-pin" style="left:19%;top:48%"><span class="dot-sm" id="pinRx3" style="background:#64748b"></span>RX-03</div>'
+        if is_triple else ''
+    )
+    rx3_box_html = '\n        <div class="rx-box" id="rx3Box">RX-03: —</div>' if is_triple else ''
+    rx_grid_cols = '1fr 1fr 1fr' if is_triple else '1fr 1fr'
+    rx_connect_hint = 'Conecta RX-01, RX-02 y RX-03 por USB (sin reset)' if is_triple else 'Conecta RX-01 y RX-02 por USB (sin reset)'
     return f"""<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mapa de Calor en Vivo · WiFi-CSI Dual-RX + TrainableCNN</title>
+<title>Mapa de Calor en Vivo · WiFi-CSI {rx_label} + TrainableCNN</title>
 <style>
 :root{{--bg:#0b1120;--panel:#111c33;--border:#243451;--text:#e2e8f0;--muted:#94a3b8;--ok:#22c55e;--warn:#f59e0b;--hot:#ef4444;--cool:#3b82f6}}
 *{{box-sizing:border-box}}
@@ -2264,7 +2500,7 @@ body{{font-family:Inter,system-ui,-apple-system,sans-serif;background:var(--bg);
 .prob-row{{display:grid;grid-template-columns:72px 1fr 48px;align-items:center;gap:8px;margin-bottom:8px;font-size:12.5px}}
 .bar-bg{{height:12px;background:#0f172a;border-radius:999px;overflow:hidden;border:1px solid #1e293b}}
 .bar-fg{{height:100%;border-radius:999px;transition:width .25s ease}}
-.rx-grid{{display:grid;grid-template-columns:1fr 1fr;gap:8px}}
+.rx-grid{{display:grid;grid-template-columns:{rx_grid_cols};gap:8px}}
 .rx-box{{background:#0b1326;border:1px solid #1e293b;border-radius:10px;padding:9px;font-size:12px;line-height:1.55}}
 .replay-bar{{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;background:#0b1326;border:1px solid #1e3a5f;border-radius:10px;margin-bottom:12px;font-size:12.5px}}
 select,button{{background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:8px;padding:6px 10px;font-size:12.5px;cursor:pointer}}
@@ -2290,10 +2526,10 @@ pre{{background:#070d1b;padding:10px;border-radius:8px;overflow:auto;font-size:1
 <div class="topbar">
   <div class="title">
     <h1><span class="pulse" id="connDot"></span>Mapa de Calor WiFi-CSI en Tiempo Real · OE3</h1>
-    <div class="sub">Dual-RX ESP32-S3 (TCSI v1, pares int8 crudos) → TrainableCNN (5 clases) → Mosquitto MQTT → SQLite · Alcance validado: 0–1 persona, 4 zonas</div>
+    <div class="sub">{rx_label} ESP32-S3 (TCSI v1, pares int8 crudos) → TrainableCNN ({len(ui_classes)} clases) → Mosquitto MQTT → SQLite · Alcance validado: 0–1 persona, {len(obs_zones)} zonas</div>
   </div>
   <div class="badges">
-    <span class="badge {'b-replay' if is_replay else 'b-live'}" id="modeBadge">{'REPLAY FÍSICO REAL' if is_replay else 'EN VIVO · UART DUAL-RX'}</span>
+    <span class="badge {'b-replay' if is_replay else 'b-live'}" id="modeBadge">{'REPLAY FÍSICO REAL' if is_replay else ('EN VIVO · UART ' + rx_label.upper())}</span>
     <span class="badge b-warn" id="stateBadge">CONECTANDO...</span>
     <span class="badge b-pii">Privacy-by-Design · 0 PII</span>
   </div>
@@ -2344,7 +2580,7 @@ pre{{background:#070d1b;padding:10px;border-radius:8px;overflow:auto;font-size:1
         <img src="data:image/png;base64,{b64}" alt="Plano habitación amoblada"/>
         <div class="node-pin" style="left:62%;top:21%"><span class="dot-sm" style="background:#38bdf8"></span>TX-01</div>
         <div class="node-pin" style="left:80%;top:48%"><span class="dot-sm" id="pinRx1" style="background:#64748b"></span>RX-01</div>
-        <div class="node-pin" style="left:80%;top:76%"><span class="dot-sm" id="pinRx2" style="background:#64748b"></span>RX-02</div>
+        <div class="node-pin" style="left:80%;top:76%"><span class="dot-sm" id="pinRx2" style="background:#64748b"></span>RX-02</div>{rx3_pin_html}
         <div class="xy-pin" id="xyPin"><div class="ring"></div><div class="tag" id="xyTag">(x, y)</div></div>
       </div>
       <div class="legend">
@@ -2391,10 +2627,10 @@ pre{{background:#070d1b;padding:10px;border-radius:8px;overflow:auto;font-size:1
     </div>
 
     <div class="card">
-      <h2>Telemetría Dual-RX (ESP32-S3 · TCSI v1)</h2>
+      <h2>Telemetría {rx_label} (ESP32-S3 · TCSI v1)</h2>
       <div class="rx-grid">
         <div class="rx-box" id="rx1Box">RX-01: —</div>
-        <div class="rx-box" id="rx2Box">RX-02: —</div>
+        <div class="rx-box" id="rx2Box">RX-02: —</div>{rx3_box_html}
       </div>
     </div>
 
@@ -2409,6 +2645,8 @@ pre{{background:#070d1b;padding:10px;border-radius:8px;overflow:auto;font-size:1
 <script>
 const TOKEN = {json.dumps(token)};
 const CLASSES = {json.dumps(ui_classes)};
+const RX_IDS = {json.dumps(rx_list)};
+const RX_CONNECT_HINT = {json.dumps(rx_connect_hint)};
 const COLORS = {{ VACIO:'#38bdf8', P1:'#ef4444', P2:'#f97316', P3:'#eab308', P4:'#a855f7' }};
 const timeline = [];
 let replayPopulated = false;
@@ -2491,7 +2729,7 @@ function renderSnapshot(s) {{
   const st = s.system_state || 'ESPERANDO_SENAL';
   const stBadge = document.getElementById('stateBadge');
   stBadge.textContent = st;
-  stBadge.className = 'badge ' + (st === 'EN_LINEA_DUAL_RX' ? 'b-live' : 'b-warn');
+  stBadge.className = 'badge ' + ((st === 'EN_LINEA_DUAL_RX' || st === 'EN_LINEA_TRIPLE_RX') ? 'b-live' : 'b-warn');
   document.getElementById('tsLbl').textContent = (s.timestamp_utc || '').replace('T', ' ').slice(0, 19) + ' UTC';
 
   const kpiOcc = document.getElementById('kpiOcc');
@@ -2499,11 +2737,11 @@ function renderSnapshot(s) {{
   if (inf.smoothed_class === null || inf.smoothed_class === undefined) {{
     kpiOcc.textContent = 'Esperando señal CSI...';
     kpiOcc.style.color = '#fcd34d';
-    kpiOccDet.textContent = s.source_mode === 'uart' ? 'Conecta RX-01 y RX-02 por USB (sin reset)' : 'Cargando flujo físico...';
+    kpiOccDet.textContent = s.source_mode === 'uart' ? RX_CONNECT_HINT : 'Cargando flujo físico...';
   }} else if (inf.smoothed_class === 'VACIO') {{
     kpiOcc.textContent = 'VACÍO (0 personas)';
     kpiOcc.style.color = '#38bdf8';
-    kpiOccDet.textContent = `Ventana #${{s.inferences_total}} · ${{inf.active_receivers}}/2 receptores activos`;
+    kpiOccDet.textContent = `Ventana #${{s.inferences_total}} · ${{inf.active_receivers}}/${{RX_IDS.length}} receptores activos`;
   }} else {{
     const zInfo = s.zones[inf.smoothed_class] || {{}};
     const xy = inf.estimated_xy_m;
@@ -2576,11 +2814,13 @@ function renderSnapshot(s) {{
   }}).join('');
 
   // RX telemetry + hardware pins
-  ['RX-01', 'RX-02'].forEach((rx, i) => {{
+  RX_IDS.forEach((rx, i) => {{
     const r = (s.receivers || {{}})[rx] || {{}};
     const col = r.status === 'ONLINE' ? '#22c55e' : (r.status === 'OFFLINE' ? '#ef4444' : '#f59e0b');
-    document.getElementById(i === 0 ? 'pinRx1' : 'pinRx2').style.background = col;
-    document.getElementById(i === 0 ? 'rx1Box' : 'rx2Box').innerHTML =
+    const pin = document.getElementById('pinRx' + (i + 1));
+    if (pin) pin.style.background = col;
+    const box = document.getElementById('rx' + (i + 1) + 'Box');
+    if (box) box.innerHTML =
       `<b style="color:${{col}}">● ${{rx}} (${{r.status || '—'}})</b><br>` +
       `Tasa: <b>${{r.rate_hz ?? '—'}} Hz</b> · p95: <b>${{r.p95_ms ?? '—'}} ms</b><br>` +
       `RSSI: <b>${{r.rssi_median_dbm ?? '—'}} dBm</b> · Amp: ${{r.amp_mean ?? '—'}}<br>` +
@@ -2891,6 +3131,8 @@ def build_runtime(args):
     )
     layout = getattr(args, 'layout', '4zonas')
     zmeta = ZONE_LAYOUTS.get(layout, ZONE_META_4ZONAS)
+    n_rx = int(getattr(args, 'receivers', 2))
+    rx_ids = RX_IDS_BY_COUNT[n_rx]
     engine = LiveCSIEngine(
         model,
         args.source,
@@ -2901,15 +3143,20 @@ def build_runtime(args):
         step_frames=args.step_frames,
         emit_interval_s=args.emit_interval,
         zone_meta=zmeta,
+        rx_ids=rx_ids,
     )
     cal_out = getattr(args, 'calibrated_model_out', DEFAULT_CALIBRATED_ARTIFACT)
-    if layout == '3zonas' and cal_out == DEFAULT_CALIBRATED_ARTIFACT:
-        cal_out = DEFAULT_CALIBRATED_ARTIFACT.with_name('modelo_cnn_calibrado_3zonas.json')
-    dataset = Path(cal_out).with_name(
-        'calibracion_viva_3zonas_dataset.json' if layout == '3zonas' and cal_out.name == 'modelo_cnn_calibrado_3zonas.json' else DEFAULT_DATASET.name
-    )
-    if args.source == 'replay' and cal_out == DEFAULT_CALIBRATED_ARTIFACT:
-        dataset = dataset.with_name('calibracion_replay_dataset.json')
+    if n_rx == 3 and cal_out == DEFAULT_CALIBRATED_ARTIFACT:
+        cal_out = DEFAULT_CALIBRATED_ARTIFACT.with_name(f'modelo_cnn_calibrado_3rx_{layout}.json')
+        dataset = cal_out.with_name(f'calibracion_viva_3rx_{layout}_dataset.json')
+    else:
+        if layout == '3zonas' and cal_out == DEFAULT_CALIBRATED_ARTIFACT:
+            cal_out = DEFAULT_CALIBRATED_ARTIFACT.with_name('modelo_cnn_calibrado_3zonas.json')
+        dataset = Path(cal_out).with_name(
+            'calibracion_viva_3zonas_dataset.json' if layout == '3zonas' and cal_out.name == 'modelo_cnn_calibrado_3zonas.json' else DEFAULT_DATASET.name
+        )
+        if args.source == 'replay' and cal_out == DEFAULT_CALIBRATED_ARTIFACT:
+            dataset = dataset.with_name('calibracion_replay_dataset.json')
     engine.attach_calibration(LiveCalibrationManager(
         engine, base_model_path=args.model, calibrated_out=cal_out, dataset_path=dataset))
     replay_src = None
@@ -2917,8 +3164,18 @@ def build_runtime(args):
         source = SQLiteReplaySource(engine, args.replay_db, speed=args.replay_speed, dwell_s=args.replay_dwell)
         replay_src = source
     else:
-        source = UARTLiveSource(engine, rx1_port=args.rx1_port, rx2_port=args.rx2_port, filter_mac=args.filter_mac)
-    html_doc = render_live_heatmap_html(args.plan, args.source, args.token, zone_meta=zmeta)
+        udp_port = getattr(args, 'udp_port', None)
+        if udp_port is None:
+            udp_port = DEFAULT_UDP_PORT if n_rx >= 3 else 0
+        source = UARTLiveSource(
+            engine,
+            rx1_port=args.rx1_port,
+            rx2_port=args.rx2_port,
+            rx3_port=getattr(args, 'rx3_port', None),
+            udp_port=udp_port,
+            filter_mac=args.filter_mac,
+        )
+    html_doc = render_live_heatmap_html(args.plan, args.source, args.token, zone_meta=zmeta, rx_ids=rx_ids)
     server = http.server.ThreadingHTTPServer((args.host, args.port), make_live_handler(engine, replay_src, html_doc, args.token))
     server.daemon_threads = True
     return model, engine, source, mqtt_pub, live_store, server
@@ -2935,6 +3192,10 @@ def main(argv=None):
     p.add_argument('--replay-dwell', type=float, default=8.0)
     p.add_argument('--rx1-port', default=None)
     p.add_argument('--rx2-port', default=None)
+    p.add_argument('--rx3-port', default=None)
+    p.add_argument('--receivers', type=int, choices=(2, 3), default=2)
+    p.add_argument('--udp-port', type=int, default=None,
+                   help='Puerto UDP para receptores inalámbricos TCSI v1 (default 5503 con --receivers 3)')
     p.add_argument('--filter-mac', default=DEFAULT_FILTER_MAC)
     p.add_argument('--live-db', type=Path, default=DEFAULT_LIVE_DB)
     p.add_argument('--no-sqlite', action='store_true')

@@ -738,5 +738,252 @@ class TestDriftBI(unittest.TestCase):
                 self.assertEqual(float(c[k]), r[k])
 
 
+class TestTripleRXTriangle(unittest.TestCase):
+    def test_node3_tcsi_event_and_triangular_stereo_features(self):
+        import struct, zlib
+        payload = b'STATUS t_us=1000 callbacks=0 queue_drops=0 epoch=0 layer=0 connected=0'
+        hdr = live.TCSI_HEADER.pack(b'TCSI', 1, 2, 3, 0, 7, len(payload), 0)
+        body = hdr + payload
+        frame = body + struct.pack('<I', zlib.crc32(body))
+        dec = live.decode_tcsi_frame(frame)
+        self.assertEqual(dec['node_id'], 3)
+        self.assertEqual(dec['kind'], 'event')
+        self.assertIn('STATUS', dec['event'])
+
+        framer = live.IncrementalTCSIFramer()
+        self.assertEqual(len(framer.feed(b'noise' + frame)), 1)
+
+        r1, r2, r3 = receiver(15), receiver(25), receiver(40)
+        f2 = live.stereo_features([r1, r2])
+        f3 = live.stereo_features([r1, r2, r3])
+        # Per-RX block is 8*4 + 2 = 34 features -> 2-RX has 3*34=102, 3-RX has 6*34=204
+        self.assertEqual(len(f2), 102)
+        self.assertEqual(len(f3), 204)
+        self.assertEqual(f3[:68], f2[:68])
+        self.assertEqual(f3[102:136], f2[68:102])
+
+    def test_triple_rx_calibration_inference_mqtt_and_html(self):
+        with tempfile.TemporaryDirectory(prefix='SYNTHETIC_TEST_ONLY-') as td:
+            pub = live.AsyncMQTTPublisher(enabled=False)
+            self.addCleanup(pub.stop)
+            model = live.LiveCNNModel.from_file(live.DEFAULT_ARTIFACT)
+            engine = live.LiveCSIEngine(
+                model,
+                'uart',
+                mqtt_pub=pub,
+                zone_meta=live.ZONE_META_3ZONAS,
+                rx_ids=('RX-01', 'RX-02', 'RX-03'),
+            )
+            cal = live.LiveCalibrationManager(
+                engine,
+                base_model_path=live.DEFAULT_ARTIFACT,
+                calibrated_out=Path(td) / 'modelo_3rx.json',
+            )
+            engine.attach_calibration(cal)
+
+            # Capture synthetic 3-RX windows for VACIO and P2 (left side near RX-03)
+            for zone, vals in [('VACIO', (10, 12, 11)), ('P2', (14, 15, 65))]:
+                cal.start_zone(zone, countdown_s=0, duration_s=3)
+                start = cal.countdown_end_mono
+                ws = [receiver(v) for v in vals]
+                for i in range(5):
+                    cal.observe_windows(ws, start + i * 0.25)
+                cal.check_deadline(start + 4)
+                deadline = time.monotonic() + 3
+                while cal.status()['state'] == 'SAVING' and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertEqual(cal.status()['state'], 'IDLE')
+
+            doc = json.loads(cal.dataset_path.read_bytes())
+            self.assertEqual(doc['rx_order'], ['RX-01', 'RX-02', 'RX-03'])
+            self.assertEqual(live.check_zero_pii(doc), [])
+
+            # Train native 3-RX AR model (CNN + 3-link triangular StereoRF + 24-dim C7)
+            cal.start_training(epochs=5, lr=0.022, max_per_zone=10)
+            deadline = time.monotonic() + 20
+            while cal.status()['state'] == 'TRAINING' and time.monotonic() < deadline:
+                time.sleep(0.05)
+            self.assertEqual(cal.status()['state'], 'READY')
+            self.assertEqual(engine.model.receivers, 3)
+            self.assertEqual(len(engine.model.artifact['drift_baseline']['center']), 24)
+
+            pred = engine.model.predict_window([receiver(14), receiver(15), receiver(65)])
+            self.assertEqual(pred['status'], 'ok')
+            self.assertEqual(pred['active_receivers'], 3)
+            self.assertEqual(pred['pred_class'], 'P2')
+
+            # Degraded 2-of-3 RX fallback still works without crashing
+            pred_deg = engine.model.predict_window([receiver(14), receiver(15), {'x': [], 'mask': [], 'present': False}])
+            self.assertEqual(pred_deg['status'], 'ok')
+            self.assertEqual(pred_deg['active_receivers'], 2)
+
+            # MQTT includes rx3_* fields with 0 PII; HTML renders pinRx3 and rx3Box
+            msgs = live.build_live_mqtt_messages(engine.snapshot())
+            estado = [m['payload'] for m in msgs if m['topic'].endswith('/sistema/estado')][0]
+            self.assertIn('rx3_estado', estado)
+            self.assertEqual(live.check_zero_pii(msgs), [])
+            html = live.render_live_heatmap_html(
+                live.DEFAULT_PLAN, 'uart', 'tok', zone_meta=live.ZONE_META_3ZONAS, rx_ids=('RX-01', 'RX-02', 'RX-03')
+            )
+            self.assertIn('pinRx3', html)
+            self.assertIn('rx3Box', html)
+            self.assertIn('Triple-RX', html)
+
+    def test_wireless_udp_tcsi_v1_ingestion_for_rx3(self):
+        import socket, struct, zlib
+        pub = live.AsyncMQTTPublisher(enabled=False)
+        self.addCleanup(pub.stop)
+        model = live.LiveCNNModel.from_file(live.DEFAULT_ARTIFACT)
+        engine = live.LiveCSIEngine(
+            model,
+            'uart',
+            mqtt_pub=pub,
+            zone_meta=live.ZONE_META_3ZONAS,
+            rx_ids=('RX-01', 'RX-02', 'RX-03'),
+        )
+        # Pick an ephemeral free UDP port for isolated loopback test
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        probe.bind(('127.0.0.1', 0))
+        udp_port = probe.getsockname()[1]
+        probe.close()
+
+        src = live.UARTLiveSource(
+            engine,
+            rx1_port='/dev/null-nonexistent-1',
+            rx2_port='/dev/null-nonexistent-2',
+            rx3_port='/dev/null-nonexistent-3',
+            udp_port=udp_port,
+        )
+        # Only UDP loopback is under test. Never scan or open a physical port.
+        self.enterContext(patch.object(src, '_try_open_missing'))
+        src.start()
+        self.addCleanup(src.stop)
+        time.sleep(0.15)
+
+        payload = b'STATUS t_us=5000 callbacks=10 queue_drops=0 epoch=1 layer=2 connected=1'
+        hdr = live.TCSI_HEADER.pack(b'TCSI', 1, 2, 3, 0, 1, len(payload), 0)
+        body = hdr + payload
+        frame = body + struct.pack('<I', zlib.crc32(body))
+
+        sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.addCleanup(sender.close)
+        sender.sendto(frame, ('127.0.0.1', udp_port))
+
+        deadline = time.monotonic() + 2.0
+        while engine.rxs['RX-03'].events_total < 1 and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertGreaterEqual(engine.rxs['RX-03'].events_total, 1)
+        self.assertEqual(engine.rxs['RX-03'].layer, 2)
+        self.assertEqual(engine.rxs['RX-03'].port_path, f'udp:{udp_port}')
+        self.assertEqual(live.check_zero_pii(engine.snapshot()), [])
+
+
+class TestAprendizajeTripleRX(unittest.TestCase):
+    def test_real_optimizer_learns_receiver_order_without_forest(self):
+        # Synthetic labels rearrange the same three links, indistinguishable by
+        # the original average over unordered receivers. No mocked gradients.
+        groups = {'VACIO': [], 'P1': [], 'P2': []}
+        for label, windows in enumerate(groups.values()):
+            for t in range(10):
+                streams = []
+                for r in range(3):
+                    buf = live.ReceiverBuffer(f'RX-0{r+1}')
+                    for f in range(16):
+                        raw = bytearray(256)
+                        for p in range(4):
+                            raw[2*(16+32*p)+1] = 10 + 40*(p == (r+label)%3) + (t+f)%3
+                        buf.push_csi(dict(csi_bytes=bytes(raw), rssi=-60, local_timestamp=f*10000), 0)
+                    streams.append(buf.latest_window())
+                windows.append(dict(receivers=streams))
+        base = live.LiveCNNModel.from_file(live.DEFAULT_ARTIFACT)
+        model = live.fit_ar(groups, list(groups), dict(base.artifact['config'], receivers=3),
+                            'SYNTHETIC_TEST_ONLY', epochs=26)
+        summary = model.artifact['calibration_summary']
+        self.assertTrue(summary['relative_profile'])
+        self.assertGreater(summary['best_epoch'], 3)
+        first = model.artifact['training_history'][0]
+        self.assertLess(summary['cnn_validation_loss'], first['cnn_loss'])
+        self.assertGreaterEqual(summary['cnn_validation_accuracy'], .95)
+        self.assertEqual(model.pairs, 8)
+        saved = live.LiveCNNModel(json.loads(json.dumps(model.artifact)))
+        self.assertEqual(live.check_zero_pii(saved.artifact), [])
+        self.assertEqual(saved.artifact['config']['pair_sampling'], 'legacy')
+        for smoother, expected in [(base.make_smoother(), 3), (saved.make_smoother(), 4)]:
+            smoother.update({'VACIO': .9, 'P1': .1})
+            change = next(i for i in range(1, 10) if smoother.update(
+                {'VACIO': .1, 'P1': .9})['smoothed_class'] == 'P1')
+            self.assertEqual(change, expected)
+        streams = groups['P1'][0]['receivers']
+        for count in (1, 2, 3):
+            subset = [{'present': False}] * (3-count) + streams[-count:]
+            pred = saved.predict_window(subset)
+            self.assertEqual(pred['active_receivers'], count)
+            self.assertEqual(pred, dict(model.predict_window(subset), latency_ms=pred['latency_ms']))
+            self.assertEqual(live.check_zero_pii(pred), [])
+
+    def test_offline_pair_positions_and_legacy_wire_order(self):
+        import ablacion_triple_rx_agc as lab
+        raw = bytearray(256)
+        for pos in range(128):
+            if pos not in (0, 32, 64, 96):
+                raw[2*pos:2*pos+2] = bytes((255, pos))
+        rows, _ = live.extract_raw_pairs(raw, -53, 10000)
+        self.assertEqual(rows, lab.sample_raw(raw, -53, 10000, 'legacy')[0])
+        self.assertEqual([i for i,c in enumerate(rows) if c[2] == 0], [0,2,4,6])
+        for mode in ('centered8', 'active16'):
+            active, _ = lab.sample_raw(raw, -53, 10000, mode)
+            self.assertTrue(all(c[2] > 0 and c[1] == -1/128 for c in active))
+            self.assertEqual([c[0]*128 for c in active], list(lab.INDICES[mode]))
+        with self.assertRaises(ValueError):
+            lab.sample_raw(raw[:128], -53, 10000, 'centered8')
+
+    def test_shape_invariance_motion_and_all_links(self):
+        import ablacion_triple_rx_agc as lab
+        for n in (2, 3):
+            streams = [receiver(10+i) for i in range(n)]
+            for i, rx in enumerate(streams):
+                rx['x'][1][i][2] *= 1.5
+            values = live.relative_features(streams)
+            self.assertEqual(len(values), 9*(n+n*(n-1)//2))
+            self.assertGreater(values[8], 0)
+            for db in (-3, 3, 4):
+                for a,b in zip(values, live.relative_features(lab.perturb(streams, db)), strict=True):
+                    self.assertAlmostEqual(a, b, places=12)
+            differences = [a-b for i in range(n) for j in range(i+1,n)
+                           for a,b in zip(values[9*i:9*i+9], values[9*j:9*j+9])]
+            self.assertEqual(values[9*n:], differences)
+            self.assertEqual(live.relative_features([receiver(0)]), [0]*9)
+
+    def test_trim_control_and_capture_preserves_untested_edges(self):
+        import ablacion_triple_rx_agc as lab
+        samples = list(range(170))
+        self.assertEqual(lab.trim_development(samples[:-34], 6), samples[:130])
+        self.assertEqual(len(samples), 170)
+        model = live.LiveCNNModel.from_file(live.DEFAULT_ARTIFACT)
+        pub = live.AsyncMQTTPublisher(enabled=False)
+        self.addCleanup(pub.stop)
+        engine = live.LiveCSIEngine(model, 'replay', mqtt_pub=pub)
+        with tempfile.TemporaryDirectory() as td:
+            cal = live.LiveCalibrationManager(engine, base_model_path=live.DEFAULT_ARTIFACT,
+                                              calibrated_out=Path(td)/'model.json')
+            cal.start_zone('VACIO', countdown_s=0, duration_s=60)
+            for seconds in (1, 57, 58, 59, 59.9):
+                cal.observe_window(receiver(20), receiver(30), cal.countdown_end_mono+seconds)
+            cal.check_deadline(cal.record_end_mono)
+            deadline = time.monotonic()+3
+            while cal.status()['state'] == 'SAVING' and time.monotonic() < deadline:
+                time.sleep(.01)
+            doc = json.loads(cal.dataset_path.read_bytes())
+            self.assertEqual(len(doc['zones']['VACIO']), 5)
+            self.assertEqual(doc.pop('pair_sampling'), 'legacy')
+            self.assertEqual(live.check_zero_pii(doc), [])
+            cal.dataset_path.write_text(json.dumps(doc))
+            self.assertEqual(cal.load_dataset()['samples_per_zone']['VACIO'], 5)
+            cal.dataset_path.write_text(json.dumps(dict(doc, pair_sampling='centered8')))
+            with self.assertRaises(ValueError):
+                cal.load_dataset()
+            self.assertEqual(len(cal.buffers['VACIO']), 5)
+
+
 if __name__ == '__main__':
     unittest.main()

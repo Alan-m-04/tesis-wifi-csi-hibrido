@@ -5,6 +5,10 @@
     "protected_before": {
       "status": "PASS",
       "details": {
+        "calibracion_viva_3rx_3zonas_dataset.json": {
+          "files": 1,
+          "sha256": "9534ac68e9751d98d34df610bbc08d01554504557374a5af96de31462c5911e1"
+        },
         "campana_11sesiones_fisica.sqlite3": {
           "files": 1,
           "sha256": "b7bdcbcdfd219f8544dae8df0106bbe3df5237a0162d2bb142953b0da9505a70"
@@ -18,8 +22,8 @@
           "sha256": "e095439ba6080a70a732b08aa9f173ed054f43303fc1b64948bbcdd1ac913da1"
         },
         "src": {
-          "files": 241,
-          "sha256": "2bfd9ed46b60a877e9bc6378c996a49c393cbe1c174dccb336fe4efe8a6c5719"
+          "files": 169,
+          "sha256": "09d696bdcf1c08291495a3752fb3c268308d3d00dc554406ee8c043429a38fe5"
         }
       }
     },
@@ -72,9 +76,9 @@
           "csv": 100
         },
         "latency": {
-          "p50_ms": 0.9144,
-          "p95_ms": 0.9888,
-          "p99_ms": 1.2123
+          "p50_ms": 0.8287,
+          "p95_ms": 0.8836,
+          "p99_ms": 0.9436
         },
         "rows_received": 200,
         "facts": 1,
@@ -85,6 +89,10 @@
     "protected_after": {
       "status": "PASS",
       "details": {
+        "calibracion_viva_3rx_3zonas_dataset.json": {
+          "files": 1,
+          "sha256": "9534ac68e9751d98d34df610bbc08d01554504557374a5af96de31462c5911e1"
+        },
         "campana_11sesiones_fisica.sqlite3": {
           "files": 1,
           "sha256": "b7bdcbcdfd219f8544dae8df0106bbe3df5237a0162d2bb142953b0da9505a70"
@@ -98,8 +106,8 @@
           "sha256": "e095439ba6080a70a732b08aa9f173ed054f43303fc1b64948bbcdd1ac913da1"
         },
         "src": {
-          "files": 241,
-          "sha256": "2bfd9ed46b60a877e9bc6378c996a49c393cbe1c174dccb336fe4efe8a6c5719"
+          "files": 169,
+          "sha256": "09d696bdcf1c08291495a3752fb3c268308d3d00dc554406ee8c043429a38fe5"
         }
       }
     }

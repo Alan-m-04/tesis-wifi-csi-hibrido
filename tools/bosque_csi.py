@@ -1,6 +1,7 @@
 """Shared deterministic CART forest for the CSI benchmark and live calibration."""
 import math
 import random
+import statistics
 
 
 # --- Pure-Python CART Decision Tree + Random Forest (deterministic, zero deps) ---
@@ -132,10 +133,17 @@ def extract_rf_features(w):
 
 
 def stereo_features(receivers):
-    """Ordered RX-01, RX-02 descriptors from unnormalized ht_256 pairs."""
-    features = extract_rf_features({'receivers': receivers})
-    half = len(features) // 2
-    differences = [a - b for a, b in zip(features[:half], features[half:])]
+    """Ordered multi-RX descriptors plus pairwise link differences from raw ht_256 pairs."""
+    blocks = [extract_rf_features({'receivers': [rx]}) for rx in receivers]
+    return _with_differences(blocks)
+
+
+def _with_differences(blocks):
+    features = [v for block in blocks for v in block]
+    differences = []
+    for i in range(len(blocks)):
+        for j in range(i + 1, len(blocks)):
+            differences.extend(a - b for a, b in zip(blocks[i], blocks[j]))
     return features + differences
 
 
@@ -144,3 +152,32 @@ def train_stereo_forest(items, n_classes):
     features = [stereo_features(w['receivers']) for w, _ in items]
     forest.fit(features, [label for _, label in items], n_classes)
     return forest
+
+
+def relative_features(receivers):
+    """Mean shape and variance of successive amplitude differences, per link."""
+    blocks = []
+    for rx in receivers:
+        columns = [[c[2] for c in col] for col in zip(*rx['x'], strict=True)]
+        active = [a for col in columns if any(col) for a in col]
+        scale = statistics.fmean(active) if active else 1.
+        means = [statistics.fmean(col) / scale for col in columns]
+        changes = [(b - a) / scale for col in columns for a, b in zip(col, col[1:])]
+        movement = statistics.pvariance(changes) if changes else 0.
+        blocks.append(means + [movement])
+    return _with_differences(blocks)
+
+
+def link_levels(receivers):
+    return [statistics.fmean(cell[2] for row in rx['x'] for cell in row) for rx in receivers]
+
+
+def train_gain_guard(items, n_classes):
+    """Allow 1 dB beyond the observed training range at either end for each RX."""
+    levels = [link_levels(w['receivers']) for w, _ in items]
+    margin = 10 ** (1 / 20)
+    limits = [[min(c) / margin, max(c) * margin] for c in zip(*levels, strict=True)]
+    forest = SimpleRandomForest(n_trees=65, seed=20261218)
+    forest.fit([relative_features(w['receivers']) for w, _ in items],
+               [label for _, label in items], n_classes)
+    return {'limits': limits, 'trees': forest.trees}

@@ -18,11 +18,11 @@ El panel reproduce diez fuentes. SHA-256 del HTML `3706abae48ac863f34a9d6a068b7f
 
 Se aceptaron 200 de 200 exportaciones (100 % frente al umbral ≥ 99 %), con 0 PII.
 Filas de hechos en SQLite tras repetir JSON y CSV · 1.
-Latencia REST local en ms · P50 0,9144, P95 0,9888, P99 1,2123.
+Latencia REST local en ms · P50 0,8287, P95 0,8836, P99 0,9436.
 Se midió la solicitud hasta la recepción del cuerpo, sin incluir validación ni escritura.
 La consulta previa de contexto se excluyó del denominador.
 
-Se comprobaron 265 archivos protegidos antes y después. Las huellas de árbol agrupan las líneas
+Se comprobaron 194 archivos protegidos antes y después. Las huellas de árbol agrupan las líneas
 SHA-256, dos espacios, ruta relativa y LF de cada archivo, ordenadas por línea completa.
 
 ## Alcance
@@ -33,4 +33,4 @@ del proyecto y la estructura del flujo. El despliegue de Node-RED y C7 requiere 
 
 **Pendiente de campo** · 2+ personas, video óptico, tres cotizaciones USD por alternativa, encuestas.
 
-Reproducir con `python3 tools/auditar_proyecto_defensa.py`.
+Reproducir con `PYTHONDONTWRITEBYTECODE=1 python3 tools/auditar_proyecto_defensa.py`.

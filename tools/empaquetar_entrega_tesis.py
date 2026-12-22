@@ -39,7 +39,7 @@ ORIGINALS = {
     'results/HITO_PRESENCIA_Y_LOCALIZACION_FISICA_20261215.md':
         '711b06377895917fa0ed89cdedf6994fabaae1b1774507f476b6b4244f2117dc',
     'tools/servicio_tiempo_real_csi.py':
-        'a647e36e46a4a789798fdad179e34f9b111a232e8cd973b8c4beb3f3c0b7aa73',
+        '75d9ce512182f70a9d72a5dcfa15aa3c2dc57f76a7b1790832865143af3177f7',
 }
 # Lista cerrada de copias aprobadas. Los informes regenerables se controlan aparte.
 REVIEWED = {
@@ -96,11 +96,11 @@ REVIEWED = {
     'tools/asistente_campo_2p_optico.py':
         'db56ba54f8bb397ed68d70e8e784a57f136638358cf60f5db5cc63e2a497b4d1',
     'tools/auditar_proyecto_defensa.py':
-        '53336890f1f3ceb19cddf8d5df038d30b10136e6c178e682fe76d58c7c19958f',
+        '91b455a1deb79318f77a10388baaa84b99f505e80350d47072d5fd14cb10b3b7',
     'tools/benchmark_resistencia_prolongada.py':
         '570956db0e8f5b3408a0f62bdf401bfbb86345d4b8d0986c7d9ddce695d94a00',
     'tools/bosque_csi.py':
-        '8a4e77efe3a8ecc1f8e206f606abe5d834a6e5d5de15c41066d116dfaa148406',
+        '0699f2a201db86da7f3a950768fdfccb301aa5f5f7884ba3cafd243110f2005d',
     'tools/cliente_bi_institucional.py':
         'f95fcd0f1df58be92c9a4d38439b4d2503460614668e59de5269bb2f03c449c1',
     'tools/evaluar_oe2_oe4_conteo_y_optico.py':
@@ -110,13 +110,13 @@ REVIEWED = {
     'tools/generar_paquete_cap4_figuras.py':
         'e340056dafe8fd714b6b2790d937f4aab24c22857aefe4e6f13b9a7b796795e3',
     'tools/servicio_tiempo_real_csi.py':
-        '4a7cd950969ab1d99765e1a1af5877ffc8093eb80ad59e634ca8988c776bd3cc',
+        'f3e415d299fa9699d0d1798efc51d73eaa9041365e52fed9e265b4fbdf0b8f77',
 }
 REPORTS = {
     'results/AUDITORIA_LISTO_DEFENSA_20261219.json':
-        '27c676b120d5ef482e9c46f2bccf9a9bbc315e6a3cdcfce642dbd22540e47a2d',
+        '12bcbeee8109af7afc56d2052f25e75e3493267bf53e0a171cecf781f956a035',
     'results/AUDITORIA_LISTO_DEFENSA_20261219.md':
-        '950994fb9948c8ec98b92f89a021e30e63f7c942b563deaf994d3827d5160ad4',
+        '6c4538d91a1acaa337e3ee6487f27d231a9ea7fabdbfe31b2fcdfd564560b247',
     'results/BENCHMARK_RESISTENCIA_PROLONGADA_20261219.json':
         'ccfed3bd1801e2f7c262e3a3e158c03101cd6aaefb34a484deb12cafbc439c42',
     'results/BENCHMARK_RESISTENCIA_PROLONGADA_20261219.md':
