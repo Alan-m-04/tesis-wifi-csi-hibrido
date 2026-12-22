@@ -18,11 +18,11 @@ El panel reproduce diez fuentes. SHA-256 del HTML `3706abae48ac863f34a9d6a068b7f
 
 Se aceptaron 200 de 200 exportaciones (100 % frente al umbral ≥ 99 %), con 0 PII.
 Filas de hechos en SQLite tras repetir JSON y CSV · 1.
-Latencia REST local en ms · P50 0,8287, P95 0,8836, P99 0,9436.
+Latencia REST local en ms · P50 0,8413, P95 0,9982, P99 1,2348.
 Se midió la solicitud hasta la recepción del cuerpo, sin incluir validación ni escritura.
 La consulta previa de contexto se excluyó del denominador.
 
-Se comprobaron 194 archivos protegidos antes y después. Las huellas de árbol agrupan las líneas
+Se comprobaron 195 archivos protegidos antes y después. Las huellas de árbol agrupan las líneas
 SHA-256, dos espacios, ruta relativa y LF de cada archivo, ordenadas por línea completa.
 
 ## Alcance

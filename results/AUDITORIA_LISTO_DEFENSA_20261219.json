@@ -5,9 +5,13 @@
     "protected_before": {
       "status": "PASS",
       "details": {
+        "openapi_oe3_bi_v1.json": {
+          "files": 1,
+          "sha256": "7a11de07a4a8448ab2e55cf8e0a8d47a80025ae92702350f3f64e34fb8a88492"
+        },
         "calibracion_viva_3rx_3zonas_dataset.json": {
           "files": 1,
-          "sha256": "9534ac68e9751d98d34df610bbc08d01554504557374a5af96de31462c5911e1"
+          "sha256": "e6fcee3c5fd992e376f694a3d31bc50a6ca809f713757d4b4ec0bc0674963113"
         },
         "campana_11sesiones_fisica.sqlite3": {
           "files": 1,
@@ -76,9 +80,9 @@
           "csv": 100
         },
         "latency": {
-          "p50_ms": 0.8287,
-          "p95_ms": 0.8836,
-          "p99_ms": 0.9436
+          "p50_ms": 0.8413,
+          "p95_ms": 0.9982,
+          "p99_ms": 1.2348
         },
         "rows_received": 200,
         "facts": 1,
@@ -89,9 +93,13 @@
     "protected_after": {
       "status": "PASS",
       "details": {
+        "openapi_oe3_bi_v1.json": {
+          "files": 1,
+          "sha256": "7a11de07a4a8448ab2e55cf8e0a8d47a80025ae92702350f3f64e34fb8a88492"
+        },
         "calibracion_viva_3rx_3zonas_dataset.json": {
           "files": 1,
-          "sha256": "9534ac68e9751d98d34df610bbc08d01554504557374a5af96de31462c5911e1"
+          "sha256": "e6fcee3c5fd992e376f694a3d31bc50a6ca809f713757d4b4ec0bc0674963113"
         },
         "campana_11sesiones_fisica.sqlite3": {
           "files": 1,

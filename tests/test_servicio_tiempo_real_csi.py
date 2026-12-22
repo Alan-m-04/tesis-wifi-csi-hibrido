@@ -985,5 +985,139 @@ class TestAprendizajeTripleRX(unittest.TestCase):
             self.assertEqual(len(cal.buffers['VACIO']), 5)
 
 
+class TestContinuousXYTracking(unittest.TestCase):
+    def test_xy_regressor_accuracy_and_agc_invariance(self):
+        # Construct two spatially distinct 3-RX profiles with distinct relative shapes
+        def shaped(scales, gain=1.0):
+            rxs = []
+            for base in scales:
+                x = []
+                for _ in range(16):
+                    row = []
+                    for p in range(8):
+                        amp = min(1.0, base[p] * gain)
+                        row.append([amp * 0.7, amp * 0.7, amp, min(1.0, 0.5 * gain), 0.05, 1.0])
+                    x.append(row)
+                rxs.append({'x': x, 'mask': [[True] * 8] * 16, 'present': True, 'partial': False})
+            return {'receivers': rxs}
+
+        p1 = [[0.1, 0.3, 0.1, 0.2, 0.1, 0.4, 0.1, 0.2], [0.1, 0.1, 0.1, 0.2, 0.1, 0.2, 0.1, 0.1], [0.1, 0.1, 0.1, 0.1, 0.1, 0.15, 0.1, 0.1]]
+        p2 = [[0.1, 0.1, 0.1, 0.15, 0.1, 0.15, 0.1, 0.1], [0.1, 0.15, 0.1, 0.15, 0.1, 0.2, 0.1, 0.1], [0.1, 0.35, 0.1, 0.25, 0.1, 0.45, 0.1, 0.3]]
+        items = [(shaped(p1), (3.10, 1.25))] * 8 + [(shaped(p2), (0.95, 2.55))] * 8
+        reg = live.train_xy_regressor(items)
+        self.assertIsNotNone(reg)
+        # In-bounds stereo prediction
+        x1, y1 = live.predict_xy_regressor(reg, shaped(p1)['receivers'])
+        self.assertAlmostEqual(x1, 3.10, delta=0.15)
+        self.assertAlmostEqual(y1, 1.25, delta=0.15)
+        # Out-of-bounds +3 dB gain shift -> automatic AGC-invariant branch
+        x2, y2 = live.predict_xy_regressor(reg, shaped(p2, gain=1.45)['receivers'])
+        self.assertAlmostEqual(x2, 0.95, delta=0.15)
+        self.assertAlmostEqual(y2, 2.55, delta=0.15)
+
+    def test_velocity_bounded_tracker_prevents_teleport_and_projects_grid6(self):
+        tr = live.ContinuousXYTracker(live.ZONE_META_GRID6, max_speed_mps=1.5, deadband_m=0.20)
+        p0 = tr.update(1.00, 1.50, 10.0)
+        self.assertEqual((p0['x_m'], p0['y_m']), (1.0, 1.5))
+        # Sudden 3 m RF spike in 0.35 s must be clamped (cannot teleport!)
+        p1 = tr.update(3.50, 4.00, 10.35)
+        dist = ((p1['x_m'] - p0['x_m']) ** 2 + (p1['y_m'] - p0['y_m']) ** 2) ** 0.5
+        self.assertLessEqual(dist, 0.65)
+        # Exact 5 OpenAPI keys preserved
+        self.assertEqual(set(p1.keys()), {'x_m', 'y_m', 'x_pct', 'y_pct', 'room_m'})
+        tr.reset()
+        self.assertIsNone(tr.x_m)
+
+    def test_grid6_html_thermal_canvas_and_zero_pii(self):
+        html = live.render_live_heatmap_html(
+            live.DEFAULT_PLAN, 'uart', 'tok', zone_meta=live.ZONE_META_GRID6, rx_ids=('RX-01', 'RX-02', 'RX-03')
+        )
+        for marker in ('heatCanvas', 'btnClearHeat', 'btnAnchors', 'P6 · Sofá', 'Triple-RX'):
+            self.assertIn(marker, html)
+        self.assertEqual(live.check_zero_pii(live.ZONE_META_GRID6), [])
+
+
+class TestKalmanXY(unittest.TestCase):
+    def test_quiet_spike_and_sustained_motion(self):
+        tracker = live.KalmanXYTracker(live.ZONE_META_GRID6)
+        for i in range(15):
+            xy = tracker.update(1 + (-1)**i*.08, 1.5, i*.35, std_xy=.10)
+            if i >= 8:
+                self.assertAlmostEqual(xy['x_m'], 1., delta=.01)
+        spike = tracker.update(3, 1.5, 15*.35, std_xy=.10)
+        self.assertLessEqual(spike['x_m'] - xy['x_m'], .351)
+        for i in range(16, 19):
+            xy = tracker.update(1., 1.5, i*.35, std_xy=.10)
+        self.assertLess(abs(xy['x_m'] - 1), .07)
+        for i in range(19, 25):
+            prev = xy
+            xy = tracker.update(3., 1.5, i*.35, motion=1., std_xy=.10)
+            self.assertLessEqual(abs(xy['x_m'] - prev['x_m']), 1.65*.35+1e-9)
+        self.assertAlmostEqual(xy['x_m'], 3., delta=.05)
+        self.assertEqual(tracker.update(0, 0, 24*.35), xy)
+        self.assertEqual(tracker.update(.5, 1., 20.)['x_m'], .5)
+        self.assertEqual(tracker.vx, 0.)
+
+    def test_reset_on_empty_and_exact_public_contract(self):
+        meta = live.ZONE_META_3ZONAS
+        tracker = live.KalmanXYTracker(meta)
+        pred = dict(regressed_xy_m=[2., 2.], _xy_stats=(.1, .5, .6), class_probs={'P1': .6, 'P2': .4})
+        for now in (1., 1.2):
+            xy = live.estimate_xy(tracker, meta, pred, dict(smoothed_class='P1'), now)
+            self.assertEqual(set(xy), {'x_m','y_m','x_pct','y_pct','room_m'})
+            self.assertEqual(live.check_zero_pii(xy), [])
+        self.assertIsNone(live.estimate_xy(tracker, meta, pred, dict(smoothed_class='VACIO'), 1.5))
+        self.assertIsNone(tracker.x_m)
+        self.assertEqual((tracker.vx,tracker.vy,tracker.previous), (0.,0.,(0.,0.)))
+        legacy = live.LiveCNNModel.from_file(live.DEFAULT_ARTIFACT)
+        self.assertIs(type(live.make_xy_tracker(legacy, meta)), live.ContinuousXYTracker)
+
+    def test_tree_dispersion_agc_and_measurement_uncertainty(self):
+        import bosque_csi as rf
+        forest = rf.SimpleRegressionForest()
+        forest.trees = [('leaf', 0., 0.), ('leaf', 2., 2.)]
+        xy, std = forest.predict_with_std([])
+        self.assertEqual(xy, (1., 1.))
+        self.assertAlmostEqual(std, 2**.5)
+        positions = []
+        for uncertainty in (0., 1.):
+            tracker = live.KalmanXYTracker(live.ZONE_META_3ZONAS)
+            tracker.update(1., 1., 0.)
+            positions.append(tracker.update(1.4, 1., .35, std_xy=uncertainty)['x_m'])
+        self.assertLess(positions[1], positions[0])
+
+        def window(n, zone, db=0):
+            receivers = [receiver(12+i) for i in range(n)]
+            for i, rx in enumerate(receivers):
+                for t,row in enumerate(rx['x']):
+                    for p,cell in enumerate(row):
+                        scale = (1 + (1+.25*i)*((p < 4) == (zone == 1)) + .02*zone*(t%3))*10**(db/20)
+                        cell[:3] = [v*scale for v in cell[:3]]
+            return dict(receivers=receivers)
+
+        for n in (2,3,4):
+            items = [(window(n,z), (z,2.)) for z in (1,3) for _ in range(10)]
+            reg = rf.train_xy_regressor(items)
+            self.assertGreater(reg['motion_scale'][0], 0.)
+            self.assertEqual(live.check_zero_pii(reg), [])
+            for db in (-3, 0, 3):
+                xy, std, motion, weight = rf.predict_xy_regressor(reg,window(n,3,db)['receivers'],details=True)
+                self.assertAlmostEqual(xy[0], 3., delta=.1)
+                self.assertGreaterEqual(std, 0.)
+                self.assertAlmostEqual(motion, 1., delta=1e-6)
+                self.assertTrue(0 < weight < 1)
+
+    def test_rendered_javascript_syntax(self):
+        for mode in ('replay', 'uart'):
+            html = live.render_live_heatmap_html(live.DEFAULT_PLAN, mode, 'offline',
+                                                 zone_meta=live.ZONE_META_GRID6,
+                                                 rx_ids=live.RX_IDS_BY_COUNT[4])
+            script = html.split('<script>', 1)[1].split('</script>', 1)[0]
+            for marker in ('requestAnimationFrame(animateXY)', 'quadraticCurveTo',
+                           'En movimiento', 'Quieto', 'cancelAnimationFrame'):
+                self.assertIn(marker, script)
+            subprocess.run(['node', '--check'], input=script, text=True, check=True)
+
+
 if __name__ == '__main__':
     unittest.main()

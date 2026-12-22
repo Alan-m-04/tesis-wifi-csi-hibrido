@@ -4,7 +4,8 @@
 # Uso:
 #   bash tools/iniciar_mapa_calor_vivo.sh replay             # Prueba/demo en vivo reproduciendo las 11 sesiones fisicas reales
 #   bash tools/iniciar_mapa_calor_vivo.sh uart               # Modo hardware en vivo (auto-detecta 2 RX o 3 RX si RX-03 esta conectado)
-#   bash tools/iniciar_mapa_calor_vivo.sh uart 8790 3zonas 3 # Forzar modo Triple-RX (RX-01, RX-02, RX-03)
+#   bash tools/iniciar_mapa_calor_vivo.sh uart 8790 3zonas 3 # Modo Triple-RX (3 zonas)
+#   bash tools/iniciar_mapa_calor_vivo.sh uart 8790 grid6 3  # Modo Triple-RX cuadrícula continua de 6 puntos (x, y)
 set -euo pipefail
 
 MODE="${1:-replay}"
@@ -14,7 +15,7 @@ RECEIVERS="${4:-}"
 REPO="/home/alan-monar/tesis-wifi-csi-hibrido"
 
 if [ "$MODE" != "replay" ] && [ "$MODE" != "uart" ]; then
-  echo "Uso: $0 [replay|uart] [puerto=8790] [3zonas|4zonas] [2|3]" >&2
+  echo "Uso: $0 [replay|uart] [puerto=8790] [3zonas|4zonas|grid6] [2|3|4]" >&2
   exit 2
 fi
 if [ -z "$LAYOUT" ]; then

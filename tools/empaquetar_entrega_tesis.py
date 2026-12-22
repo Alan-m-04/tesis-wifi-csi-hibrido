@@ -39,7 +39,7 @@ ORIGINALS = {
     'results/HITO_PRESENCIA_Y_LOCALIZACION_FISICA_20261215.md':
         '711b06377895917fa0ed89cdedf6994fabaae1b1774507f476b6b4244f2117dc',
     'tools/servicio_tiempo_real_csi.py':
-        '75d9ce512182f70a9d72a5dcfa15aa3c2dc57f76a7b1790832865143af3177f7',
+        'dfcdc8ba962435b522238c4865993995ae88423772a4acf26129ce1fd9e3d271',
 }
 # Lista cerrada de copias aprobadas. Los informes regenerables se controlan aparte.
 REVIEWED = {
@@ -96,11 +96,11 @@ REVIEWED = {
     'tools/asistente_campo_2p_optico.py':
         'db56ba54f8bb397ed68d70e8e784a57f136638358cf60f5db5cc63e2a497b4d1',
     'tools/auditar_proyecto_defensa.py':
-        '91b455a1deb79318f77a10388baaa84b99f505e80350d47072d5fd14cb10b3b7',
+        'a4a71399480740871fd4375f38827d90d5fb837ce1c91225c7ec2701786fa53e',
     'tools/benchmark_resistencia_prolongada.py':
         '570956db0e8f5b3408a0f62bdf401bfbb86345d4b8d0986c7d9ddce695d94a00',
     'tools/bosque_csi.py':
-        '0699f2a201db86da7f3a950768fdfccb301aa5f5f7884ba3cafd243110f2005d',
+        '2034606668b2c15e996f96a168a0792c64815a9fe17e56d06295f615cbaf42d3',
     'tools/cliente_bi_institucional.py':
         'f95fcd0f1df58be92c9a4d38439b4d2503460614668e59de5269bb2f03c449c1',
     'tools/evaluar_oe2_oe4_conteo_y_optico.py':
@@ -110,11 +110,11 @@ REVIEWED = {
     'tools/generar_paquete_cap4_figuras.py':
         'e340056dafe8fd714b6b2790d937f4aab24c22857aefe4e6f13b9a7b796795e3',
     'tools/servicio_tiempo_real_csi.py':
-        'f3e415d299fa9699d0d1798efc51d73eaa9041365e52fed9e265b4fbdf0b8f77',
+        '4876b80edc53b97e70621426fb24e6747a6cab6c4fbf9b96a1694aa279765610',
 }
 REPORTS = {
     'results/AUDITORIA_LISTO_DEFENSA_20261219.json':
-        '12bcbeee8109af7afc56d2052f25e75e3493267bf53e0a171cecf781f956a035',
+        '48af420830380d308087e6526648ba7b2c9d65b8188860586f7c43144c99f30c',
     'results/AUDITORIA_LISTO_DEFENSA_20261219.md':
         '6c4538d91a1acaa337e3ee6487f27d231a9ea7fabdbfe31b2fcdfd564560b247',
     'results/BENCHMARK_RESISTENCIA_PROLONGADA_20261219.json':

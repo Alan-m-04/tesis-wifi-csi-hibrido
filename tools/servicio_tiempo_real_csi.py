@@ -54,11 +54,13 @@ from dataclasses import replace
 from pathlib import Path
 
 if __package__:
-    from .bosque_csi import (SimpleRandomForest, link_levels, relative_features, stereo_features,
-                             train_gain_guard, train_stereo_forest as _train_forest)
+    from .bosque_csi import (SimpleRandomForest, link_levels, predict_xy_regressor, relative_features,
+                             stereo_features, train_gain_guard, train_stereo_forest as _train_forest,
+                             train_xy_regressor)
 else:
-    from bosque_csi import (SimpleRandomForest, link_levels, relative_features, stereo_features,
-                             train_gain_guard, train_stereo_forest as _train_forest)
+    from bosque_csi import (SimpleRandomForest, link_levels, predict_xy_regressor, relative_features,
+                             stereo_features, train_gain_guard, train_stereo_forest as _train_forest,
+                             train_xy_regressor)
 
 REPO = Path(__file__).resolve().parents[1]
 DEFAULT_ARTIFACT = REPO / 'results/modelo_cnn_5clases_fisico_20261218.json'
@@ -68,11 +70,15 @@ DEFAULT_REPLAY_DB = REPO / 'results/local/campana-presencia-p05-r1/entrega_prese
 DEFAULT_LIVE_DB = REPO / 'results/local/live_oe3_aggregates.sqlite3'
 DEFAULT_PLAN = REPO / 'results/figuras_hito_fisico_20261215/plano_habitacion_amoblado_definitivo_20261218.png'
 
-# Hardware contract (frozen ESP-IDF v5.4 dual-RX setup + optional RX-03 triangle)
+# Hardware contract (frozen ESP-IDF v5.4 dual-RX setup + optional RX-03/RX-04 wireless UDP)
 DEFAULT_SERIALS = {'RX-01': '5C93199744', 'RX-02': '5C93200689', 'RX-03': '5C93201312'}
-DEFAULT_NODE_IDS = {'RX-01': 1, 'RX-02': 2, 'RX-03': 3}
+DEFAULT_NODE_IDS = {'RX-01': 1, 'RX-02': 2, 'RX-03': 3, 'RX-04': 4}
 NODE_ID_TO_RX = {node_id: rx for rx, node_id in DEFAULT_NODE_IDS.items()}
-RX_IDS_BY_COUNT = {2: ('RX-01', 'RX-02'), 3: ('RX-01', 'RX-02', 'RX-03')}
+RX_IDS_BY_COUNT = {
+    2: ('RX-01', 'RX-02'),
+    3: ('RX-01', 'RX-02', 'RX-03'),
+    4: ('RX-01', 'RX-02', 'RX-03', 'RX-04'),
+}
 DEFAULT_FILTER_MAC = '10:20:ba:70:ca:65'
 DEFAULT_UDP_PORT = 5503
 UART_BAUD = 921600
@@ -109,7 +115,17 @@ ZONE_META_3ZONAS = {
     'Z_NO_OBS': {'label': 'Zona sin observación (NO)', 'short': 'Sin obs.', 'observed': False, 'box_pct': [9, 15, 22, 12], 'center_pct': [20, 21], 'xy_m': None},
 }
 
-ZONE_LAYOUTS = {'4zonas': ZONE_META_4ZONAS, '3zonas': ZONE_META_3ZONAS}
+ZONE_META_GRID6 = {
+    'P1': {'label': 'P1 · Cama Derecha (NE)', 'short': 'Cama Der.', 'btn': 'P1 · Cama Der.', 'observed': True, 'box_pct': [58, 20, 26, 22], 'center_pct': [72, 31], 'xy_m': [3.10, 1.25]},
+    'P2': {'label': 'P2 · Cama Izquierda (NO)', 'short': 'Cama Izq.', 'btn': 'P2 · Cama Izq.', 'observed': True, 'box_pct': [13, 25, 28, 22], 'center_pct': [28, 36], 'xy_m': [1.05, 1.45]},
+    'P3': {'label': 'P3 · Centro / Pie de Cama', 'short': 'Centro', 'btn': 'P3 · Centro', 'observed': True, 'box_pct': [37, 42, 26, 20], 'center_pct': [50, 52], 'xy_m': [2.00, 2.35]},
+    'P4': {'label': 'P4 · Escritorio (Este)', 'short': 'Escritorio', 'btn': 'P4 · Escr.', 'observed': True, 'box_pct': [62, 46, 22, 26], 'center_pct': [75, 59], 'xy_m': [3.25, 2.65]},
+    'P5': {'label': 'P5 · Mesa Izquierda (Oeste)', 'short': 'Mesa Izq.', 'btn': 'P5 · Mesa Izq.', 'observed': True, 'box_pct': [12, 47, 26, 22], 'center_pct': [25, 57], 'xy_m': [0.95, 2.55]},
+    'P6': {'label': 'P6 · Sofá / Alfombra (Sur)', 'short': 'Sofá / Alf.', 'btn': 'P6 · Sofá', 'observed': True, 'box_pct': [26, 66, 46, 24], 'center_pct': [49, 78], 'xy_m': [1.95, 3.60]},
+    'Z_NO_OBS': {'label': 'Zona sin observación (NO)', 'short': 'Sin obs.', 'observed': False, 'box_pct': [9, 15, 22, 11], 'center_pct': [20, 21], 'xy_m': None},
+}
+
+ZONE_LAYOUTS = {'4zonas': ZONE_META_4ZONAS, '3zonas': ZONE_META_3ZONAS, 'grid6': ZONE_META_GRID6}
 ZONE_META = ZONE_META_4ZONAS
 
 SESSION_ZONE_MAP = {
@@ -397,6 +413,19 @@ class LiveCNNModel:
                 raise ValueError('Ensamble estéreo inválido.')
             self.forest = SimpleRandomForest()
             self.forest.trees = stereo['trees']
+        self.xy_regressor = artifact.get('xy_regressor')
+        if self.xy_regressor is not None:
+            if (not isinstance(self.xy_regressor, dict)
+                    or not self.xy_regressor.get('stereo_trees')
+                    or not self.xy_regressor.get('relative_trees')
+                    or len(self.xy_regressor.get('limits', [])) != self.receivers):
+                raise ValueError('Regresor XY continuo inválido.')
+            if 'motion_scale' in self.xy_regressor:
+                bounds = self.xy_regressor['motion_scale']
+                if (not isinstance(bounds, list) or len(bounds) != 2
+                        or not all(type(v) in (int, float) and math.isfinite(v) for v in bounds)
+                        or not 0 <= bounds[0] <= bounds[1]):
+                    raise ValueError('Escala de movimiento inválida.')
 
     @classmethod
     def from_file(cls, path: Path) -> 'LiveCNNModel':
@@ -492,6 +521,20 @@ class LiveCNNModel:
                 cls_probs = [(1 - self.rf_weight) * cnn + self.rf_weight * rf
                              for cnn, rf in zip(cls_probs, rf_probs)]
                 probs_all[k:] = [p * (1 - self.rf_weight) for p in probs_all[k:]]
+        regressed_xy = xy_stats = None
+        if (
+            self.xy_regressor is not None
+            and len(encoded) == self.receivers
+            and len(receivers_raw) == self.receivers
+            and all(rx.get('present') and not rx.get('partial') and all(map(all, rx['mask'])) for rx in receivers_raw)
+        ):
+            if 'motion_scale' in self.xy_regressor:
+                xy_pair, std, motion, weight = predict_xy_regressor(self.xy_regressor, receivers_raw, details=True)
+                regressed_xy = list(xy_pair)
+                xy_stats = (std, motion, weight)
+            else:
+                xy_pair = predict_xy_regressor(self.xy_regressor, receivers_raw)
+                regressed_xy = [round(v, 3) for v in xy_pair]
         pred_idx = max(range(k), key=lambda i: cls_probs[i])
         latency_ms = (time.perf_counter_ns() - t0_ns) / 1e6
         return {
@@ -503,6 +546,8 @@ class LiveCNNModel:
             'class_probs': {zone: p if full_precision else round(p, 4)
                             for zone, p in zip(self.class_names, cls_probs)},
             'overflow_prob': round(probs_all[k], 4) if len(probs_all) > k else 0.0,
+            'regressed_xy_m': regressed_xy,
+            **({'_xy_stats': xy_stats} if xy_stats is not None else {}),
             'latency_ms': round(latency_ms, 3),
         }
 
@@ -671,7 +716,7 @@ class LiveSQLiteStore:
                 rx2.get('rssi_median_dbm'),
                 rep.get('session_id'),
                 rep.get('true_zone'),
-                '4zonas' if 'P4' in snap['zones'] else '3zonas',
+                'grid6' if 'P6' in snap['zones'] else ('4zonas' if 'P4' in snap['zones'] else '3zonas'),
             ))
             self.conn.commit()
             self.rows_written += 1
@@ -1610,7 +1655,18 @@ class LiveCalibrationManager:
             }
             if populated.get('VACIO'):
                 artifact['drift_baseline'] = drift_baseline(populated['VACIO'])
-                new_model = LiveCNNModel(artifact)
+            occ_xy_items = []
+            for z, ws in populated.items():
+                meta = self.engine.zone_meta.get(z)
+                if meta and meta.get('observed') and meta.get('xy_m'):
+                    xy = (float(meta['xy_m'][0]), float(meta['xy_m'][1]))
+                    occ_xy_items.extend((w, xy) for w in ws)
+            if occ_xy_items:
+                progress('Entrenando regresor continuo 2D (x, y) resistente a AGC...')
+                xy_reg = train_xy_regressor(occ_xy_items)
+                if xy_reg is not None:
+                    artifact['xy_regressor'] = xy_reg
+            new_model = LiveCNNModel(artifact)
             summary = artifact['calibration_summary']
             _write_json_atomic(self.calibrated_out, artifact, size_limit=5_000_000)
             self.engine.replace_model(new_model)
@@ -1742,6 +1798,172 @@ class DriftMonitor:
         return result
 
 
+class ContinuousXYTracker:
+    """Physics-bounded 2D (x, y) motion filter with adaptive jitter suppression and floor-plan projection."""
+
+    def __init__(self, zone_meta: dict, *, max_speed_mps: float = 1.65, deadband_m: float = 0.20, room_m=(3.80, 4.50)):
+        self.room_m = (float(room_m[0]), float(room_m[1]))
+        self.max_speed_mps = float(max_speed_mps)
+        self.deadband_m = float(deadband_m)
+        self._ax, self._bx, self._ay, self._by = self._fit_linear_map(zone_meta)
+        self.reset()
+
+    @staticmethod
+    def _fit_linear_map(zone_meta: dict):
+        xs, xps, ys, yps = [], [], [], []
+        for meta in zone_meta.values():
+            if meta.get('observed') and meta.get('xy_m') and meta.get('center_pct'):
+                xs.append(float(meta['xy_m'][0]))
+                ys.append(float(meta['xy_m'][1]))
+                xps.append(float(meta['center_pct'][0]))
+                yps.append(float(meta['center_pct'][1]))
+        def fit_1d(u, v, default_a, default_b):
+            if len(u) < 2:
+                return default_a, default_b
+            mu = sum(u) / len(u)
+            mv = sum(v) / len(v)
+            den = sum((ui - mu) ** 2 for ui in u)
+            if den <= 1e-9:
+                return default_a, default_b
+            a = sum((ui - mu) * (vi - mv) for ui, vi in zip(u, v)) / den
+            b = mv - a * mu
+            return a, b
+        ax, bx = fit_1d(xs, xps, 20.5, 7.5)
+        ay, by = fit_1d(ys, yps, 18.8, 9.5)
+        return ax, bx, ay, by
+
+    def reset(self):
+        self.x_m = None
+        self.y_m = None
+        self.last_mono = None
+
+    def to_pct(self, x_m: float, y_m: float):
+        xp = max(6.0, min(92.0, self._ax * x_m + self._bx))
+        yp = max(12.0, min(92.0, self._ay * y_m + self._by))
+        return round(xp, 1), round(yp, 1)
+
+    def update(self, meas_x: float, meas_y: float, now_m: float) -> dict:
+        mx = max(0.0, min(self.room_m[0], float(meas_x)))
+        my = max(0.0, min(self.room_m[1], float(meas_y)))
+        if self.x_m is None or self.last_mono is None or (now_m - self.last_mono) > 4.0:
+            self.x_m, self.y_m, self.last_mono = mx, my, now_m
+        else:
+            dt = max(0.10, min(2.0, now_m - self.last_mono))
+            dx = mx - self.x_m
+            dy = my - self.y_m
+            dist = math.hypot(dx, dy)
+            alpha = 0.22 if dist < self.deadband_m else 0.50
+            step_x = alpha * dx
+            step_y = alpha * dy
+            step_dist = math.hypot(step_x, step_y)
+            max_step = max(0.22, min(0.85, self.max_speed_mps * dt))
+            if step_dist > max_step and step_dist > 1e-9:
+                scale = max_step / step_dist
+                step_x *= scale
+                step_y *= scale
+            self.x_m = max(0.0, min(self.room_m[0], self.x_m + step_x))
+            self.y_m = max(0.0, min(self.room_m[1], self.y_m + step_y))
+            self.last_mono = now_m
+        xp, yp = self.to_pct(self.x_m, self.y_m)
+        return {
+            'x_m': round(self.x_m, 2),
+            'y_m': round(self.y_m, 2),
+            'x_pct': xp,
+            'y_pct': yp,
+            'room_m': [self.room_m[0], self.room_m[1]],
+        }
+
+
+class KalmanXYTracker(ContinuousXYTracker):
+    """Damped [x, y, vx, vy]. Both axes use the same 2x2 covariance block."""
+
+    def reset(self):
+        super().reset()
+        self.vx = self.vy = 0.
+        self.pp, self.pv, self.vv = .06, 0., .08
+        self.previous = (0., 0.)
+        self.walking = False
+
+    def update(self, meas_x, meas_y, now_m, *, motion=0., std_xy=0.):
+        if self.last_mono is None or now_m - self.last_mono > 4:
+            self.reset()
+            super().update(meas_x, meas_y, now_m)
+        elif now_m > self.last_mono:
+            dt = min(.6, now_m - self.last_mono)
+            dx, dy = meas_x - self.x_m, meas_y - self.y_m
+            distance = math.hypot(dx, dy)
+            # Release the gate only after two consistent innovations.
+            coherent = (distance > .45 and dx*self.previous[0] + dy*self.previous[1] > .10
+                        and math.dist((dx, dy), self.previous) < max(.6, distance*.85))
+            self.previous = dx, dy
+            activity = max(.035*motion, min(1., (distance-.45)/.55) if coherent else 0.)
+            damping = math.exp(-dt*(7. - 5.8*activity))
+            if self.walking and dx*self.vx + dy*self.vy > 0:
+                speed = math.hypot(self.vx, self.vy) / self.max_speed_mps
+                damping = max(damping, math.exp(-dt*(7. - 6.*min(1., speed))))
+            self.walking = coherent
+
+            # White acceleration variance and position measurement variance.
+            q = (.08 + 5*activity)**2
+            if distance > .70 and not coherent:
+                q = (3 + motion)**2 / (1 + 4*std_xy**2)
+            r = .018 + .085*std_xy**2
+            a = self.pp + 2*dt*damping*self.pv + dt**2*damping**2*self.vv + q*dt**4/4
+            b = damping*self.pv + dt*damping**2*self.vv + q*dt**3/2
+            c = damping**2*self.vv + q*dt**2
+            vx, vy = damping*self.vx, damping*self.vy
+            ex, ey = dx - dt*vx, dy - dt*vy
+            if not coherent:
+                # Huber cap on the norm of the position correction.
+                cap = .35 + .06*motion
+                r = max(r, a*(math.hypot(ex, ey)/cap - 1))
+            kp, kv = a/(a+r), b/(a+r)
+            self.pp, self.pv, self.vv = kp*r, kv*r, max(0., c-kv*b)
+            sx, sy = dt*vx + kp*ex, dt*vy + kp*ey
+            limit = min(.85, self.max_speed_mps*dt)
+            scale = min(1., limit/max(1e-12, math.hypot(sx, sy)))
+            self.x_m = min(self.room_m[0], max(0., self.x_m + sx*scale))
+            self.y_m = min(self.room_m[1], max(0., self.y_m + sy*scale))
+            vx, vy = vx + kv*ex, vy + kv*ey
+            scale = min(1., self.max_speed_mps/max(1e-12, math.hypot(vx, vy)))
+            self.vx, self.vy = vx*scale, vy*scale
+            self.last_mono = now_m
+        xp, yp = self.to_pct(self.x_m, self.y_m)
+        return dict(x_m=self.x_m, y_m=self.y_m, x_pct=xp, y_pct=yp, room_m=list(self.room_m))
+
+
+def make_xy_tracker(model, meta):
+    reg = getattr(model, 'xy_regressor', None)
+    return KalmanXYTracker(meta) if reg and 'motion_scale' in reg else ContinuousXYTracker(meta)
+
+
+def estimate_xy(tracker, meta, pred, sm, now_m):
+    """Keep the classifier, its hysteresis and the public snapshot independent of XY."""
+    if sm['smoothed_class'] == 'VACIO':
+        tracker.reset()
+        return None
+    reg = pred.get('regressed_xy_m')
+    stats = pred.get('_xy_stats')
+    if stats:
+        std, motion, weight = stats
+        probs, temperature = pred['class_probs'], .75
+    else:
+        # Legacy models and incomplete receivers use the original smoothed centroid.
+        probs, temperature, weight = sm['smoothed_probs'], 1., .55
+    terms = [(m['xy_m'], probs.get(z, 0.)**(1/temperature))
+             for z, m in meta.items() if m['observed'] and m.get('xy_m')]
+    total = sum(w for _, w in terms)
+    xy = reg
+    if total > 1e-6:
+        center = [sum(p[j]*(w/total) for p, w in terms) for j in (0, 1)]
+        xy = center if reg is None else [weight*a + (1-weight)*b for a, b in zip(reg, center)]
+    if xy is None:
+        return None
+    if stats:
+        return tracker.update(*xy, now_m, motion=motion, std_xy=std)
+    return tracker.update(*xy, now_m)
+
+
 class LiveCSIEngine:
     """Central thread-safe real-time hub connecting source -> CNN -> MQTT -> SQLite -> SSE."""
 
@@ -1769,6 +1991,7 @@ class LiveCSIEngine:
         self.step_frames = max(1, int(step_frames))
         self.emit_interval_s = max(0.05, float(emit_interval_s))
         self.smoother = model.make_smoother(smooth_window, smooth_alpha)
+        self.xy_tracker = make_xy_tracker(model, self.zone_meta)
         self.rxs = {
             rx: ReceiverBuffer(rx, model.frames, model.pairs, model.max_gap_us)
             for rx in self.rx_ids
@@ -1795,6 +2018,7 @@ class LiveCSIEngine:
             self.drift = DriftMonitor(new_model)
             self._latest_snapshot['drift'] = self.drift.status(time.monotonic())
             self.smoother = new_model.make_smoother(self.smoother.window_size, self.smoother.alpha)
+            self.xy_tracker = make_xy_tracker(new_model, self.zone_meta)
             self._last_smoothed_class = None
 
     def drift_check(self, empty_confirmed=False):
@@ -1891,6 +2115,7 @@ class LiveCSIEngine:
                 for buf in self.rxs.values():
                     buf.reset_stream()
                 self.smoother.reset()
+                self.xy_tracker.reset()
 
     def set_port_state(self, rx_id: str, port_path: str | None):
         with self._lock:
@@ -1930,6 +2155,7 @@ class LiveCSIEngine:
 
         if not fresh_rxs:
             self.smoother.reset()
+            self.xy_tracker.reset()
             if not force_idle_emit:
                 return None
             self._last_emit_mono = now_m
@@ -1982,32 +2208,20 @@ class LiveCSIEngine:
         state_changed = (s_cls != self._last_smoothed_class)
         self._last_smoothed_class = s_cls
 
-        # Continuous (x, y) estimate in meters weighted by observed-zone probabilities (1-person scope)
-        estimated_xy = None
-        if presence == 1:
-            obs_zones = [z for z, m in self.zone_meta.items() if m['observed'] and m.get('xy_m')]
-            ws = [float(sm['smoothed_probs'].get(z, 0.0)) for z in obs_zones]
-            sw = sum(ws)
-            if sw > 1e-6:
-                xm = sum((w / sw) * self.zone_meta[z]['xy_m'][0] for z, w in zip(obs_zones, ws))
-                ym = sum((w / sw) * self.zone_meta[z]['xy_m'][1] for z, w in zip(obs_zones, ws))
-                xp = sum((w / sw) * self.zone_meta[z]['center_pct'][0] for z, w in zip(obs_zones, ws))
-                yp = sum((w / sw) * self.zone_meta[z]['center_pct'][1] for z, w in zip(obs_zones, ws))
-                estimated_xy = {
-                    'x_m': round(xm, 2),
-                    'y_m': round(ym, 2),
-                    'x_pct': round(xp, 1),
-                    'y_pct': round(yp, 1),
-                    'room_m': [3.80, 4.50],
-                }
+        estimated_xy = estimate_xy(self.xy_tracker, self.zone_meta, pred, sm, now_m)
 
         snap = self._make_idle_snapshot()
         if len(self.rx_ids) == 2:
             snap['system_state'] = 'DEGRADADO_UN_RX' if degraded else 'EN_LINEA_DUAL_RX'
         elif not degraded:
-            snap['system_state'] = 'EN_LINEA_TRIPLE_RX'
+            snap['system_state'] = 'EN_LINEA_CUADRUPLE_RX' if len(self.rx_ids) == 4 else 'EN_LINEA_TRIPLE_RX'
         else:
-            snap['system_state'] = 'DEGRADADO_DOS_RX' if len(fresh_rxs) == 2 else 'DEGRADADO_UN_RX'
+            if len(fresh_rxs) == 3:
+                snap['system_state'] = 'DEGRADADO_TRES_RX'
+            elif len(fresh_rxs) == 2:
+                snap['system_state'] = 'DEGRADADO_DOS_RX'
+            else:
+                snap['system_state'] = 'DEGRADADO_UN_RX'
         snap['degraded_single_rx'] = degraded
         snap['inferences_total'] = self._inferences_total
         snap['inference'] = {
@@ -2436,11 +2650,12 @@ def render_live_heatmap_html(
     is_replay = (source_mode == 'replay')
     zmeta = zone_meta or ZONE_META
     rx_list = list(rx_ids)
-    is_triple = len(rx_list) == 3
-    rx_label = 'Triple-RX' if is_triple else 'Dual-RX'
+    n_rx = len(rx_list)
+    rx_label = {2: 'Dual-RX', 3: 'Triple-RX', 4: 'Cuádruple-RX'}.get(n_rx, f'{n_rx}-RX')
     obs_zones = [z for z, m in zmeta.items() if m['observed']]
     ui_classes = ['VACIO'] + obs_zones
-    n_cols = len(ui_classes)
+    n_cols = min(len(ui_classes), 4)
+    is_grid6 = ('P6' in zmeta)
     cal_buttons = ['        <button class="zbtn" data-z="VACIO"><span class="zn">VACIO</span><span class="zc" id="zc-VACIO">0 vent.</span></button>']
     for z in obs_zones:
         btn_lbl = zmeta[z].get('btn') or zmeta[z]['short']
@@ -2448,11 +2663,20 @@ def render_live_heatmap_html(
     cal_buttons_html = '\n'.join(cal_buttons)
     rx3_pin_html = (
         '\n        <div class="node-pin" style="left:19%;top:48%"><span class="dot-sm" id="pinRx3" style="background:#64748b"></span>RX-03</div>'
-        if is_triple else ''
+        if n_rx >= 3 else ''
+    ) + (
+        '\n        <div class="node-pin" style="left:36%;top:86%"><span class="dot-sm" id="pinRx4" style="background:#64748b"></span>RX-04</div>'
+        if n_rx >= 4 else ''
     )
-    rx3_box_html = '\n        <div class="rx-box" id="rx3Box">RX-03: —</div>' if is_triple else ''
-    rx_grid_cols = '1fr 1fr 1fr' if is_triple else '1fr 1fr'
-    rx_connect_hint = 'Conecta RX-01, RX-02 y RX-03 por USB (sin reset)' if is_triple else 'Conecta RX-01 y RX-02 por USB (sin reset)'
+    rx3_box_html = (
+        ('\n        <div class="rx-box" id="rx3Box">RX-03: —</div>' if n_rx >= 3 else '')
+        + ('\n        <div class="rx-box" id="rx4Box">RX-04: —</div>' if n_rx >= 4 else '')
+    )
+    rx_grid_cols = '1fr 1fr' if n_rx in (2, 4) else '1fr 1fr 1fr'
+    rx_connect_hint = (
+        'Esperando ' + ', '.join(rx_list) + ' (USB / Wi-Fi UDP:5503)'
+        if n_rx >= 3 else 'Conecta RX-01 y RX-02 por USB (sin reset)'
+    )
     return f"""<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mapa de Calor en Vivo · WiFi-CSI {rx_label} + TrainableCNN</title>
@@ -2491,9 +2715,15 @@ body{{font-family:Inter,system-ui,-apple-system,sans-serif;background:var(--bg);
 .zone.active{{transform:scale(1.02);box-shadow:0 0 24px rgba(239,68,68,.55)}}
 .zone.unobs{{background:repeating-linear-gradient(45deg,rgba(100,116,139,.58),rgba(100,116,139,.58) 8px,rgba(30,41,59,.72) 8px,rgba(30,41,59,.72) 16px);border:2px dashed #cbd5e1;color:#f1f5f9}}
 .node-pin{{position:absolute;transform:translate(-50%,-50%);background:#0f172a;border:1.5px solid #94a3b8;color:#fff;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;display:flex;align-items:center;gap:5px;box-shadow:0 2px 8px rgba(0,0,0,.6)}}
-.xy-pin{{position:absolute;transform:translate(-50%,-50%);pointer-events:none;z-index:20;display:none;transition:left .3s ease,top .3s ease}}
-.xy-pin .ring{{width:22px;height:22px;border-radius:50%;border:3px solid #fef08a;background:rgba(239,68,68,.85);box-shadow:0 0 18px rgba(254,240,138,.9);margin:0 auto}}
+.xy-pin{{position:absolute;transform:translate(-50%,-50%);pointer-events:none;z-index:20;display:none}}
+.xy-pin .ring{{width:24px;height:24px;border-radius:50%;border:3px solid #fef08a;background:rgba(239,68,68,.9);box-shadow:0 0 22px rgba(254,240,138,.95);margin:0 auto}}
 .xy-pin .tag{{margin-top:3px;background:rgba(15,23,42,.92);color:#fef08a;border:1px solid #facc15;border-radius:6px;padding:1px 6px;font-size:10.5px;font-weight:800;white-space:nowrap}}
+#motionLabel{{font-size:11px;letter-spacing:.02em;padding:3px 8px;border-radius:99px;color:#99f6e4;background:#134e4a}}
+#motionLabel.moving{{color:#fef3c7;background:#78350f}}
+.xy-pin .tag{{position:absolute;left:50%;transform:translateX(-50%)}}
+.cont-glow{{position:absolute;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;z-index:12;filter:blur(22px);background:radial-gradient(circle,rgba(239,68,68,.62),rgba(245,158,11,.28) 48%,transparent 76%);transition:width .24s,height .24s,opacity .24s}}
+#heatCanvas{{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8;opacity:.72}}
+.anchor-pin{{position:absolute;transform:translate(-50%,-50%);pointer-events:none;z-index:14;background:rgba(15,23,42,.82);color:#bae6fd;border:1px dashed #38bdf8;border-radius:999px;padding:1px 6px;font-size:10px;font-weight:700}}
 .dot-sm{{width:7px;height:7px;border-radius:50%;display:inline-block}}
 .legend{{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;margin-top:10px;color:#cbd5e1}}
 .dot{{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:middle;margin-right:4px}}
@@ -2575,9 +2805,20 @@ pre{{background:#070d1b;padding:10px;border-radius:8px;overflow:auto;font-size:1
 <div class="grid">
   <div>
     <div class="card">
-      <h2>Mapa de calor sobre plano real (3,80 × 4,50 m) <span id="tsLbl" style="font-size:11.5px;color:#94a3b8;font-weight:500"></span></h2>
+      <h2>
+        <span>Mapa de calor sobre plano real (3,80 × 4,50 m)</span>
+        <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <span id="motionLabel" hidden></span>
+          <button id="btnViewMode" class="primary" style="font-size:11.5px;padding:4px 9px">{'Vista: Por zonas' if is_replay else 'Vista: Área continua (1 zona)'}</button>
+          <button id="btnAnchors" style="font-size:11.5px;padding:4px 8px">{'Ocultar anclas' if is_grid6 else 'Ver anclas'}</button>
+          <button id="btnClearHeat" style="font-size:11.5px;padding:4px 8px">Limpiar calor</button>
+          <span id="tsLbl" style="font-size:11.5px;color:#94a3b8;font-weight:500"></span>
+        </span>
+      </h2>
       <div class="map-box" id="mapBox">
         <img src="data:image/png;base64,{b64}" alt="Plano habitación amoblada"/>
+        <canvas id="heatCanvas" width="380" height="450"></canvas>
+        <div class="cont-glow" id="contGlow" style="display:none"></div>
         <div class="node-pin" style="left:62%;top:21%"><span class="dot-sm" style="background:#38bdf8"></span>TX-01</div>
         <div class="node-pin" style="left:80%;top:48%"><span class="dot-sm" id="pinRx1" style="background:#64748b"></span>RX-01</div>
         <div class="node-pin" style="left:80%;top:76%"><span class="dot-sm" id="pinRx2" style="background:#64748b"></span>RX-02</div>{rx3_pin_html}
@@ -2604,7 +2845,7 @@ pre{{background:#070d1b;padding:10px;border-radius:8px;overflow:auto;font-size:1
       <div class="calib-msg" id="calMsg">Graba hasta 60 s por cada zona (VACIO, P1–P4) con las placas en su posición actual y pulsa Recalibrar CNN.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;color:#cbd5e1">
         <label>Cuenta regresiva: <select id="calCd"><option value="2">2 s (P1)</option><option value="5">5 s</option><option value="8" selected>8 s (caminar/salir)</option></select></label>
-        <label>Captura: <select id="calDur"><option value="8">8 s</option><option value="15">15 s</option><option value="30">30 s</option><option value="60" selected>60 s (1 min)</option></select></label>
+        <label>Captura: <select id="calDur"><option value="8">8 s</option><option value="15">15 s</option><option value="20"{' selected' if is_grid6 else ''}>20 s (rápida)</option><option value="30">30 s</option><option value="60"{'' if is_grid6 else ' selected'}>60 s (1 min)</option></select></label>
         <label><input type="checkbox" id="calAppend" checked> Acumular pasadas</label>
         <label style="margin-left:auto"><input type="checkbox" id="calBeep" checked> Pitido guía</label>
       </div>
@@ -2647,11 +2888,172 @@ const TOKEN = {json.dumps(token)};
 const CLASSES = {json.dumps(ui_classes)};
 const RX_IDS = {json.dumps(rx_list)};
 const RX_CONNECT_HINT = {json.dumps(rx_connect_hint)};
-const COLORS = {{ VACIO:'#38bdf8', P1:'#ef4444', P2:'#f97316', P3:'#eab308', P4:'#a855f7' }};
+const COLORS = {{ VACIO:'#38bdf8', P1:'#ef4444', P2:'#f97316', P3:'#eab308', P4:'#a855f7', P5:'#14b8a6', P6:'#ec4899' }};
 const timeline = [];
 let replayPopulated = false;
 let currentReplay = null;
 let lastCalState = 'IDLE';
+let viewMode = {'"zones"' if is_replay else '"continuous"'};
+let showAnchors = {'true' if is_grid6 else 'false'};
+// Visual state only. The API and persistence always use the SSE measurements.
+let smoothXY = null, targetXY = null, lastSnapshot = null;
+let lastFrame = null, frameId = null, targetTime = 0, speed = 0, moving = false;
+const xyTrail = [];
+const pinXY = document.getElementById('xyPin');
+const glowXY = document.getElementById('contGlow');
+const motionLabel = document.getElementById('motionLabel');
+const heatLayer = document.createElement('canvas');
+
+function drawPin(pos) {{
+  pinXY.style.display = pos ? 'block' : 'none';
+  if (!pos) return;
+  pinXY.style.left = pos.x_pct + '%';
+  pinXY.style.top = pos.y_pct + '%';
+  const tag = '(' + pos.x_m.toFixed(2) + 'm, ' + pos.y_m.toFixed(2) + 'm)';
+  const el = document.getElementById('xyTag');
+  if (el.textContent !== tag) el.textContent = tag;
+}}
+
+function stopTracking() {{
+  if (frameId !== null) cancelAnimationFrame(frameId);
+  frameId = lastFrame = targetXY = smoothXY = null;
+  speed = 0;
+  moving = false;
+  xyTrail.length = 0;
+  glowXY.style.display = 'none';
+  motionLabel.hidden = true;
+  drawPin(null);
+  renderHeatCanvas();
+}}
+
+function animateXY(now) {{
+  frameId = null;
+  if (!targetXY || viewMode !== 'continuous') return;
+  // Do not accumulate visits during a stalled stream or a suspended tab.
+  if (now - targetTime > 1500) {{ stopTracking(); return; }}
+  const dt = lastFrame === null ? 0 : Math.min(.08, Math.max(0, (now-lastFrame)/1000));
+  lastFrame = now;
+  const gain = -Math.expm1(-dt / .092);
+  const dx = (targetXY.x_m - smoothXY.x_m) * gain;
+  const dy = (targetXY.y_m - smoothXY.y_m) * gain;
+  smoothXY.x_m += dx;
+  smoothXY.y_m += dy;
+  smoothXY.x_pct += (targetXY.x_pct - smoothXY.x_pct) * gain;
+  smoothXY.y_pct += (targetXY.y_pct - smoothXY.y_pct) * gain;
+  speed += (Math.hypot(dx,dy) / Math.max(.001,dt) - speed) * -Math.expm1(-dt/.18);
+  moving = speed > (moving ? .10 : .23);
+  const text = moving ? 'En movimiento' : 'Quieto';
+  if (motionLabel.textContent !== text) motionLabel.textContent = text;
+  motionLabel.hidden = false;
+  motionLabel.classList.toggle('moving', moving);
+  drawPin(smoothXY);
+  glowXY.style.display = 'block';
+  glowXY.style.left = pinXY.style.left;
+  glowXY.style.top = pinXY.style.top;
+  while (xyTrail.length && now - xyTrail[0].time > 1800) xyTrail.shift();
+  const prev = xyTrail.at(-1);
+  if (!prev || Math.hypot(prev.x-smoothXY.x_pct,prev.y-smoothXY.y_pct) > .35) {{
+    xyTrail.push({{x:smoothXY.x_pct, y:smoothXY.y_pct, time:now}});
+    if (xyTrail.length > 120) xyTrail.shift();
+  }}
+  depositHeat(smoothXY.x_pct, smoothXY.y_pct, targetXY.weight, dt);
+  frameId = requestAnimationFrame(animateXY);
+}}
+
+function setPosition(pos, probability) {{
+  if (!pos || viewMode !== 'continuous') {{
+    stopTracking();
+    if (viewMode !== 'continuous') drawPin(pos);
+    return;
+  }}
+  targetXY = {{...pos, weight:Math.max(.25, probability*.45)}};
+  targetTime = performance.now();
+  if (!smoothXY) smoothXY = {{...pos}};
+  const size = Math.round(135 + 95*Math.min(1,probability));
+  glowXY.style.width = glowXY.style.height = size+'px';
+  glowXY.style.opacity = Math.max(.4, probability);
+  if (frameId === null) frameId = requestAnimationFrame(animateXY);
+}}
+
+function drawTrail(ctx, canvas) {{
+  if (xyTrail.length < 2) return;
+  ctx.save();
+  ctx.scale(canvas.width/100, canvas.height/100);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.lineWidth = .68;
+  ctx.strokeStyle = 'rgba(255,244,172,.9)';
+  ctx.fillStyle = '#fff5c2';
+  ctx.beginPath();
+  ctx.moveTo(xyTrail[0].x,xyTrail[0].y);
+  for (let i=1; i<xyTrail.length; i++) {{
+    const a = xyTrail[i-1], b = xyTrail[i];
+    ctx.quadraticCurveTo(a.x, a.y, (a.x+b.x)/2, (a.y+b.y)/2);
+  }}
+  ctx.lineTo(xyTrail.at(-1).x, xyTrail.at(-1).y);
+  ctx.stroke();
+  for (let i=0; i<xyTrail.length; i+=6) {{
+    ctx.beginPath();
+    ctx.arc(xyTrail[i].x, xyTrail[i].y, .66, 0, 2*Math.PI);
+    ctx.fill();
+  }}
+  ctx.restore();
+}}
+
+// Thermal heatmap accumulator (38x45 grid -> 10 cm resolution over 3.80 x 4.50 m)
+const HW = 38, HH = 45;
+heatLayer.width = HW;
+heatLayer.height = HH;
+const heatContext = heatLayer.getContext('2d');
+const heatPixels = heatContext.createImageData(HW, HH);
+const heatGrid = new Float32Array(HW * HH);
+function clearHeatGrid() {{
+  heatGrid.fill(0);
+  xyTrail.length = 0;
+  const c = document.getElementById('heatCanvas');
+  if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+}}
+function depositHeat(xPct, yPct, weight, dt) {{
+  const decay = Math.pow(.985, dt/.35);
+  weight *= (1-decay)/.015;
+  for (let i = 0; i < heatGrid.length; i++) heatGrid[i] *= decay;
+  const cx = (xPct / 100) * (HW - 1);
+  const cy = (yPct / 100) * (HH - 1);
+  const r2 = 22.0;
+  for (let y = 0; y < HH; y++) {{
+    const dy = y - cy;
+    for (let x = 0; x < HW; x++) {{
+      const dx = x - cx;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < 90) heatGrid[y * HW + x] = Math.min(3.0, heatGrid[y * HW + x] + weight * Math.exp(-d2 / r2));
+    }}
+  }}
+  renderHeatCanvas();
+}}
+function thermalColor(v) {{
+  const t = Math.min(1, v / 1.8);
+  if (t < 0.06) return [0, 0, 0, 0];
+  let r, g, b;
+  if (t < 0.35) {{ const k = t / 0.35; r = 30; g = Math.round(130 + 115 * k); b = Math.round(240 - 60 * k); }}
+  else if (t < 0.68) {{ const k = (t - 0.35) / 0.33; r = Math.round(30 + 220 * k); g = Math.round(245 - 65 * k); b = Math.round(180 - 155 * k); }}
+  else {{ const k = (t - 0.68) / 0.32; r = 250; g = Math.round(180 - 135 * k); b = Math.round(25 - 15 * k); }}
+  return [r, g, b, Math.round(Math.min(205, 45 + 160 * t))];
+}}
+function renderHeatCanvas() {{
+  const canvas = document.getElementById('heatCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (viewMode !== 'continuous') {{ ctx.clearRect(0, 0, canvas.width, canvas.height); return; }}
+  const img = heatPixels;
+  for (let i = 0; i < heatGrid.length; i++) {{
+    const [r, g, b, a] = thermalColor(heatGrid[i]);
+    img.data[i * 4] = r; img.data[i * 4 + 1] = g; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = a;
+  }}
+  heatContext.putImageData(img, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(heatLayer, 0, 0, canvas.width, canvas.height);
+  drawTrail(ctx, canvas);
+}}
 
 function beep(freq, ms) {{
   if (!document.getElementById('calBeep')?.checked) return;
@@ -2718,6 +3120,7 @@ function heatRgba(p) {{
 }}
 
 function renderSnapshot(s) {{
+  lastSnapshot = s;
   const c7 = document.getElementById('driftC7');
   const drift = s.drift;
   const states = {{no_baseline:'Sin referencia', waiting_empty_dual_rx:'Esperando vacío con dos RX',
@@ -2729,11 +3132,16 @@ function renderSnapshot(s) {{
   const st = s.system_state || 'ESPERANDO_SENAL';
   const stBadge = document.getElementById('stateBadge');
   stBadge.textContent = st;
-  stBadge.className = 'badge ' + ((st === 'EN_LINEA_DUAL_RX' || st === 'EN_LINEA_TRIPLE_RX') ? 'b-live' : 'b-warn');
+  stBadge.className = 'badge ' + ((st === 'EN_LINEA_DUAL_RX' || st === 'EN_LINEA_TRIPLE_RX' || st === 'EN_LINEA_CUADRUPLE_RX') ? 'b-live' : 'b-warn');
   document.getElementById('tsLbl').textContent = (s.timestamp_utc || '').replace('T', ' ').slice(0, 19) + ' UTC';
+
+  const rawXY = inf.presence === 1 ? inf.estimated_xy_m : null;
+  setPosition(rawXY, 1 - (inf.smoothed_probs?.VACIO || 0));
 
   const kpiOcc = document.getElementById('kpiOcc');
   const kpiOccDet = document.getElementById('kpiOccDet');
+  const spAll = inf.smoothed_probs || {{}};
+  const occProb = 1.0 - (spAll.VACIO || 0.0);
   if (inf.smoothed_class === null || inf.smoothed_class === undefined) {{
     kpiOcc.textContent = 'Esperando señal CSI...';
     kpiOcc.style.color = '#fcd34d';
@@ -2742,6 +3150,12 @@ function renderSnapshot(s) {{
     kpiOcc.textContent = 'VACÍO (0 personas)';
     kpiOcc.style.color = '#38bdf8';
     kpiOccDet.textContent = `Ventana #${{s.inferences_total}} · ${{inf.active_receivers}}/${{RX_IDS.length}} receptores activos`;
+  }} else if (viewMode === 'continuous') {{
+    const pos = rawXY;
+    const xyTxt = pos ? ` · (${{pos.x_m.toFixed(2)}} m, ${{pos.y_m.toFixed(2)}} m)` : '';
+    kpiOcc.textContent = `OCUPADO · 1 persona (${{(occProb * 100).toFixed(0)}}%)`;
+    kpiOcc.style.color = '#f87171';
+    kpiOccDet.textContent = `Seguimiento continuo en habitación${{xyTxt}} · Ventana #${{s.inferences_total}}`;
   }} else {{
     const zInfo = s.zones[inf.smoothed_class] || {{}};
     const xy = inf.estimated_xy_m;
@@ -2751,57 +3165,79 @@ function renderSnapshot(s) {{
     kpiOccDet.textContent = `1 persona (rango validado)${{xyTxt}} · Ventana #${{s.inferences_total}}`;
   }}
 
-  const xyPin = document.getElementById('xyPin');
-  if (inf.estimated_xy_m) {{
-    xyPin.style.display = 'block';
-    xyPin.style.left = inf.estimated_xy_m.x_pct + '%';
-    xyPin.style.top = inf.estimated_xy_m.y_pct + '%';
-    document.getElementById('xyTag').textContent = `(${{inf.estimated_xy_m.x_m.toFixed(2)}}m, ${{inf.estimated_xy_m.y_m.toFixed(2)}}m)`;
-  }} else {{
-    xyPin.style.display = 'none';
-  }}
-
-  document.getElementById('kpiConf').textContent = inf.smoothed_confidence ? (inf.smoothed_confidence * 100).toFixed(1) + '%' : '—';
-  document.getElementById('kpiRaw').textContent = `Instantánea: ${{inf.raw_class || '—'}} (${{inf.raw_confidence ? (inf.raw_confidence*100).toFixed(0)+'%' : '—'}})`;
+  document.getElementById('kpiConf').textContent = viewMode === 'continuous' && inf.smoothed_class && inf.smoothed_class !== 'VACIO'
+    ? (occProb * 100).toFixed(1) + '%'
+    : (inf.smoothed_confidence ? (inf.smoothed_confidence * 100).toFixed(1) + '%' : '—');
+  document.getElementById('kpiRaw').textContent = viewMode === 'continuous'
+    ? `Presencia global: ${{(occProb * 100).toFixed(0)}}% · Vacío: ${{((spAll.VACIO || 0) * 100).toFixed(0)}}%`
+    : `Instantánea: ${{inf.raw_class || '—'}} (${{inf.raw_confidence ? (inf.raw_confidence*100).toFixed(0)+'%' : '—'}})`;
   document.getElementById('kpiLat').textContent = inf.latency_ms !== null && inf.latency_ms !== undefined ? inf.latency_ms.toFixed(2) + ' ms' : '—';
 
   const mq = s.mqtt || {{}};
   document.getElementById('kpiMqtt').textContent = mq.enabled ? `${{mq.published_batches}} lotes OK` : 'MQTT apagado';
   document.getElementById('kpiDb').textContent = `SQLite anónimo: ${{s.sqlite_rows_written || 0}} filas · 0 PII`;
 
-  // Map zones + radial heat glow
+  // Map zones + radial heat glow (continuous single-area mode OR per-zone boxes)
   const mapBox = document.getElementById('mapBox');
-  mapBox.querySelectorAll('.zone,.heat-glow').forEach(e => e.remove());
-  Object.entries(s.zones || {{}}).forEach(([z, m]) => {{
-    const [l, t, w, h] = m.box_pct;
-    if (m.observed && (m.prob || 0) > 0.15) {{
-      const g = document.createElement('div');
-      g.className = 'heat-glow';
-      const sz = Math.round(90 + 130 * (m.prob || 0));
-      g.style.left = m.center_pct[0] + '%';
-      g.style.top = m.center_pct[1] + '%';
-      g.style.width = sz + 'px';
-      g.style.height = sz + 'px';
-      g.style.background = (m.prob >= 0.5)
-        ? `radial-gradient(circle, rgba(239,68,68,${{(0.68*m.prob).toFixed(2)}}), rgba(245,158,11,0.18) 55%, transparent 72%)`
-        : `radial-gradient(circle, rgba(245,158,11,${{(0.55*m.prob).toFixed(2)}}), transparent 70%)`;
-      mapBox.appendChild(g);
+  mapBox.querySelectorAll('.zone,.heat-glow,.anchor-pin').forEach(e => e.remove());
+  if (viewMode === 'continuous') {{
+    if (!rawXY) {{
+      for (let i = 0; i < heatGrid.length; i++) heatGrid[i] *= 0.96;
+      renderHeatCanvas();
     }}
-    const div = document.createElement('div');
-    div.style.left = l + '%'; div.style.top = t + '%';
-    div.style.width = w + '%'; div.style.height = h + '%';
-    if (!m.observed) {{
-      div.className = 'zone unobs';
-      div.innerHTML = `<span class="zp">${{z}}</span><span class="zs">Sin observación</span>`;
-    }} else {{
-      const p = m.prob || 0;
-      div.className = 'zone' + (m.active ? ' active' : '');
-      div.style.background = heatRgba(p);
-      div.style.border = m.active ? '2.5px solid #fecaca' : '1.5px solid rgba(147,197,253,.45)';
-      div.innerHTML = `<span class="zp">${{z}} · ${{(p*100).toFixed(0)}}%</span><span class="zs">${{m.short}}${{m.active ? ' · ACTIVA' : ''}}</span>`;
-    }}
-    mapBox.appendChild(div);
-  }});
+    // Keep Z_NO_OBS striped overlay, plus optional subtle calibration anchor pins
+    Object.entries(s.zones || {{}}).forEach(([z, m]) => {{
+      if (!m.observed) {{
+        const [l, t, w, h] = m.box_pct;
+        const div = document.createElement('div');
+        div.style.left = l + '%'; div.style.top = t + '%';
+        div.style.width = w + '%'; div.style.height = h + '%';
+        div.className = 'zone unobs';
+        div.innerHTML = `<span class="zp">${{z}}</span><span class="zs">Sin observación</span>`;
+        mapBox.appendChild(div);
+      }} else if (showAnchors && m.center_pct) {{
+        const pin = document.createElement('div');
+        pin.className = 'anchor-pin';
+        pin.style.left = m.center_pct[0] + '%';
+        pin.style.top = m.center_pct[1] + '%';
+        pin.textContent = `${{z}} · ${{m.short}}`;
+        mapBox.appendChild(pin);
+      }}
+    }});
+  }} else {{
+    glowXY.style.display = 'none';
+    renderHeatCanvas();
+    Object.entries(s.zones || {{}}).forEach(([z, m]) => {{
+      const [l, t, w, h] = m.box_pct;
+      if (m.observed && (m.prob || 0) > 0.15) {{
+        const g = document.createElement('div');
+        g.className = 'heat-glow';
+        const sz = Math.round(90 + 130 * (m.prob || 0));
+        g.style.left = m.center_pct[0] + '%';
+        g.style.top = m.center_pct[1] + '%';
+        g.style.width = sz + 'px';
+        g.style.height = sz + 'px';
+        g.style.background = (m.prob >= 0.5)
+          ? `radial-gradient(circle, rgba(239,68,68,${{(0.68*m.prob).toFixed(2)}}), rgba(245,158,11,0.18) 55%, transparent 72%)`
+          : `radial-gradient(circle, rgba(245,158,11,${{(0.55*m.prob).toFixed(2)}}), transparent 70%)`;
+        mapBox.appendChild(g);
+      }}
+      const div = document.createElement('div');
+      div.style.left = l + '%'; div.style.top = t + '%';
+      div.style.width = w + '%'; div.style.height = h + '%';
+      if (!m.observed) {{
+        div.className = 'zone unobs';
+        div.innerHTML = `<span class="zp">${{z}}</span><span class="zs">Sin observación</span>`;
+      }} else {{
+        const p = m.prob || 0;
+        div.className = 'zone' + (m.active ? ' active' : '');
+        div.style.background = heatRgba(p);
+        div.style.border = m.active ? '2.5px solid #fecaca' : '1.5px solid rgba(147,197,253,.45)';
+        div.innerHTML = `<span class="zp">${{z}} · ${{(p*100).toFixed(0)}}%</span><span class="zs">${{m.short}}${{m.active ? ' · ACTIVA' : ''}}</span>`;
+      }}
+      mapBox.appendChild(div);
+    }});
+  }}
 
   // Probability bars
   const sp = inf.smoothed_probs || {{}};
@@ -2912,6 +3348,20 @@ document.getElementById('btnCalClear').addEventListener('click', () => {{
 }});
 document.getElementById('btnCalLoad').addEventListener('click', () => calPost('/api/v1/calibrate/load', {{}}));
 document.getElementById('btnCalRestore').addEventListener('click', () => calPost('/api/v1/calibrate/restore', {{}}));
+document.getElementById('btnViewMode').addEventListener('click', () => {{
+  viewMode = (viewMode === 'continuous') ? 'zones' : 'continuous';
+  document.getElementById('btnViewMode').textContent = viewMode === 'continuous'
+    ? 'Vista: Área continua (1 zona)'
+    : 'Vista: Por zonas';
+  renderHeatCanvas();
+  if (lastSnapshot) renderSnapshot(lastSnapshot);
+}});
+document.getElementById('btnAnchors').addEventListener('click', () => {{
+  showAnchors = !showAnchors;
+  document.getElementById('btnAnchors').textContent = showAnchors ? 'Ocultar anclas' : 'Ver anclas';
+  if (lastSnapshot) renderSnapshot(lastSnapshot);
+}});
+document.getElementById('btnClearHeat').addEventListener('click', () => clearHeatGrid());
 
 // Live SSE stream
 const es = new EventSource('/api/v1/stream');
@@ -2919,7 +3369,7 @@ es.onmessage = ev => {{
   document.getElementById('connDot').style.background = '#22c55e';
   renderSnapshot(JSON.parse(ev.data));
 }};
-es.onerror = () => {{ document.getElementById('connDot').style.background = '#ef4444'; }};
+es.onerror = () => {{ stopTracking(); document.getElementById('connDot').style.background = '#ef4444'; }};
 setInterval(refreshMqtt, 2000);
 refreshMqtt();
 </script></body></html>"""
@@ -3021,7 +3471,7 @@ def make_live_handler(engine: LiveCSIEngine, replay_src: SQLiteReplaySource | No
                 if engine.live_store is None:
                     self._send_json(503, {'error': 'sqlite_disabled'})
                     return
-                layout = '4zonas' if 'P4' in engine.zone_meta else '3zonas'
+                layout = 'grid6' if 'P6' in engine.zone_meta else ('4zonas' if 'P4' in engine.zone_meta else '3zonas')
                 rows = engine.live_store.bi_export(engine.source_mode, layout)
                 if fmt == ['csv']:
                     stream = io.StringIO(newline='')
@@ -3146,14 +3596,16 @@ def build_runtime(args):
         rx_ids=rx_ids,
     )
     cal_out = getattr(args, 'calibrated_model_out', DEFAULT_CALIBRATED_ARTIFACT)
-    if n_rx == 3 and cal_out == DEFAULT_CALIBRATED_ARTIFACT:
-        cal_out = DEFAULT_CALIBRATED_ARTIFACT.with_name(f'modelo_cnn_calibrado_3rx_{layout}.json')
-        dataset = cal_out.with_name(f'calibracion_viva_3rx_{layout}_dataset.json')
+    if n_rx >= 3 and cal_out == DEFAULT_CALIBRATED_ARTIFACT:
+        cal_out = DEFAULT_CALIBRATED_ARTIFACT.with_name(f'modelo_cnn_calibrado_{n_rx}rx_{layout}.json')
+        dataset = cal_out.with_name(f'calibracion_viva_{n_rx}rx_{layout}_dataset.json')
     else:
-        if layout == '3zonas' and cal_out == DEFAULT_CALIBRATED_ARTIFACT:
-            cal_out = DEFAULT_CALIBRATED_ARTIFACT.with_name('modelo_cnn_calibrado_3zonas.json')
+        if layout != '4zonas' and cal_out == DEFAULT_CALIBRATED_ARTIFACT:
+            cal_out = DEFAULT_CALIBRATED_ARTIFACT.with_name(f'modelo_cnn_calibrado_{layout}.json')
         dataset = Path(cal_out).with_name(
-            'calibracion_viva_3zonas_dataset.json' if layout == '3zonas' and cal_out.name == 'modelo_cnn_calibrado_3zonas.json' else DEFAULT_DATASET.name
+            f'calibracion_viva_{layout}_dataset.json'
+            if layout != '4zonas' and cal_out.name == f'modelo_cnn_calibrado_{layout}.json'
+            else DEFAULT_DATASET.name
         )
         if args.source == 'replay' and cal_out == DEFAULT_CALIBRATED_ARTIFACT:
             dataset = dataset.with_name('calibracion_replay_dataset.json')
@@ -3193,9 +3645,9 @@ def main(argv=None):
     p.add_argument('--rx1-port', default=None)
     p.add_argument('--rx2-port', default=None)
     p.add_argument('--rx3-port', default=None)
-    p.add_argument('--receivers', type=int, choices=(2, 3), default=2)
+    p.add_argument('--receivers', type=int, choices=(2, 3, 4), default=2)
     p.add_argument('--udp-port', type=int, default=None,
-                   help='Puerto UDP para receptores inalámbricos TCSI v1 (default 5503 con --receivers 3)')
+                   help='Puerto UDP para receptores inalámbricos TCSI v1 (default 5503 con --receivers >= 3)')
     p.add_argument('--filter-mac', default=DEFAULT_FILTER_MAC)
     p.add_argument('--live-db', type=Path, default=DEFAULT_LIVE_DB)
     p.add_argument('--no-sqlite', action='store_true')
@@ -3209,7 +3661,7 @@ def main(argv=None):
     p.add_argument('--step-frames', type=int, default=16)
     p.add_argument('--emit-interval', type=float, default=0.35)
     p.add_argument('--plan', type=Path, default=DEFAULT_PLAN)
-    p.add_argument('--layout', choices=('3zonas', '4zonas'), default='4zonas')
+    p.add_argument('--layout', choices=('3zonas', '4zonas', 'grid6'), default='4zonas')
     p.add_argument('--host', default='127.0.0.1')
     p.add_argument('--port', type=int, default=8790)
     p.add_argument('--token', default='tesis-csi-vivo-2026')

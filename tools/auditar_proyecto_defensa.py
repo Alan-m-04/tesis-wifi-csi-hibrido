@@ -32,8 +32,10 @@ PANEL_SHA = '3706abae48ac863f34a9d6a068b7f6dac7f9411454db67ff87e1f0b4beebdc6a'
 TREES = {'firmware': 'e095439ba6080a70a732b08aa9f173ed054f43303fc1b64948bbcdd1ac913da1',
          'src': '09d696bdcf1c08291495a3752fb3c268308d3d00dc554406ee8c043429a38fe5'}
 PROTECTED = {
+    ROOT/'docs/openapi_oe3_bi_v1.json':
+        '7a11de07a4a8448ab2e55cf8e0a8d47a80025ae92702350f3f64e34fb8a88492',
     ROOT/'results/local/calibracion_viva_3rx_3zonas_dataset.json':
-        '9534ac68e9751d98d34df610bbc08d01554504557374a5af96de31462c5911e1',
+        'e6fcee3c5fd992e376f694a3d31bc50a6ca809f713757d4b4ec0bc0674963113',
     live.DEFAULT_REPLAY_DB: 'b7bdcbcdfd219f8544dae8df0106bbe3df5237a0162d2bb142953b0da9505a70',
     ROOT/'results/local/calibracion_viva_3zonas_dataset.json':
         '426bc7b0765a05ea3e6f9bdb182683ee921ff74b846156e97ce1fb73765af36c'}
